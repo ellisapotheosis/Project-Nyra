@@ -19,7 +19,7 @@
   },
   "scripts": {
     "dev": "tsup --watch",
-    "build": "tsup",
+    "build": "tsup && tsc --emitDeclarationOnly",
     "test": "jest",
     "lint": "tsc --noEmit",
     "type-check": "tsc --noEmit"

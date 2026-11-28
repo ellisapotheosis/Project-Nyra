@@ -6,7 +6,9 @@ export default defineConfig({
     react: 'src/react/index.tsx',
   },
   format: ['cjs', 'esm'],
-  dts: true,
+  // rollup-plugin-dts currently crashes against the repository's TypeScript 7
+  // toolchain. Declarations are emitted by the package build script with tsc.
+  dts: false,
   splitting: false,
   sourcemap: true,
   clean: true,

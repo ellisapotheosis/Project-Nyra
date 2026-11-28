@@ -32,7 +32,7 @@ jobs:
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -43,9 +43,14 @@ jobs:
         working-directory: apps/projectnyra-landing
         run: pnpm run build:cf
 
-      - name: Deploy Pages artifact with Wrangler
+      - name: Verify OpenNext Pages artifact
         working-directory: apps/projectnyra-landing
+        run: |
+          test -f .open-next/worker.js
+          test -f .open-next/_worker.js
+
+      - name: Deploy Pages artifact with Wrangler
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec wrangler pages deploy .open-next --project-name "$PROJECT_NAME" --branch main
+        run: pnpm exec wrangler pages deploy apps/projectnyra-landing/.open-next --project-name "$PROJECT_NAME" --branch main

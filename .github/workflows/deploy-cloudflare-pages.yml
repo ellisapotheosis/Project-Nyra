@@ -45,8 +45,8 @@ concurrency:
 
 # Configure environment variables for the workflow
 env:
-  NODE_VERSION: "20"
-  PNPM_VERSION: "10.27.0"
+  NODE_VERSION: "24"
+  PNPM_VERSION: "11.9.0"
   APP_DIR: "apps/ratehunter"
   CLOUDFLARE_PROJECT_NAME: "ratehunter-landing"
   PRODUCTION_DOMAIN: "https://ratehunter.net"
@@ -412,7 +412,7 @@ jobs:
             mv apps/twenty-crm/package.json apps/twenty-crm/package.json.ci-skip
           fi
           trap 'if [ -f "apps/twenty-crm/package.json.ci-skip" ]; then mv apps/twenty-crm/package.json.ci-skip apps/twenty-crm/package.json; fi' EXIT
-          pnpm install --no-frozen-lockfile
+          pnpm install --frozen-lockfile
 
       - name: Run linting
         if: github.event.inputs.skip_tests != 'true'
@@ -450,28 +450,11 @@ jobs:
           echo "🔨 Building Next.js application for Cloudflare Pages..."
 
           # Try to use opennextjs-cloudflare build first (preferred for CF Pages)
-          if pnpm run build:cf 2>/dev/null; then
-            BUILD_DIR=".open-next"
-            echo "✅ OpenNext build completed (using .open-next directory)"
-          elif pnpm run build 2>/dev/null; then
-            # Fallback to standard Next.js build
-            if [ -d "out" ]; then
-              BUILD_DIR="out"
-              echo "✅ Static export build completed (using out directory)"
-            elif [ -d ".next" ]; then
-              BUILD_DIR=".next"
-              echo "✅ Next.js build completed (using .next directory)"
-            elif [ -d ".open-next" ]; then
-              BUILD_DIR=".open-next"
-              echo "✅ OpenNext output detected (using .open-next directory)"
-            else
-              BUILD_DIR="."
-              echo "⚠️ No build output detected, using source directory"
-            fi
-          else
-            echo "❌ Build failed"
-            exit 1
-          fi
+          pnpm run build:cf
+          test -f .open-next/worker.js
+          test -f .open-next/_worker.js
+          BUILD_DIR=".open-next"
+          echo "✅ OpenNext Pages artifact verified"
 
           echo "build_dir=$BUILD_DIR" >> $GITHUB_OUTPUT
 
@@ -721,17 +704,29 @@ jobs:
             echo "🌐 Cloudflare subdomain: https://$SUBDOMAIN"
           fi
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Pages with Wrangler
         id: deploy
-        uses: cloudflare/pages-action@v1
-        with:
-          apiToken: ${{ steps.cloudflare-secrets.outputs.api_token }}
-          accountId: ${{ steps.cloudflare-secrets.outputs.account_id }}
-          projectName: ${{ env.CLOUDFLARE_PROJECT_NAME }}
-          directory: ${{ env.APP_DIR }}/${{ needs.build.outputs.build_dir }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          branch: ${{ github.head_ref || github.ref_name }}
-          wranglerVersion: "3"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ steps.cloudflare-secrets.outputs.api_token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cloudflare-secrets.outputs.account_id }}
+          CF_PROJECT_NAME: ${{ env.CLOUDFLARE_PROJECT_NAME }}
+          CF_DIRECTORY: ${{ env.APP_DIR }}/${{ needs.build.outputs.build_dir }}
+          CF_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -o pipefail
+          DEPLOY_LOG="$(mktemp)"
+          npx --yes wrangler@4 pages deploy "$CF_DIRECTORY" \
+            --project-name "$CF_PROJECT_NAME" \
+            --branch "$CF_BRANCH" \
+            2>&1 | tee "$DEPLOY_LOG"
+
+          DEPLOY_URL="$(grep -Eo 'https://[^[:space:]]+\.pages\.dev[^[:space:]]*' "$DEPLOY_LOG" | tail -n 1 || true)"
+          if [ -z "$DEPLOY_URL" ]; then
+            DEPLOY_URL="https://${CF_PROJECT_NAME}.pages.dev"
+          fi
+          echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+          echo "environment=${{ needs.preflight.outputs.environment }}" >> "$GITHUB_OUTPUT"
+          echo "id=" >> "$GITHUB_OUTPUT"
 
       - name: Verify deployment
         run: |
