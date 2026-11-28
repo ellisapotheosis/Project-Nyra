@@ -22,13 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Deploy static 3D landing
-        uses: cloudflare/pages-action@v1
+      - name: Deploy static 3D landing with Wrangler
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          projectName: ratehunter-3d
-          directory: apps/ratehunter-3d
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          branch: main
-          wranglerVersion: "4"
+          command: pages deploy apps/ratehunter-3d --project-name=ratehunter-3d --branch=main

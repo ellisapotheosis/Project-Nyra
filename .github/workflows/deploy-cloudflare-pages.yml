@@ -46,7 +46,7 @@ concurrency:
 # Configure environment variables for the workflow
 env:
   NODE_VERSION: "24"
-  PNPM_VERSION: "10.27.0"
+  PNPM_VERSION: "11.9.0"
   APP_DIR: "apps/ratehunter"
   CLOUDFLARE_PROJECT_NAME: "ratehunter-landing"
   PRODUCTION_DOMAIN: "https://ratehunter.net"
@@ -704,17 +704,29 @@ jobs:
             echo "🌐 Cloudflare subdomain: https://$SUBDOMAIN"
           fi
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Pages with Wrangler
         id: deploy
-        uses: cloudflare/pages-action@v1
-        with:
-          apiToken: ${{ steps.cloudflare-secrets.outputs.api_token }}
-          accountId: ${{ steps.cloudflare-secrets.outputs.account_id }}
-          projectName: ${{ env.CLOUDFLARE_PROJECT_NAME }}
-          directory: ${{ env.APP_DIR }}/${{ needs.build.outputs.build_dir }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          branch: ${{ github.head_ref || github.ref_name }}
-          wranglerVersion: "4"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ steps.cloudflare-secrets.outputs.api_token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cloudflare-secrets.outputs.account_id }}
+          CF_PROJECT_NAME: ${{ env.CLOUDFLARE_PROJECT_NAME }}
+          CF_DIRECTORY: ${{ env.APP_DIR }}/${{ needs.build.outputs.build_dir }}
+          CF_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -o pipefail
+          DEPLOY_LOG="$(mktemp)"
+          npx --yes wrangler@4 pages deploy "$CF_DIRECTORY" \
+            --project-name "$CF_PROJECT_NAME" \
+            --branch "$CF_BRANCH" \
+            2>&1 | tee "$DEPLOY_LOG"
+
+          DEPLOY_URL="$(grep -Eo 'https://[^[:space:]]+\.pages\.dev[^[:space:]]*' "$DEPLOY_LOG" | tail -n 1 || true)"
+          if [ -z "$DEPLOY_URL" ]; then
+            DEPLOY_URL="https://${CF_PROJECT_NAME}.pages.dev"
+          fi
+          echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+          echo "environment=${{ needs.preflight.outputs.environment }}" >> "$GITHUB_OUTPUT"
+          echo "id=" >> "$GITHUB_OUTPUT"
 
       - name: Verify deployment
         run: |
