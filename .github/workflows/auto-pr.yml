@@ -53,11 +53,9 @@ jobs:
           # Determine base branch
           BASE_BRANCH="${{ github.event.inputs.base_branch }}"
           if [ -z "$BASE_BRANCH" ]; then
-            if [[ "$TYPE" == "consolidation" || "$TYPE" == "codex" ]]; then
-              BASE_BRANCH="main"
-            else
-              BASE_BRANCH="develop"
-            fi
+            # This repository uses main as its only integration branch.
+            # Do not infer a nonexistent develop branch for ordinary branches.
+            BASE_BRANCH="main"
           fi
           echo "base-branch=$BASE_BRANCH" >> $GITHUB_OUTPUT
 
