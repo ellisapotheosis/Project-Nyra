@@ -194,6 +194,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        # Archived snapshots and generated guidance references are not part of
+        # the verification inputs. Excluding them keeps Windows below
+        # MAX_PATH while retaining all active app and package source.
+        with:
+          sparse-checkout: |
+            /*
+            !/archive/
+            !/apps/guidance/references/
+          sparse-checkout-cone-mode: false
 
       - name: Setup Node.js ${{ matrix.node }}
         uses: actions/setup-node@v7
