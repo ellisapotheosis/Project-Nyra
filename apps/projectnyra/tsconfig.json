@@ -24,7 +24,10 @@
       "@/lib/*": ["./lib/*"],
       "@/hooks/*": ["./hooks/*"],
       "@/types/*": ["./types/*"],
-      "@/contexts/*": ["./contexts/*"]
+      "@/contexts/*": ["./contexts/*"],
+      "@project-nyra/websocket-client/react": [
+        "../../packages/websocket-client/src/react/index.tsx"
+      ]
     }
   },
   "include": [

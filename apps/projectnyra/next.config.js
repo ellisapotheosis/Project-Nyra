@@ -14,9 +14,6 @@ const nextConfig = {
   images: {
     domains: ["localhost"],
   },
-  experimental: {
-    isrMemoryCacheSize: 0,
-  },
 };
 
 module.exports = nextConfig;

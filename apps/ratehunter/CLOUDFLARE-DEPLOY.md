@@ -98,7 +98,7 @@ npm run deploy
 
 The `wrangler.toml` file contains all Cloudflare-specific configuration:
 
-- **name**: `ratehunter-landing`
+- **name**: `ratehunter-live`
 - **compatibility_date**: `2026-01-20`
 - **compatibility_flags**: `["nodejs_compat"]` (enables Node.js APIs)
 - **main**: `.open-next/worker.js` (entry point)
@@ -120,7 +120,7 @@ NEXT_PUBLIC_API_URL=http://localhost:3000
 
 Set production environment variables in the Cloudflare dashboard:
 
-1. Go to Workers & Pages > ratehunter-landing > Settings > Environment Variables
+1. Go to Workers & Pages > ratehunter-live > Settings > Environment Variables
 2. Add variables for production and preview environments
 
 Recommended values (**Required for Build/Runtime**):
@@ -135,7 +135,7 @@ Optional Project Branding (**Customizable**):
 
 ```bash
 NEXT_PUBLIC_SITE_NAME=RateHunter
-NEXT_PUBLIC_SITE_URL=project-nyra.pages.dev
+NEXT_PUBLIC_SITE_URL=https://ratehunter.net
 ```
 
 Or use Wrangler CLI:
@@ -204,7 +204,7 @@ This deployment uses:
 
 After deploying, set up a custom domain:
 
-1. In Cloudflare dashboard: Workers & Pages > ratehunter-landing > Custom domains
+1. In Cloudflare dashboard: Workers & Pages > ratehunter-live > Custom domains
 2. Click "Set up a custom domain"
 3. Enter your domain (e.g., `ratehunter.net` or `www.ratehunter.net`)
 4. Follow DNS setup instructions

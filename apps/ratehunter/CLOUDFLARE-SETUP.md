@@ -21,7 +21,7 @@ This guide walks you through setting up a production-ready Cloudflare Pages depl
 
 ### 1.2 Configure Build Settings
 
-**Project name**: `ratehunter-landing`
+**Project name**: `ratehunter-live`
 
 **Production branch**: `main`
 
@@ -69,7 +69,7 @@ The first deployment will take 3-5 minutes. Monitor the build log for any errors
 
 If your domain DNS is managed by Cloudflare:
 
-1. Go to **Workers & Pages** > **ratehunter-landing** > **Custom domains**
+1. Go to **Workers & Pages** > **ratehunter-live** > **Custom domains**
 2. Click **Set up a custom domain**
 3. Enter your domain (e.g., `ratehunter.net` or `www.ratehunter.net`)
 4. Click **Activate domain**
@@ -81,11 +81,11 @@ If your domain DNS is managed by Cloudflare:
 2. Enter your domain: `ratehunter.net`
 3. You'll get a CNAME record to add to your DNS provider:
    ```
-   CNAME @ ratehunter-landing.pages.dev
+   CNAME @ ratehunter-live.pages.dev
    ```
    Or for www subdomain:
    ```
-   CNAME www ratehunter-landing.pages.dev
+   CNAME www ratehunter-live.pages.dev
    ```
 4. Add this record at your DNS provider (GoDaddy, Namecheap, etc.)
 5. Return to Cloudflare and click **Activate domain**
@@ -112,7 +112,7 @@ If your domain DNS is managed by Cloudflare:
 
 ### 3.1 Security Headers
 
-Go to **Workers & Pages** > **ratehunter-landing** > **Settings** > **Functions**
+Go to **Workers & Pages** > **ratehunter-live** > **Settings** > **Functions**
 
 Create a `_headers` file in your project:
 
@@ -176,7 +176,7 @@ Then rate limit: **10 requests per minute**
 
 **Alternative**: Use Cloudflare's built-in analytics (no tracking script needed)
 
-1. Go to **Workers & Pages** > **ratehunter-landing** > **Analytics**
+1. Go to **Workers & Pages** > **ratehunter-live** > **Analytics**
 2. View real-time traffic, requests, bandwidth
 
 ### 4.2 Real User Monitoring (RUM)
@@ -220,7 +220,7 @@ Then configure in `next.config.js` (I can help with this)
 
 ### Production Variables
 
-Go to **Workers & Pages** > **ratehunter-landing** > **Settings** > **Environment variables**
+Go to **Workers & Pages** > **ratehunter-live** > **Settings** > **Environment variables**
 
 **Add these for production**:
 
@@ -244,7 +244,7 @@ Switch to **Preview** tab and add different values for testing:
 
 ```
 NODE_ENV=preview
-NEXT_PUBLIC_SITE_URL=https://preview.ratehunter-landing.pages.dev
+NEXT_PUBLIC_SITE_URL=https://ratehunter.net
 ```
 
 ---
@@ -323,7 +323,7 @@ For Slack/Discord/Teams integration:
 
 ```json
 {
-  "text": "🚀 ratehunter-landing deployed successfully to production!"
+  "text": "🚀 ratehunter-live deployed successfully to production!"
 }
 ```
 

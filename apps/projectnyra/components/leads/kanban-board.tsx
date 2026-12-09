@@ -121,7 +121,7 @@ export function KanbanBoard() {
   // Subscribe to real-time CRM updates
   useEffect(() => {
     if (connected) {
-      subscribe("crm:leads").catch((err) =>
+      subscribe("crm:leads").catch((err: unknown) =>
         console.error("Failed to subscribe to leads channel:", err)
       );
     }

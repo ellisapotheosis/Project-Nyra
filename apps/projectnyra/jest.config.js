@@ -9,6 +9,8 @@ const customJestConfig = {
   testEnvironment: "jest-environment-jsdom",
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/$1",
+    "^@project-nyra/websocket-client/react$":
+      "<rootDir>/../../packages/websocket-client/src/react/index.tsx",
   },
   collectCoverageFrom: [
     "components/**/*.{js,jsx,ts,tsx}",

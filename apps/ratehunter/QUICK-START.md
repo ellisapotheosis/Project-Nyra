@@ -43,7 +43,7 @@ git push origin main
 
 ### 2.4 Configure Build
 
-**Project name**: `ratehunter-landing`
+**Project name**: `ratehunter-live`
 
 **Production branch**: `main`
 
@@ -61,7 +61,7 @@ git push origin main
 NODE_VERSION = 20
 NODE_ENV = production
 NEXT_TELEMETRY_DISABLED = 1
-NEXT_PUBLIC_SITE_URL = https://ratehunter-landing.pages.dev
+NEXT_PUBLIC_SITE_URL = https://ratehunter.net
 NEXT_PUBLIC_SITE_NAME = RateHunter
 ```
 
@@ -71,7 +71,7 @@ Do not leave the root directory as `/` in this repository. That makes Cloudflare
 
 1. Click **Save and Deploy**
 2. Wait 3-5 minutes for build to complete
-3. You'll see a URL like: `https://ratehunter-landing.pages.dev`
+3. You'll see a deployment URL under the `ratehunter-live` Pages project.
 
 🎉 **Your site is live!**
 
@@ -95,7 +95,7 @@ Do not leave the root directory as `/` in this repository. That makes Cloudflare
    ```
    Type: CNAME
    Name: @ (or www)
-   Value: ratehunter-landing.pages.dev
+   Value: ratehunter-live.pages.dev
    ```
 4. Add this to your DNS provider (GoDaddy, Namecheap, etc.)
 5. Return to Cloudflare and click **Activate domain**

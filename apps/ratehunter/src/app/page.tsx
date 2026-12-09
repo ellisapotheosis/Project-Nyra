@@ -886,7 +886,7 @@ export default function Home() {
                     </li>
                     <li>
                       <a
-                        href="#"
+                        href="#services"
                         className="text-[#8899aa] hover:text-[#c9a84c]"
                       >
                         Loan Programs
