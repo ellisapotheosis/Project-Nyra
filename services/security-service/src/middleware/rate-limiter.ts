@@ -3,7 +3,7 @@
  * Prevents abuse and DoS attacks
  */
 
-import { Request, Response, NextFunction } from 'express';
+import type { Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { createLogger } from '../utils/logger';
 
@@ -26,7 +26,7 @@ export class RateLimiter {
       message: config?.message || 'Too many requests, please try again later',
       skipSuccessfulRequests: config?.skipSuccessfulRequests || false,
       skipFailedRequests: config?.skipFailedRequests || false,
-      handler: (req: Request, res: Response) => {
+      handler: (req, res, _next, _options) => {
         logger.warn('Rate limit exceeded', {
           ip: req.ip,
           path: req.path,
@@ -49,7 +49,7 @@ export class RateLimiter {
       message: config?.message || 'Too many authentication attempts',
       skipSuccessfulRequests: false,
       skipFailedRequests: false,
-      handler: (req: Request, res: Response) => {
+      handler: (req, res, _next, _options) => {
         logger.warn('Auth rate limit exceeded', {
           ip: req.ip,
           path: req.path,
@@ -70,7 +70,7 @@ export class RateLimiter {
       max: config?.maxRequests || 1000,
       message: config?.message || 'API rate limit exceeded',
       skipSuccessfulRequests: config?.skipSuccessfulRequests || false,
-      handler: (req: Request, res: Response) => {
+      handler: (req, res, _next, _options) => {
         logger.warn('API rate limit exceeded', {
           ip: req.ip,
           path: req.path,
@@ -90,12 +90,12 @@ export class RateLimiter {
     return rateLimit({
       windowMs: config?.windowMs || 15 * 60 * 1000,
       max: config?.maxRequests || 100,
-      keyGenerator: config?.keyGenerator || ((req: Request) => {
+      keyGenerator: config?.keyGenerator || ((req) => {
         // Use user ID if authenticated, otherwise fall back to IP
         const user = (req as any).user;
         return user?.id || req.ip || 'anonymous';
       }),
-      handler: (req: Request, res: Response) => {
+      handler: (req, res, _next, _options) => {
         logger.warn('Per-user rate limit exceeded', {
           ip: req.ip,
           userId: (req as any).user?.id,
@@ -115,11 +115,11 @@ export class RateLimiter {
     return rateLimit({
       windowMs: 60 * 60 * 1000, // 1 hour
       max: 50, // 50 quotes per hour
-      keyGenerator: (req: Request) => {
+      keyGenerator: (req) => {
         const user = (req as any).user;
         return user?.id || req.ip || 'anonymous';
       },
-      handler: (req: Request, res: Response) => {
+      handler: (req, res, _next, _options) => {
         logger.warn('Quote generation rate limit exceeded', {
           userId: (req as any).user?.id,
           ip: req.ip,
@@ -138,11 +138,11 @@ export class RateLimiter {
     return rateLimit({
       windowMs: 15 * 60 * 1000, // 15 minutes
       max: 20, // 20 uploads per 15 minutes
-      keyGenerator: (req: Request) => {
+      keyGenerator: (req) => {
         const user = (req as any).user;
         return user?.id || req.ip || 'anonymous';
       },
-      handler: (req: Request, res: Response) => {
+      handler: (req, res, _next, _options) => {
         logger.warn('Document upload rate limit exceeded', {
           userId: (req as any).user?.id,
           ip: req.ip,
