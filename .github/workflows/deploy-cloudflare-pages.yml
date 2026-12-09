@@ -48,7 +48,7 @@ env:
   NODE_VERSION: "24"
   PNPM_VERSION: "11.9.0"
   APP_DIR: "apps/ratehunter"
-  CLOUDFLARE_PROJECT_NAME: "ratehunter-landing"
+  CLOUDFLARE_PROJECT_NAME: "ratehunter-live"
   PRODUCTION_DOMAIN: "https://ratehunter.net"
   EXPECTED_HOMEPAGE_TEXT: "RateHunter"
   # Infisical configuration for secret injection
@@ -720,9 +720,12 @@ jobs:
             --branch "$CF_BRANCH" \
             2>&1 | tee "$DEPLOY_LOG"
 
-          DEPLOY_URL="$(grep -Eo 'https://[^[:space:]]+\.pages\.dev[^[:space:]]*' "$DEPLOY_LOG" | tail -n 1 || true)"
-          if [ -z "$DEPLOY_URL" ]; then
-            DEPLOY_URL="https://${CF_PROJECT_NAME}.pages.dev"
+          # Canonical production URLs are custom domains. Wrangler may print a
+          # Pages-hosted URL, but it must not become the URL advertised by CI.
+          if [ "$CF_BRANCH" = "main" ] || [ "$CF_BRANCH" = "production" ]; then
+            DEPLOY_URL="${{ env.PRODUCTION_DOMAIN }}"
+          else
+            DEPLOY_URL=""
           fi
           echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
           echo "environment=${{ needs.preflight.outputs.environment }}" >> "$GITHUB_OUTPUT"
