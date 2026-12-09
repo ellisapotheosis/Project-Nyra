@@ -59,6 +59,12 @@ jobs:
               BASE_BRANCH="develop"
             fi
           fi
+          # This repository may not publish a develop branch. Prefer the
+          # requested/default branch, but fall back to main when it is absent.
+          if ! git ls-remote --exit-code --heads origin "$BASE_BRANCH" >/dev/null 2>&1; then
+            echo "::warning::Base branch '$BASE_BRANCH' is not present on origin; falling back to main."
+            BASE_BRANCH="main"
+          fi
           echo "base-branch=$BASE_BRANCH" >> $GITHUB_OUTPUT
 
       - name: Generate PR title

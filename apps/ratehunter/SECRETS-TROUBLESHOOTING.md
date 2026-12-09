@@ -192,7 +192,7 @@ If you've tried everything above and still have issues:
    ```bash
    cloudflare-token-verify-command
    ```
-3. **Check Cloudflare Project Exists**: Ensure the `ratehunter-landing` project exists in Cloudflare Pages
+3. **Check Cloudflare Project Exists**: Ensure the `ratehunter-live` project exists in Cloudflare Pages
 4. **Open an Issue**: Create a GitHub issue with the full error log (redact any secrets!)
 
 ## 📚 Related Documentation

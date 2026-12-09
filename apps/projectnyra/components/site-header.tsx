@@ -7,6 +7,21 @@ import { cn } from "@/lib/utils";
 
 const links = [
   { href: "/", label: "Home" },
+  {
+    href: "https://projectnyra.com",
+    label: "Public Landing",
+    external: true,
+  },
+  {
+    href: "https://ratehunter.net",
+    label: "RateHunter",
+    external: true,
+  },
+  {
+    href: "https://3d.ratehunter.net",
+    label: "RateHunter 3D",
+    external: true,
+  },
   { href: "/admin", label: "Admin" },
   { href: "/assistant", label: "Assistant" },
   { href: "/campaigns", label: "Campaigns" },

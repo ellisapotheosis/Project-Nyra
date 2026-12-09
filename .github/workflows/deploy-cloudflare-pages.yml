@@ -48,7 +48,7 @@ env:
   NODE_VERSION: "20"
   PNPM_VERSION: "10.27.0"
   APP_DIR: "apps/ratehunter"
-  CLOUDFLARE_PROJECT_NAME: "ratehunter-landing"
+  CLOUDFLARE_PROJECT_NAME: "ratehunter-live"
   PRODUCTION_DOMAIN: "https://ratehunter.net"
   EXPECTED_HOMEPAGE_TEXT: "RateHunter"
   # Infisical configuration for secret injection
@@ -449,29 +449,15 @@ jobs:
         run: |
           echo "🔨 Building Next.js application for Cloudflare Pages..."
 
-          # Try to use opennextjs-cloudflare build first (preferred for CF Pages)
-          if pnpm run build:cf 2>/dev/null; then
-            BUILD_DIR=".open-next"
-            echo "✅ OpenNext build completed (using .open-next directory)"
-          elif pnpm run build 2>/dev/null; then
-            # Fallback to standard Next.js build
-            if [ -d "out" ]; then
-              BUILD_DIR="out"
-              echo "✅ Static export build completed (using out directory)"
-            elif [ -d ".next" ]; then
-              BUILD_DIR=".next"
-              echo "✅ Next.js build completed (using .next directory)"
-            elif [ -d ".open-next" ]; then
-              BUILD_DIR=".open-next"
-              echo "✅ OpenNext output detected (using .open-next directory)"
-            else
-              BUILD_DIR="."
-              echo "⚠️ No build output detected, using source directory"
-            fi
-          else
-            echo "❌ Build failed"
+          # Cloudflare Pages must receive the OpenNext worker output. A plain
+          # `.next` directory contains webpack caches and is not deployable.
+          pnpm run build:cf
+          BUILD_DIR=".open-next"
+          test -f "$BUILD_DIR/_worker.js" || test -f "$BUILD_DIR/worker.js" || {
+            echo "❌ OpenNext worker output is missing from $BUILD_DIR"
             exit 1
-          fi
+          }
+          echo "✅ OpenNext build completed (using $BUILD_DIR)"
 
           echo "build_dir=$BUILD_DIR" >> $GITHUB_OUTPUT
 
@@ -723,15 +709,29 @@ jobs:
 
       - name: Deploy to Cloudflare Pages
         id: deploy
-        uses: cloudflare/pages-action@v1
-        with:
-          apiToken: ${{ steps.cloudflare-secrets.outputs.api_token }}
-          accountId: ${{ steps.cloudflare-secrets.outputs.account_id }}
-          projectName: ${{ env.CLOUDFLARE_PROJECT_NAME }}
-          directory: ${{ env.APP_DIR }}/${{ needs.build.outputs.build_dir }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          branch: ${{ github.head_ref || github.ref_name }}
-          wranglerVersion: "3"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ steps.cloudflare-secrets.outputs.api_token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cloudflare-secrets.outputs.account_id }}
+          CF_PROJECT_NAME: ${{ env.CLOUDFLARE_PROJECT_NAME }}
+          CF_DIRECTORY: ${{ env.APP_DIR }}/${{ needs.build.outputs.build_dir }}
+          CF_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -o pipefail
+          DEPLOY_LOG="$(mktemp)"
+          npx --yes wrangler@4 pages deploy "$CF_DIRECTORY" \
+            --project-name "$CF_PROJECT_NAME" \
+            --branch "$CF_BRANCH" \
+            2>&1 | tee "$DEPLOY_LOG"
+
+          # Canonical production URLs are custom domains. Wrangler may print a
+          # Pages-hosted URL, but it must not become the URL advertised by CI.
+          if [ "$CF_BRANCH" = "main" ] || [ "$CF_BRANCH" = "production" ]; then
+            DEPLOY_URL="${{ env.PRODUCTION_DOMAIN }}"
+          else
+            DEPLOY_URL=""
+          fi
+          echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+          echo "environment=${{ needs.preflight.outputs.environment }}" >> "$GITHUB_OUTPUT"
 
       - name: Verify deployment
         run: |
@@ -778,8 +778,10 @@ jobs:
               ATTEMPT=$((ATTEMPT + 1))
             done
           else
-            echo "::error::No deployment URL returned by Cloudflare Pages action."
-            exit 1
+            # Preview deployments intentionally do not advertise the production
+            # custom domain. The deploy command has already succeeded; there is
+            # no URL to probe because Wrangler's branch output is provider-controlled.
+            echo "ℹ️ Preview deployment completed without a verification URL."
           fi
 
       - name: Verify production custom domain

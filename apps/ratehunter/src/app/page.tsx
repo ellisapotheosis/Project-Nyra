@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -480,14 +479,9 @@ export default function Home() {
         <nav className="sticky top-0 z-40 border-b border-[rgba(201,168,76,0.2)] bg-[#0a1628]/80 backdrop-blur-md">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 md:px-6 lg:px-8">
             <div className="flex items-center gap-2">
-              <Image
-                src="/ratehunter-navbar-logo.png"
-                alt="RateHunter"
-                width={160}
-                height={40}
-                priority
-                className="h-8 w-auto object-contain"
-              />
+              <span className="text-xl font-black tracking-[0.18em] text-[#f5f0e8]">
+                RATE<span className="text-[#c9a84c]">HUNTER</span>
+              </span>
             </div>
             <div className="hidden items-center gap-8 text-xs font-semibold uppercase tracking-wider text-[#8899aa] md:flex">
               <Link
@@ -859,13 +853,9 @@ export default function Home() {
               {/* Brand */}
               <BlurFade delay={0.2}>
                 <div>
-                  <Image
-                    src="/ratehunter-footer-logo.png"
-                    alt="RateHunter"
-                    width={140}
-                    height={40}
-                    className="h-6 w-auto mb-4"
-                  />
+                  <p className="mb-4 text-lg font-black tracking-[0.16em] text-[#f5f0e8]">
+                    RATE<span className="text-[#c9a84c]">HUNTER</span>
+                  </p>
                   <p className="text-xs text-[#8899aa]">
                     Connecting borrowers with the best mortgage rates since
                     2018.
@@ -896,7 +886,7 @@ export default function Home() {
                     </li>
                     <li>
                       <a
-                        href="#"
+                        href="#services"
                         className="text-[#8899aa] hover:text-[#c9a84c]"
                       >
                         Loan Programs

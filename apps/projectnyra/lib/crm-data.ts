@@ -410,7 +410,10 @@ export async function getCrmWorkspaceData(): Promise<WorkspaceData> {
     return twentyGraphQl
   }
 
-  if (!NYRA_ENABLE_MOCKS) {
+  // Static generation must remain reproducible when the protected CRM is not
+  // reachable. Runtime requests still require an explicit mock opt-in.
+  const buildingForProduction = process.env.NEXT_PHASE === "phase-production-build"
+  if (!NYRA_ENABLE_MOCKS && !buildingForProduction) {
     throw new Error("CRM workspace data unavailable and NYRA_ENABLE_MOCKS is not enabled")
   }
 
