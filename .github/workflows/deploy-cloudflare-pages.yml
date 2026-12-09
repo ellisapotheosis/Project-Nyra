@@ -449,29 +449,15 @@ jobs:
         run: |
           echo "🔨 Building Next.js application for Cloudflare Pages..."
 
-          # Try to use opennextjs-cloudflare build first (preferred for CF Pages)
-          if pnpm run build:cf 2>/dev/null; then
-            BUILD_DIR=".open-next"
-            echo "✅ OpenNext build completed (using .open-next directory)"
-          elif pnpm run build 2>/dev/null; then
-            # Fallback to standard Next.js build
-            if [ -d "out" ]; then
-              BUILD_DIR="out"
-              echo "✅ Static export build completed (using out directory)"
-            elif [ -d ".next" ]; then
-              BUILD_DIR=".next"
-              echo "✅ Next.js build completed (using .next directory)"
-            elif [ -d ".open-next" ]; then
-              BUILD_DIR=".open-next"
-              echo "✅ OpenNext output detected (using .open-next directory)"
-            else
-              BUILD_DIR="."
-              echo "⚠️ No build output detected, using source directory"
-            fi
-          else
-            echo "❌ Build failed"
+          # Cloudflare Pages must receive the OpenNext worker output. A plain
+          # `.next` directory contains webpack caches and is not deployable.
+          pnpm run build:cf
+          BUILD_DIR=".open-next"
+          test -f "$BUILD_DIR/_worker.js" || test -f "$BUILD_DIR/worker.js" || {
+            echo "❌ OpenNext worker output is missing from $BUILD_DIR"
             exit 1
-          fi
+          }
+          echo "✅ OpenNext build completed (using $BUILD_DIR)"
 
           echo "build_dir=$BUILD_DIR" >> $GITHUB_OUTPUT
 
