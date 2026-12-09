@@ -105,19 +105,21 @@ model_list:
   # the same nomic-embed-text-v1.5 artifact.
   #
   # Why it moved off the GPU: embedding is memory-bandwidth-bound on a 137M
-  # model and does not need VRAM. Hosting it on orchestrator returns the
-  # resident-embedder allowance to vLLM on both 24 GB workers and removes the
-  # 5090 vLLM runtime from the critical path of semantic tool filtering.
+  # model and does not need VRAM. Hosting it on the worker CPU keeps the
+  # resident-embedder allowance out of the 5090 vLLM runtime while the NPU path
+  # is being exposed.
   # ---------------------------------------------------------------------------
   - model_name: nyra-embedding
     litellm_params:
-      model: openai/nomic-embed-text
-      api_base: http://100.64.0.10:8081/v1
+      model: openai/Xenova/bge-base-en-v1.5
+      # Keep the worker CPU embedder as the default. Switch this URL to the NPU
+      # service only after its /health and /v1/embeddings checks pass.
+      api_base: http://100.64.0.11:8082/v1
       api_key: "local-no-auth"
       timeout: 120
     model_info:
       nyra_tier: local-cpu
-      nyra_host: orchestrator
+      nyra_host: worker-rtx5090
       mode: embedding
       output_vector_size: 768
 
@@ -180,7 +182,7 @@ model_list:
 
   - model_name: openrouter-minimax
     litellm_params:
-      model: openrouter/minimax/minimax-m3:free
+      model: openrouter/nvidia/nemotron-3.5-lightning:free
       api_key: os.environ/OPENROUTER_API_KEY
       timeout: 180
     model_info:
@@ -560,10 +562,9 @@ litellm_settings:
   # Shipped DISABLED on purpose — but the REASON changed.
   #
   # It is no longer blocked on rebinding either worker's vLLM listener.
-  # That dependency is gone: `nyra-embedding` now resolves to the orchestrator
-  # llama.cpp service, which binds 100.64.0.10:8081 (Tailnet) by construction in
-  # the root compose `orchestrator` profile. The remaining blocker is simply
-  # that the profile has not been deployed yet, so the origin does not answer.
+  # `nyra-embedding` now resolves to the worker CPU fallback at 100.64.0.11:8082.
+  # The remaining blocker is LiteLLM's deployment-health classification; the
+  # origin itself is healthy and returns 768-dimensional vectors.
   # Enabling a semantic filter against an origin that does not answer would
   # break every MCP-bearing completion.
   #
