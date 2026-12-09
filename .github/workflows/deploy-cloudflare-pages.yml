@@ -737,6 +737,9 @@ jobs:
         run: |
           echo "🔍 Verifying deployment..."
           DEPLOY_URL="${{ steps.deploy.outputs.url }}"
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.ref_name }}" = "main" ]; then
+            DEPLOY_URL="${{ env.PRODUCTION_DOMAIN }}"
+          fi
           EXPECTED_TEXT="${{ env.EXPECTED_HOMEPAGE_TEXT }}"
 
           if [ -n "$DEPLOY_URL" ]; then

@@ -119,7 +119,7 @@ nyra_load_cloudflare_pages_env() {
 
   export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-$(nyra_toml_section_value "${config_file}" env.production.vars NEXT_PUBLIC_SITE_URL)}"
   export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-$(nyra_env_example_value "${env_file}" NEXT_PUBLIC_SITE_URL)}"
-  export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-project-nyra.pages.dev}"
+  export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://ratehunter.net}"
 
   export CLOUDFLARE_COMPATIBILITY_DATE="${CLOUDFLARE_COMPATIBILITY_DATE:-${NYRA_CF_COMPATIBILITY_DATE}}"
   export CF_PAGES_COMPATIBILITY_DATE="${CF_PAGES_COMPATIBILITY_DATE:-${NYRA_CF_COMPATIBILITY_DATE}}"

@@ -27,8 +27,9 @@
 # PUBLIC-FACING APPS (Cloudflare Tunneled, optionally Access-gated)
 # ============================================================================
 
-# Public shell and broker/customer webapp
-projectnyra.com, www.projectnyra.com, app.projectnyra.com {
+# Broker/customer webapp. The public projectnyra.com landing page is served by
+# Cloudflare Pages; only the authenticated app belongs on the Oracle tunnel.
+app.projectnyra.com {
 	reverse_proxy localhost:3002 {
 		header_up X-Forwarded-For {http.request.remote.host}
 		header_up X-Forwarded-Proto https
