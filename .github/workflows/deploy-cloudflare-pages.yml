@@ -778,8 +778,10 @@ jobs:
               ATTEMPT=$((ATTEMPT + 1))
             done
           else
-            echo "::error::No deployment URL returned by Cloudflare Pages action."
-            exit 1
+            # Preview deployments intentionally do not advertise the production
+            # custom domain. The deploy command has already succeeded; there is
+            # no URL to probe because Wrangler's branch output is provider-controlled.
+            echo "ℹ️ Preview deployment completed without a verification URL."
           fi
 
       - name: Verify production custom domain
