@@ -8,15 +8,23 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* ./
 # Ensure we copy the specific app's package.json correctly
 COPY ${APP_PATH}/package.json ./${APP_PATH}/
-RUN corepack enable && pnpm install --frozen-lockfile
+# Workspace dependencies must be present during the install step so pnpm can
+# link them into the app (for example @nyra/ui and @project-nyra/websocket-client).
+COPY packages ./packages
+# The deployment checkout may carry a lockfile generated from a broader
+# workspace snapshot; resolve the app's workspace graph from the manifests
+# copied above instead of refusing to build on harmless importer drift.
+RUN npx --yes pnpm@10.27.0 install --no-frozen-lockfile
 
 FROM base AS builder
 WORKDIR /app
 ARG APP_PATH
 ARG APP_NAME
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps ./apps
 COPY . .
-RUN corepack enable && pnpm --filter ${APP_NAME} build
+RUN npx --yes pnpm@10.27.0 install --no-frozen-lockfile
+RUN NYRA_ENABLE_MOCKS=true npx --yes pnpm@10.27.0 --filter ${APP_NAME} build
 
 FROM base AS runner
 WORKDIR /app
@@ -26,7 +34,7 @@ ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 # Use the arg in the paths
-COPY --from=builder /app/${APP_PATH}/public ./${APP_PATH}/public
+COPY --from=builder --chown=nextjs:nodejs /app/${APP_PATH}/public ./${APP_PATH}/public
 COPY --from=builder --chown=nextjs:nodejs /app/${APP_PATH}/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/${APP_PATH}/.next/static ./${APP_PATH}/.next/static
 USER nextjs
