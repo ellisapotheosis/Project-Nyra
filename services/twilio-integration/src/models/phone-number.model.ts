@@ -29,8 +29,9 @@ const PhoneNumberSchema = new Schema<PhoneNumberDocument>(
     timestamps: true,
     toJSON: {
       transform: (doc, ret) => {
-        delete ret._id;
-        delete ret.__v;
+        const json = ret as Record<string, unknown>;
+        delete json._id;
+        delete json.__v;
         return ret;
       },
     },

@@ -29,9 +29,10 @@ const ConversationSchema = new Schema<ConversationDocument>(
     timestamps: true,
     toJSON: {
       transform: (doc, ret) => {
-        ret.id = ret._id.toString();
-        delete ret._id;
-        delete ret.__v;
+        const json = ret as Record<string, unknown> & { _id?: { toString(): string } };
+        json.id = json._id?.toString();
+        delete json._id;
+        delete json.__v;
         return ret;
       },
     },
