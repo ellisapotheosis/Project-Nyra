@@ -48,7 +48,7 @@ env:
   NODE_VERSION: "20"
   PNPM_VERSION: "10.27.0"
   APP_DIR: "apps/ratehunter"
-  CLOUDFLARE_PROJECT_NAME: "ratehunter-landing"
+  CLOUDFLARE_PROJECT_NAME: "ratehunter-live"
   PRODUCTION_DOMAIN: "https://ratehunter.net"
   EXPECTED_HOMEPAGE_TEXT: "RateHunter"
   # Infisical configuration for secret injection
@@ -723,15 +723,29 @@ jobs:
 
       - name: Deploy to Cloudflare Pages
         id: deploy
-        uses: cloudflare/pages-action@v1
-        with:
-          apiToken: ${{ steps.cloudflare-secrets.outputs.api_token }}
-          accountId: ${{ steps.cloudflare-secrets.outputs.account_id }}
-          projectName: ${{ env.CLOUDFLARE_PROJECT_NAME }}
-          directory: ${{ env.APP_DIR }}/${{ needs.build.outputs.build_dir }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          branch: ${{ github.head_ref || github.ref_name }}
-          wranglerVersion: "3"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ steps.cloudflare-secrets.outputs.api_token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cloudflare-secrets.outputs.account_id }}
+          CF_PROJECT_NAME: ${{ env.CLOUDFLARE_PROJECT_NAME }}
+          CF_DIRECTORY: ${{ env.APP_DIR }}/${{ needs.build.outputs.build_dir }}
+          CF_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -o pipefail
+          DEPLOY_LOG="$(mktemp)"
+          npx --yes wrangler@4 pages deploy "$CF_DIRECTORY" \
+            --project-name "$CF_PROJECT_NAME" \
+            --branch "$CF_BRANCH" \
+            2>&1 | tee "$DEPLOY_LOG"
+
+          # Canonical production URLs are custom domains. Wrangler may print a
+          # Pages-hosted URL, but it must not become the URL advertised by CI.
+          if [ "$CF_BRANCH" = "main" ] || [ "$CF_BRANCH" = "production" ]; then
+            DEPLOY_URL="${{ env.PRODUCTION_DOMAIN }}"
+          else
+            DEPLOY_URL=""
+          fi
+          echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+          echo "environment=${{ needs.preflight.outputs.environment }}" >> "$GITHUB_OUTPUT"
 
       - name: Verify deployment
         run: |
