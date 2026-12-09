@@ -20,7 +20,7 @@ const links = [
   { href: "/tools/openclaw", label: "OpenClaw" },
   {
     href:
-      process.env.NEXT_PUBLIC_NEXUS_UI_URL ?? "https://nexus.projectnyra.com",
+      process.env.NEXT_PUBLIC_LITELLM_URL ?? "https://litellm.projectnyra.com",
     label: "Nexus",
     external: true,
   },
