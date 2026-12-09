@@ -81,11 +81,11 @@ If your domain DNS is managed by Cloudflare:
 2. Enter your domain: `ratehunter.net`
 3. You'll get a CNAME record to add to your DNS provider:
    ```
-   CNAME @ ratehunter-landing.pages.dev
+   Attach the custom domain `ratehunter.net` to the `ratehunter-landing` Pages project.
    ```
    Or for www subdomain:
    ```
-   CNAME www ratehunter-landing.pages.dev
+   Attach the custom domain `www.ratehunter.net` to the `ratehunter-landing` Pages project.
    ```
 4. Add this record at your DNS provider (GoDaddy, Namecheap, etc.)
 5. Return to Cloudflare and click **Activate domain**
@@ -244,7 +244,7 @@ Switch to **Preview** tab and add different values for testing:
 
 ```
 NODE_ENV=preview
-NEXT_PUBLIC_SITE_URL=https://preview.ratehunter-landing.pages.dev
+NEXT_PUBLIC_SITE_URL=https://ratehunter.net
 ```
 
 ---
@@ -259,7 +259,7 @@ Go to **Settings** > **Builds & deployments** > **Branch deployments**
 
 - ✅ **Enable automatic preview deployments** for all branches
 - ✅ **Enable comments on pull requests** (shows preview URL in PR)
-- Preview deployment subdomain: `<branch>.<project>.pages.dev`
+- Preview deployments are for CI validation only; use `https://ratehunter.net` for production links.
 
 ### 6.2 Build Settings Optimization
 

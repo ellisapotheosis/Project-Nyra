@@ -135,7 +135,7 @@ Optional Project Branding (**Customizable**):
 
 ```bash
 NEXT_PUBLIC_SITE_NAME=RateHunter
-NEXT_PUBLIC_SITE_URL=project-nyra.pages.dev
+NEXT_PUBLIC_SITE_URL=https://ratehunter.net
 ```
 
 Or use Wrangler CLI:

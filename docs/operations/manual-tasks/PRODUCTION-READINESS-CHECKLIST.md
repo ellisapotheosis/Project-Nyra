@@ -168,7 +168,7 @@
 
 - [ ] **Set up preview deployments**
   - Enable automatic deployments for all branches
-  - Configure preview URLs (branch-name.ratehunter.pages.dev)
+  - Keep preview deployments internal to CI; use `https://ratehunter.net` as the public URL
   - Set up branch protection rules
   - Time: 30 minutes
 
