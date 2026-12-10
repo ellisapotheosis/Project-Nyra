@@ -1,5 +1,7 @@
 # Nyra LiteLLM Control Plane UI
 
+The Pages project builds this directory as an OpenNext advanced-mode worker.
+
 Operator console for the Project Nyra control plane.
 
 This app is the separate surface for:
