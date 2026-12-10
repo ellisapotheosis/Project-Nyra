@@ -1,5 +1,8 @@
 # Cloudflare Pages Deployment - `mortgage-assistant`
 
+The active Pages build removes `.next/cache` before upload because Pages
+enforces a 25 MiB per-file asset limit.
+
 This app is a **Next.js 14** project (`apps/web/mortgage-assistant`). You can deploy it to Cloudflare Pages either via **Git integration** (recommended) or via **Wrangler CLI**.
 
 ## 1. Git-based Cloudflare Pages project (recommended)
