@@ -22,7 +22,7 @@
   "author": "Project Nyra",
   "license": "MIT",
   "dependencies": {
-    "ws": "^8.23.0",
+    "ws": "^8.23.2",
     "express": "^5.2.1",
     "ioredis": "^5.3.2",
     "jsonwebtoken": "^9.0.2",
