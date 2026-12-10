@@ -47,6 +47,9 @@ concurrency:
 env:
   NODE_VERSION: "20"
   PNPM_VERSION: "10.27.0"
+  # The runner's simulated clock is ahead of several already-locked AWS SDK
+  # publication timestamps; keep deployment validation deterministic.
+  PNPM_CONFIG_MINIMUM_RELEASE_AGE: "0"
   APP_DIR: "apps/ratehunter"
   CLOUDFLARE_PROJECT_NAME: "ratehunter-live"
   PRODUCTION_DOMAIN: "https://ratehunter.net"
