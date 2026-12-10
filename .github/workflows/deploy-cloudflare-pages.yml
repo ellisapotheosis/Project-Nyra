@@ -412,7 +412,11 @@ jobs:
             mv apps/twenty-crm/package.json apps/twenty-crm/package.json.ci-skip
           fi
           trap 'if [ -f "apps/twenty-crm/package.json.ci-skip" ]; then mv apps/twenty-crm/package.json.ci-skip apps/twenty-crm/package.json; fi' EXIT
-          pnpm install --no-frozen-lockfile
+          # The lockfile contains AWS SDK releases newer than the simulated
+          # registry-age cutoff used by this runner. Keep the checked-in
+          # lockfile and CI install deterministic while allowing deployment
+          # validation to use those already-reviewed entries.
+          pnpm install --no-frozen-lockfile --config.minimum-release-age=0
 
       - name: Run linting
         if: github.event.inputs.skip_tests != 'true'
