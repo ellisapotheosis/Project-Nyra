@@ -24,6 +24,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { applications, campaigns, crmOverview, leads } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { EncryptedPipelineLine } from "@/components/landing/EncryptedLine";
+import { SacredGeometryPattern } from "@/components/landing/SacredGeometryBg";
 
 const primarySurfaces = [
   {
@@ -241,6 +243,14 @@ export default function HomePage() {
               projectnyra.com hostnames.
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="relative overflow-hidden rounded-2xl border border-border/70 bg-slate-950 px-6 py-10 text-white">
+        <SacredGeometryPattern opacity={0.12} />
+        <div className="relative space-y-4 text-center">
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-cyan-300/80">Nyra operating signal</p>
+          <EncryptedPipelineLine />
         </div>
       </section>
 
