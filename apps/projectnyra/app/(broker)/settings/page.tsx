@@ -23,7 +23,7 @@ const platformNotes = [
     icon: Network,
     status: "active",
     detail:
-      "OpenClaw and Nexus remain internal broker tools, with the webapp using server-side proxy routes for chat calls.",
+      "OpenClaw and LiteLLM remain internal broker tools, with the webapp using server-side proxy routes for chat calls.",
   },
   {
     title: "Compliance Guardrails",
@@ -40,7 +40,7 @@ const envGroups = [
   "OPENCLAW_PUBLIC_BASE_URL / OPENCLAW_GATEWAY_TOKEN",
   "NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY",
   "SUPABASE_SERVICE_ROLE_KEY",
-  "NEXT_PUBLIC_NEXUS_UI_URL",
+  "NEXT_PUBLIC_LITELLM_URL / NEXT_PUBLIC_LITELLM_MCP_URL",
 ];
 
 export default function SettingsPage() {

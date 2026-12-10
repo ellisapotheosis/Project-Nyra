@@ -3,10 +3,7 @@
   "extends": "./tsconfig.base.json",
   "display": "Project Nyra Root",
   "files": [],
-  "references": [
-    { "path": "./services/nexus-router" },
-    { "path": "./packages/database" }
-  ],
+  "references": [{ "path": "./packages/database" }],
   "compilerOptions": {
     "composite": true,
     "incremental": true

@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "pnpm --filter @project-nyra/websocket-client build && next build",
     "start": "next start",
     "lint": "tsc --noEmit --noCheck",
     "test": "jest",

@@ -14,7 +14,6 @@ export default {
       "tests/unit/database/sync-algorithms/crdt-tests.test.ts",
       "tests/unit/mortgage/dti-calculation.test.ts",
       "tests/unit/mortgage/ltv-calculation.test.ts",
-      "tests/unit/nexus-router/routing.test.ts",
       "tests/unit/swarm/regression-suite.test.ts",
       "tests/unit/webapp/api-clients.test.ts",
       "tests/unit/webapp/lead-cockpit.test.ts",

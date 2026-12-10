@@ -22,13 +22,6 @@
       "description": "Public bookmark service; email OTP optional"
     },
     {
-      "name": "Nexus Router (Service Token Only)",
-      "hostnames": ["nexus-router.projectnyra.com"],
-      "type": "self_hosted",
-      "policy": "tier1_service_token_only",
-      "description": "Internal MCP router — Service Token from mcp-gateway ONLY; rejects direct user auth"
-    },
-    {
       "name": "MCP Gateway (GitHub SSO + OTP)",
       "hostnames": ["mcp-gateway.projectnyra.com"],
       "type": "self_hosted",
