@@ -15,6 +15,21 @@
 # =============================================================================
 
 model_list:
+  # ChatGPT/Codex subscription integration. Codex retains the user's OAuth
+  # session; LiteLLM supplies gateway auth, model policy, logging and budgets.
+  - model_name: gpt-*
+    litellm_params:
+      model: chatgpt/gpt-*
+      order: 1
+    model_info:
+      mode: responses
+
+  - model_name: codex-*
+    litellm_params:
+      model: chatgpt/codex-*
+    model_info:
+      mode: responses
+
   # ---------------------------------------------------------------------------
   # Local GPU inference — highest priority tier.
   # Reached over Tailnet IPs. Never over public projectnyra.com hostnames.
@@ -33,16 +48,9 @@ model_list:
       nyra_tier: local-gpu
       nyra_host: worker-rtx5090
 
-  - model_name: nyra-general
-    litellm_params:
-      model: openai/hotdogs/Qwen3.8-27B-abliterated-AWQ-INT4
-      api_base: http://100.64.0.13:8000/v1
-      api_key: "local-no-auth"
-      timeout: 300
-      stream_timeout: 420
-    model_info:
-      nyra_tier: local-gpu
-      nyra_host: worker-rtx3090ti
+  # RTX3090Ti replica intentionally disabled while the worker is offline. Add
+  # it back after that host passes vLLM /health and /v1/models. Keeping an
+  # offline replica in nyra-general causes random load-balanced failures.
 
   - model_name: nyra-reasoning
     litellm_params:
@@ -66,6 +74,20 @@ model_list:
       nyra_tier: local-gpu
       nyra_host: worker-rtx5090
 
+  # Short-latency alias used by the default developer key and the fast
+  # fallback chain. Keep it as a distinct logical route so key permissions do
+  # not reference a model that is absent from the catalog.
+  - model_name: nyra-fast
+    litellm_params:
+      model: openai/hotdogs/Qwen3.8-27B-abliterated-AWQ-INT4
+      api_base: http://100.64.0.11:8000/v1
+      api_key: "local-no-auth"
+      timeout: 120
+      stream_timeout: 180
+    model_info:
+      nyra_tier: local-gpu
+      nyra_host: worker-rtx5090
+
   # ---------------------------------------------------------------------------
   # Embedding lane — orchestrator CPU (llama.cpp), NOT a GPU worker.
   #
@@ -83,19 +105,21 @@ model_list:
   # the same nomic-embed-text-v1.5 artifact.
   #
   # Why it moved off the GPU: embedding is memory-bandwidth-bound on a 137M
-  # model and does not need VRAM. Hosting it on orchestrator returns the
-  # resident-embedder allowance to vLLM on both 24 GB workers and removes the
-  # 5090 vLLM runtime from the critical path of semantic tool filtering.
+  # model and does not need VRAM. Hosting it on the worker CPU keeps the
+  # resident-embedder allowance out of the 5090 vLLM runtime while the NPU path
+  # is being exposed.
   # ---------------------------------------------------------------------------
   - model_name: nyra-embedding
     litellm_params:
-      model: openai/nomic-embed-text
-      api_base: http://100.64.0.10:8081/v1
+      model: openai/Xenova/bge-base-en-v1.5
+      # Keep the worker CPU embedder as the default. Switch this URL to the NPU
+      # service only after its /health and /v1/embeddings checks pass.
+      api_base: http://100.64.0.11:8082/v1
       api_key: "local-no-auth"
       timeout: 120
     model_info:
       nyra_tier: local-cpu
-      nyra_host: orchestrator
+      nyra_host: worker-rtx5090
       mode: embedding
       output_vector_size: 768
 
@@ -103,7 +127,7 @@ model_list:
     litellm_params:
       model: openai/hotdogs/Qwen3.8-27B-abliterated-AWQ-INT4
       api_base: http://100.64.0.11:8000/v1
-      api_key: os.environ/LITELLM_MASTER_KEY
+      api_key: "local-no-auth"
       timeout: 420
       stream_timeout: 600
     model_info:
@@ -158,7 +182,7 @@ model_list:
 
   - model_name: openrouter-minimax
     litellm_params:
-      model: openrouter/minimax/minimax-m3:free
+      model: openrouter/nvidia/nemotron-3.5-lightning:free
       api_key: os.environ/OPENROUTER_API_KEY
       timeout: 180
     model_info:
@@ -223,7 +247,7 @@ mcp_servers:
     description: >-
       TwentyCRM mortgage pipeline. Read and mutate mortgage leads, contacts,
       pipeline stages and loan metadata. Contains borrower PII.
-    mcp_access_groups: ["nyra-mortgage"]
+    access_groups: ["nyra-mortgage"]
     allow_all_keys: false
     available_on_public_internet: false
 
@@ -256,7 +280,7 @@ mcp_servers:
       infrastructure-wide. Administrators only.
     auth_type: "bearer_token"
     auth_value: os.environ/TAILSCALE_MCP_AUTH_TOKEN
-    mcp_access_groups: ["nyra-admin"]
+    access_groups: ["nyra-admin"]
     allow_all_keys: false
     available_on_public_internet: false
 
@@ -269,7 +293,7 @@ mcp_servers:
       Read-only Cloudflare product documentation search. No account access, no
       credentials, no mutation. Use when answering questions about Cloudflare
       product behaviour or configuration syntax.
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   # Token-bearing Cloudflare servers. These drive real account mutation, so they
@@ -283,7 +307,7 @@ mcp_servers:
       tunnel configuration. Destructive and account-wide. Administrators only.
     auth_type: "bearer_token"
     auth_value: os.environ/CLOUDFLARE_API_TOKEN
-    mcp_access_groups: ["nyra-admin"]
+    access_groups: ["nyra-admin"]
     allow_all_keys: false
 
   cloudflare_bindings:
@@ -294,7 +318,7 @@ mcp_servers:
       and queue bindings. Mutating. Administrators only.
     auth_type: "bearer_token"
     auth_value: os.environ/CLOUDFLARE_API_TOKEN
-    mcp_access_groups: ["nyra-admin"]
+    access_groups: ["nyra-admin"]
     allow_all_keys: false
 
   cloudflare_builds:
@@ -305,7 +329,7 @@ mcp_servers:
       builds. Administrators only.
     auth_type: "bearer_token"
     auth_value: os.environ/CLOUDFLARE_API_TOKEN
-    mcp_access_groups: ["nyra-admin"]
+    access_groups: ["nyra-admin"]
     allow_all_keys: false
 
   cloudflare_observability:
@@ -316,7 +340,7 @@ mcp_servers:
       telemetry over the Cloudflare account.
     auth_type: "bearer_token"
     auth_value: os.environ/CLOUDFLARE_API_TOKEN
-    mcp_access_groups: ["nyra-admin", "nyra-observability"]
+    access_groups: ["nyra-admin", "nyra-observability"]
     allow_all_keys: false
 
   cloudflare_ai_gateway:
@@ -325,7 +349,9 @@ mcp_servers:
     description: >-
       Cloudflare AI Gateway configuration and request-log inspection.
       Administrators only.
-    mcp_access_groups: ["nyra-admin"]
+    auth_type: "bearer_token"
+    auth_value: os.environ/CLOUDFLARE_API_TOKEN
+    access_groups: ["nyra-admin"]
     allow_all_keys: false
 
   # --- Local stdio MCP servers ----------------------------------------------
@@ -345,7 +371,7 @@ mcp_servers:
       INFISICAL_UNIVERSAL_AUTH_CLIENT_ID: os.environ/INFISICAL_UNIVERSAL_AUTH_CLIENT_ID
       INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET: os.environ/INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET
     description: "Infisical secret-management MCP, restricted to administrators."
-    mcp_access_groups: ["nyra-admin"]
+    access_groups: ["nyra-admin"]
     allow_all_keys: false
 
   nyra_git:
@@ -353,7 +379,7 @@ mcp_servers:
     command: "uvx"
     args: ["mcp-server-git", "--repository", "/workspace"]
     description: "Read-only Project Nyra repository inspection."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_magicui:
@@ -361,7 +387,7 @@ mcp_servers:
     command: "npx"
     args: ["-y", "@magicuidesign/mcp@latest"]
     description: "Magic UI component discovery for Project Nyra."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_shadcn:
@@ -369,7 +395,7 @@ mcp_servers:
     command: "npx"
     args: ["-y", "shadcn@latest", "mcp"]
     description: "shadcn registry and component discovery."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_sequential_thinking:
@@ -377,7 +403,7 @@ mcp_servers:
     command: "npx"
     args: ["-y", "@modelcontextprotocol/server-sequential-thinking"]
     description: "Structured private reasoning workspace."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_firecrawl:
@@ -388,7 +414,7 @@ mcp_servers:
       FIRECRAWL_API_KEY: os.environ/FIRECRAWL_API_KEY
       FIRECRAWL_API_URL: os.environ/FIRECRAWL_API_URL
     description: "Firecrawl web extraction and search."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_tavily:
@@ -398,7 +424,7 @@ mcp_servers:
     env:
       TAVILY_API_KEY: os.environ/TAVILY_API_KEY
     description: "Tavily web search."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_gitingest:
@@ -408,7 +434,7 @@ mcp_servers:
     env:
       GITHUB_TOKEN: os.environ/GITHUB_TOKEN
     description: "Git repository ingestion, restricted to developers."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_codebase_index:
@@ -418,7 +444,7 @@ mcp_servers:
     env:
       PROJECT_ROOT: "/workspace"
     description: "Project Nyra codebase search and index tools."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_playwright:
@@ -434,7 +460,7 @@ mcp_servers:
         "--no-sandbox",
       ]
     description: "Private headless browser automation."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_next_devtools:
@@ -444,7 +470,7 @@ mcp_servers:
     env:
       NEXT_DEVTOOLS_WORKSPACE: "/workspace"
     description: "Next.js development diagnostics for mounted workspaces."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   nyra_wcgw:
@@ -454,7 +480,7 @@ mcp_servers:
     env:
       WCGW_WORKSPACE: "/workspace"
     description: "Workspace shell and code tools; developer access only."
-    mcp_access_groups: ["nyra-dev"]
+    access_groups: ["nyra-dev"]
     allow_all_keys: false
 
   # --- Memory MCP servers ---------------------------------------------------
@@ -464,14 +490,14 @@ mcp_servers:
     transport: "sse"
     url: "http://oracle-vps-memory-letta-mcp:6507/sse"
     description: "Letta memory orchestration and agent-memory management."
-    mcp_access_groups: ["nyra-memory", "nyra-admin"]
+    access_groups: ["nyra-memory", "nyra-admin"]
     allow_all_keys: false
 
   nyra_memos_memory:
     transport: "sse"
     url: "http://oracle-vps-memory-memos-mcp:8085/sse"
     description: "MemoryTensor/MemOS memory management MCP."
-    mcp_access_groups: ["nyra-memory", "nyra-admin"]
+    access_groups: ["nyra-memory", "nyra-admin"]
     allow_all_keys: false
 
 # NOTE — servers deliberately NOT registered yet, and why. These are tracked in
@@ -536,10 +562,9 @@ litellm_settings:
   # Shipped DISABLED on purpose — but the REASON changed.
   #
   # It is no longer blocked on rebinding either worker's vLLM listener.
-  # That dependency is gone: `nyra-embedding` now resolves to the orchestrator
-  # llama.cpp service, which binds 100.64.0.10:8081 (Tailnet) by construction in
-  # the root compose `orchestrator` profile. The remaining blocker is simply
-  # that the profile has not been deployed yet, so the origin does not answer.
+  # `nyra-embedding` now resolves to the worker CPU fallback at 100.64.0.11:8082.
+  # The remaining blocker is LiteLLM's deployment-health classification; the
+  # origin itself is healthy and returns 768-dimensional vectors.
   # Enabling a semantic filter against an origin that does not answer would
   # break every MCP-bearing completion.
   #

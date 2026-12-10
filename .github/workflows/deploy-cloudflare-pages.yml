@@ -45,11 +45,8 @@ concurrency:
 
 # Configure environment variables for the workflow
 env:
-  NODE_VERSION: "20"
-  PNPM_VERSION: "10.27.0"
-  # The runner's simulated clock is ahead of several already-locked AWS SDK
-  # publication timestamps; keep deployment validation deterministic.
-  PNPM_CONFIG_MINIMUM_RELEASE_AGE: "0"
+  NODE_VERSION: "24"
+  PNPM_VERSION: "11.9.0"
   APP_DIR: "apps/ratehunter"
   CLOUDFLARE_PROJECT_NAME: "ratehunter-live"
   PRODUCTION_DOMAIN: "https://ratehunter.net"
@@ -415,7 +412,7 @@ jobs:
             mv apps/twenty-crm/package.json apps/twenty-crm/package.json.ci-skip
           fi
           trap 'if [ -f "apps/twenty-crm/package.json.ci-skip" ]; then mv apps/twenty-crm/package.json.ci-skip apps/twenty-crm/package.json; fi' EXIT
-          pnpm install --no-frozen-lockfile
+          pnpm install --frozen-lockfile
 
       - name: Run linting
         if: github.event.inputs.skip_tests != 'true'
@@ -452,15 +449,12 @@ jobs:
         run: |
           echo "🔨 Building Next.js application for Cloudflare Pages..."
 
-          # Cloudflare Pages must receive the OpenNext worker output. A plain
-          # `.next` directory contains webpack caches and is not deployable.
+          # Try to use opennextjs-cloudflare build first (preferred for CF Pages)
           pnpm run build:cf
+          test -f .open-next/worker.js
+          test -f .open-next/_worker.js
           BUILD_DIR=".open-next"
-          test -f "$BUILD_DIR/_worker.js" || test -f "$BUILD_DIR/worker.js" || {
-            echo "❌ OpenNext worker output is missing from $BUILD_DIR"
-            exit 1
-          }
-          echo "✅ OpenNext build completed (using $BUILD_DIR)"
+          echo "✅ OpenNext Pages artifact verified"
 
           echo "build_dir=$BUILD_DIR" >> $GITHUB_OUTPUT
 
@@ -710,7 +704,7 @@ jobs:
             echo "🌐 Cloudflare subdomain: https://$SUBDOMAIN"
           fi
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Pages with Wrangler
         id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ steps.cloudflare-secrets.outputs.api_token }}
@@ -735,6 +729,7 @@ jobs:
           fi
           echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
           echo "environment=${{ needs.preflight.outputs.environment }}" >> "$GITHUB_OUTPUT"
+          echo "id=" >> "$GITHUB_OUTPUT"
 
       - name: Verify deployment
         run: |

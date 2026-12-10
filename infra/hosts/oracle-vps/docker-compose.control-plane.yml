@@ -1,12 +1,13 @@
 # Control Plane Migration to Oracle-VPS
-# Migrates: LiteLLM, Mission Control, Nexus, MCP Gateway, Forgejo, Portainer, Redis
+# Migrates: LiteLLM, Mission Control, MCP Gateway, Forgejo, Portainer, Redis
 
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-litellm
+    container_name: ${COMPOSE_PROJECT_NAME:-oracle-vps}-litellm
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      DISABLE_SCHEMA_UPDATE: ${LITELLM_DISABLE_SCHEMA_UPDATE:-true}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
       OMNIROUTE_API_KEY: ${OMNIROUTE_API_KEY}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -55,30 +56,9 @@ services:
   #   cap_drop:
   #     - ALL
 
-  nexus-router:
-    image: projectnyra/nexus-router:latest
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-nexus-router
-    environment:
-      PORT: 7000
-      LITELLM_BASE_URL: http://${COMPOSE_PROJECT_NAME:-nyra}-litellm:4000/v1
-      LITELLM_API_KEY: ${LITELLM_MASTER_KEY}
-    ports:
-      - "7000:7000"
-    networks:
-      - nyra_net
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:7000/health"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-    labels:
-      com.projectnyra.tier: control-plane
-      com.projectnyra.component: nexus-router
-
   mcp-gateway:
     image: projectnyra/mcp-gateway:latest
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-mcp-gateway
+    container_name: ${COMPOSE_PROJECT_NAME:-oracle-vps}-mcp-gateway
     environment:
       PORT: 3000
       LITELLM_URL: http://${COMPOSE_PROJECT_NAME:-nyra}-litellm:4000/v1
@@ -101,7 +81,7 @@ services:
 
   portainer:
     image: portainer/portainer-ce:latest
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-portainer
+    container_name: ${COMPOSE_PROJECT_NAME:-oracle-vps}-portainer
     ports:
       - "9000:9000"
       - "8000:8000"
@@ -122,7 +102,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-redis
+    container_name: ${COMPOSE_PROJECT_NAME:-oracle-vps}-redis
     ports:
       - "6379:6379"
     volumes:

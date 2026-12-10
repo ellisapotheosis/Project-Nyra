@@ -20,7 +20,7 @@ permissions:
 env:
   NODE_VERSION: "24"
   PNPM_VERSION: "11.9.0"
-  PROJECT_NAME: projectnyra-live
+  PROJECT_NAME: projectnyra-landing
 
 jobs:
   deploy:
@@ -32,7 +32,7 @@ jobs:
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -42,6 +42,12 @@ jobs:
       - name: Build OpenNext Pages artifact
         working-directory: apps/projectnyra-landing
         run: pnpm run build:cf
+
+      - name: Verify OpenNext Pages artifact
+        working-directory: apps/projectnyra-landing
+        run: |
+          test -f .open-next/worker.js
+          test -f .open-next/_worker.js
 
       - name: Deploy Pages artifact with Wrangler
         working-directory: apps/projectnyra-landing
