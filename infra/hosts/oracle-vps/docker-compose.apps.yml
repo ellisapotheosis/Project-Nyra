@@ -28,7 +28,7 @@ services:
       dockerfile: infra/images/Dockerfile.nextjs
       args:
         APP_PATH: apps/nexusUI
-        APP_NAME: "@nyra/nexus-ui"
+        APP_NAME: "@nyra/projectnyra-nexus"
     container_name: ${COMPOSE_PROJECT_NAME:-oracle-vps}-nexus-ui
     restart: unless-stopped
     command: ["sh", "-c", "node $${NEXT_STANDALONE_SERVER}"]
