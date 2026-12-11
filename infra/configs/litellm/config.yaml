@@ -2,15 +2,15 @@
 # Project-Nyra — canonical LiteLLM control plane
 # =============================================================================
 # Host:    oracle-vps (100.64.0.3, aarch64)
-# Image:   ghcr.io/berriai/litellm@sha256:a53a7d3ffebede1925bd3ee8a21e4a7b9b63e2e68ec883af136edcccb6eeb82c  (v1.99.1)
+# Image:   ghcr.io/berriai/litellm@sha256:f17976d93966f5ea2d6de243444447f59e0d9ae4fbeb8eb0d07c72b2ce6f0c3c  (v1.110.3, arm64)
 # Mounted: read-only at /app/config.yaml by the root compose `oracle` profile.
 #
 # LiteLLM is the ONLY Nyra model gateway and the ONLY MCP aggregation layer.
 # Agents receive logical aliases and scoped virtual keys. They do not know about
 # individual vLLM hosts, OmniRoute, OpenRouter or provider fallback order.
 #
-# Every field below was validated against the pinned v1.99.1 image. Fields that
-# do not exist in v1.99.1 are documented in docs/refactor/LITELLM_ENDPOINTS.md
+# Every field below is kept compatible with the pinned v1.110.3 image. Fields
+# that require a newer gateway are documented in docs/refactor/LITELLM_ENDPOINTS.md
 # and are deliberately absent here.
 # =============================================================================
 
@@ -528,10 +528,15 @@ litellm_settings:
     ttl: 3600
     namespace: "litellm.control"
 
+  # Expose the portable Agent Skills index for Codex/Claude-compatible clients.
+  # Skill uploads remain admin-reviewed in the Skills Hub; this only enables
+  # discovery of skills that have been explicitly published.
+  public_skills_index: true
+
   # ---------------------------------------------------------------------------
   # Default permissions for newly generated keys.
   #
-  # In v1.99.1, `mcp_tool_search_enabled` exists ONLY as a field of
+  # `mcp_tool_search_enabled` exists ONLY as a field of
   # ObjectPermissionDict (litellm/types/object_permission.py). There is no
   # top-level litellm_settings flag and no LITELLM_MCP_TOOL_SEARCH_ENABLED env
   # var. Verified by grepping the pinned image.
@@ -554,10 +559,10 @@ litellm_settings:
   # ---------------------------------------------------------------------------
   # MCP semantic tool filter.
   #
-  # Canonical v1.99.1 block name — confirmed present in the pinned image's own
+  # Canonical block name — confirmed present in the pinned image's own
   # proxy_config.yaml and implemented at
   # litellm/proxy/hooks/mcp_semantic_filter/hook.py.
-  # `enable_semantic_tool_filtering` does not exist in v1.99.1 and is not used.
+  # `enable_semantic_tool_filtering` is not used.
   #
   # Shipped DISABLED on purpose — but the REASON changed.
   #
@@ -584,4 +589,6 @@ litellm_settings:
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/LITELLM_DATABASE_URL
-  store_model_in_db: false
+  # The dashboard's model/setting edits must persist in the existing Postgres
+  # control plane instead of disappearing on container restart.
+  store_model_in_db: true
