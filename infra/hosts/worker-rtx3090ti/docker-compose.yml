@@ -224,5 +224,5 @@ volumes:
 
 networks:
   worker-network:
-    name: ${WORKER_NETWORK_NAME:-nyra-worker-3090}
-    external: true
+    name: nyra-worker-3090ti-canonical
+    driver: bridge

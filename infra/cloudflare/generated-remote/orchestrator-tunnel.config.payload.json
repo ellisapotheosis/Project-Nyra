@@ -30,13 +30,6 @@
         }
       },
       {
-        "hostname": "nexus-router.projectnyra.com",
-        "service": "http://nexus-router:8080",
-        "originRequest": {
-          "noTLSVerify": false
-        }
-      },
-      {
         "hostname": "mcp-gateway.projectnyra.com",
         "service": "http_status:404",
         "originRequest": {}

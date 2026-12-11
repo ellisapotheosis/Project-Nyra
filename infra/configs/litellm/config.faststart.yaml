@@ -86,11 +86,13 @@ router_settings:
   allowed_fails: 2
   cooldown_time: 30
   fallbacks:
-    - {"nyra/product-assistant": ["local/rtx5090", "openrouter/free-fallback"]}
-    - {"nyra/dev-local": ["local/rtx3090ti", "nyra/research-free"]}
-    - {"nyra/dev-premium": ["nyra/dev-local", "nyra/research-free"]}
-    - {"nyra/dev-review": ["nyra/dev-local", "nyra/research-free"]}
-    - {"nyra/memory-chat": ["local/rtx3090ti"]}
+    - {
+        "nyra/product-assistant": ["local/rtx5090", "openrouter/free-fallback"],
+      }
+    - { "nyra/dev-local": ["local/rtx3090ti", "nyra/research-free"] }
+    - { "nyra/dev-premium": ["nyra/dev-local", "nyra/research-free"] }
+    - { "nyra/dev-review": ["nyra/dev-local", "nyra/research-free"] }
+    - { "nyra/memory-chat": ["local/rtx3090ti"] }
 
 litellm_settings:
   drop_params: true
@@ -102,7 +104,7 @@ litellm_settings:
 # Nexus remains the private downstream MCP aggregator during migration.
 mcp_servers:
   nexus_router:
-    url: os.environ/NEXUS_MCP_URL
+    url: os.environ/LITELLM_MCP_URL
     transport: http
     description: Project Nyra private Nexus MCP aggregator
     auth_type: bearer_token

@@ -26,7 +26,7 @@
     "twenty:down": "docker compose -f infra/hosts/oracle-vps/docker-compose.yml stop twenty twenty-worker twenty-db",
     "twenty:dev": "turbo run dev --filter=twenty-crm",
     "admin:dev": "turbo run dev --filter=nyra-admin",
-    "nexus:dev": "turbo run dev --filter=@nyra/nexus-ui",
+    "nexus:dev": "turbo run dev --filter=@nyra/projectnyra-nexus",
     "all:dev": "turbo run dev --parallel",
     "typecheck": "turbo run typecheck",
     "test:contracts": "pnpm -C packages/domain-models test && pnpm -C packages/integration-adapters test",

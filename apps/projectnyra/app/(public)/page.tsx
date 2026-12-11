@@ -36,10 +36,10 @@ const primarySurfaces = [
     access: "Internal",
   },
   {
-    title: "Nexus UI",
+    title: "LiteLLM Control Plane",
     href:
-      process.env.NEXT_PUBLIC_NEXUS_UI_URL ?? "https://nexus.projectnyra.com",
-    description: "Router visibility for model, MCP, and agent entrypoints.",
+      process.env.NEXT_PUBLIC_LITELLM_URL ?? "https://litellm.projectnyra.com",
+    description: "Protected model, MCP, and agent gateway entrypoint.",
     icon: ChartNetwork,
     access: "Access gated",
     external: true,
@@ -122,8 +122,10 @@ const productAreas = [
 
 const platformLinks = [
   {
-    title: "Nexus Router MCP",
-    href: "https://nexus-router.projectnyra.com/mcp",
+    title: "LiteLLM MCP Gateway",
+    href:
+      process.env.NEXT_PUBLIC_LITELLM_MCP_URL ??
+      "https://litellm.projectnyra.com/mcp",
     description: "Canonical MCP endpoint for agents and tool routing.",
     icon: ChartNetwork,
   },
@@ -202,14 +204,14 @@ export default function HomePage() {
             </Link>
             <Link
               href={
-                process.env.NEXT_PUBLIC_NEXUS_UI_URL ??
-                "https://nexus.projectnyra.com"
+                process.env.NEXT_PUBLIC_LITELLM_URL ??
+                "https://litellm.projectnyra.com"
               }
               target="_blank"
               rel="noreferrer"
               className={cn(buttonVariants({ variant: "ghost" }))}
             >
-              Nexus UI
+              LiteLLM Gateway
               <ExternalLink className="size-4" />
             </Link>
           </div>

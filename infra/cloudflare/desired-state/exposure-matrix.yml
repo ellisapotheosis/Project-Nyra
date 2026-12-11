@@ -103,11 +103,6 @@ routes:
     tunnel: oracle
     origin: http://openwebui:8080
     exposure: public_auth
-  - hostname: nexus-router.projectnyra.com
-    tunnel: oracle
-    origin: http://nexus:3000
-    exposure: public_service_token
-    notes: Legacy machine/API entrypoint. Prefer mcp-gateway.projectnyra.com for new clients.
   - hostname: litellm.projectnyra.com
     tunnel: oracle
     origin: http://litellm:4000
@@ -158,11 +153,11 @@ routes:
     exposure: public_auth
 
 mcp_policy:
-  default: nexus_first
+  default: litellm_first
   direct_public_hostnames: service_token_only
   preferred_external_entrypoint: https://mcp-gateway.projectnyra.com/mcp
   preferred_internal_entrypoint: http://oracle-vps.trex-fiordland.ts.net:3000/mcp
-  legacy_external_entrypoint: https://nexus-router.projectnyra.com/mcp
+  legacy_external_entrypoint: null
   direct_candidates:
     - hostname: openmemory-mcp.projectnyra.com
       origin: http://openmemory-mcp:8765
@@ -208,7 +203,7 @@ mcp_portals:
     hostname: mcp-gateway.projectnyra.com
     cloudflare_managed: true
     linked_server: nyra-bearer
-    linked_server_url: https://nexus-router.projectnyra.com/mcp
+    linked_server_url: https://litellm.projectnyra.com/mcp
     managed_oauth: true
     machine_access: service_token
     linked_server_on_behalf: false
@@ -221,7 +216,7 @@ mcp_portals:
     hostname: mcp-portal.projectnyra.com
     cloudflare_managed: true
     linked_server: nyra-bearer
-    linked_server_url: https://nexus-router.projectnyra.com/mcp
+    linked_server_url: https://litellm.projectnyra.com/mcp
     managed_oauth: true
     oauth_redirect_uris:
       - https://chatgpt.com/connector/oauth/ScujoiRI23cB

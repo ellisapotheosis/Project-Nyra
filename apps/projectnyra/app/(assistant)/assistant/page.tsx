@@ -147,7 +147,7 @@ export default function AssistantPage() {
         {
           id: Date.now().toString(),
           role: "assistant",
-          content: "Nexus Router offline.",
+          content: "LiteLLM gateway offline.",
           timestamp: new Date(),
         },
       ]);

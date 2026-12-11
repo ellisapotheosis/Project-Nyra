@@ -1,6 +1,6 @@
 # Cloudflare Pages Deployment Guide
 
-**Status:** Deployment automation ready. Two apps configured: `projectnyra` (public) + `projectnyra-nexus` (admin).
+**Status:** Deployment automation ready. Two apps configured: `projectnyra` (public) + `projectnyra-nexus` (LiteLLM operator UI).
 
 ## Architecture
 
@@ -9,7 +9,7 @@
 │                    CLOUDFLARE (Free)                        │
 ├─────────────────────────────────────────────────────────────┤
 │  📄 projectnyra.com              (Next.js → CF Pages)       │
-│  🔐 nexus.projectnyra.com        (Next.js + CF Access)      │
+│  🔐 nexus.projectnyra.com        (LiteLLM UI + CF Access)   │
 │  🌐 CF Tunnel to oracle-vps      (API + Supabase gateway)   │
 └─────────────────────────────────────────────────────────────┘
                             ↓ (Tunnel)
@@ -18,7 +18,7 @@
 ├─────────────────────────────────────────────────────────────┤
 │  🗄️  Supabase (DB + Auth)                                    │
 │  🧾 TwentyCRM service                                        │
-│  🔄 Nexus Router                                             │
+│  🔄 LiteLLM model/MCP gateway                                │
 │  📡 API endpoints                                            │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -30,7 +30,7 @@
 | CF Pages (projectnyra.com)       | **Free**  | Unlimited builds, 500 deploys/day |
 | CF Pages (nexus.projectnyra.com) | **Free**  | Same tier                         |
 | CF Tunnel (to oracle-vps)        | **Free**  | Up to 1 tunnel free               |
-| CF Access (auth for Nexus UI)    | **Free**  | Up to 5 team members              |
+| CF Access (auth for LiteLLM UI)  | **Free**  | Up to 5 team members              |
 | **Total**                        | **$0/mo** | ✅ 100% free tier                 |
 
 ## Deployment Steps
@@ -174,10 +174,11 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<JWT_SECRET>
 NEXT_PUBLIC_API_URL=https://api.projectnyra.com
 ```
 
-**projectnyra-nexus (.env.production):**
+**projectnyra-nexus LiteLLM UI (.env.production):**
 
 ```env
-NEXT_PUBLIC_NEXUS_BASE_URL=https://nexus.projectnyra.com
+NEXT_PUBLIC_LITELLM_URL=https://litellm.projectnyra.com
+NEXT_PUBLIC_LITELLM_MCP_URL=https://litellm.projectnyra.com/mcp
 NEXT_PUBLIC_API_URL=https://api.projectnyra.com
 ```
 

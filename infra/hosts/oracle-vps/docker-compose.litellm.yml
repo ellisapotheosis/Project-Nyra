@@ -136,9 +136,7 @@ services:
       retries: 10
       start_period: 20s
     networks:
-      nyra-network:
-        aliases:
-          - postgres
+      - nyra-network
     labels:
       com.projectnyra.service: "litellm-postgres"
       com.projectnyra.host: "oracle-vps"

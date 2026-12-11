@@ -306,7 +306,7 @@ tailscale up --advertise-routes=192.168.1.0/24 --accept-routes
 Set-NetIPInterface -Forwarding Enabled
 ```
 
-**In Tailscale Admin Console** (https://login.tailscale.com/admin/machines):
+**In Tailscale Admin Console** (https://login.tailscale.com/admin):
 
 - Find PC1 (`nyra-orchestrator`)
 - Click **Edit route settings**

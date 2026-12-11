@@ -2,7 +2,13 @@
 # scripts/setup-wave-configs.sh
 # 🌊 Project Nyra - Wave AI (Waveterm) Maximalist Setup Script
 
-WAVE_CONFIG_DIR="$HOME/.config/waveterm"
+if [[ -z "${WAVE_CONFIG_DIR:-}" ]]; then
+  if [[ "${TERM_PROGRAM:-}" == "waveterm" && -d "/mnt/c/Users/edane/.config/waveterm" ]]; then
+    WAVE_CONFIG_DIR="/mnt/c/Users/edane/.config/waveterm"
+  else
+    WAVE_CONFIG_DIR="$HOME/.config/waveterm"
+  fi
+fi
 mkdir -p "$WAVE_CONFIG_DIR"
 mkdir -p "$WAVE_CONFIG_DIR/termthemes"
 mkdir -p "$WAVE_CONFIG_DIR/presets"
@@ -21,7 +27,7 @@ cat <<EOF > "$WAVE_CONFIG_DIR/settings.json"
   "tab:background": "bg@nyra-nexus-void",
   "tab:showicon": true,
   "app:notifications": "enabled",
-  "waveai:defaultmode": "nexus-router",
+  "waveai:defaultmode": "litellm",
   "waveai:sidebaropen": true,
   "editor:tabsize": 2,
   "editor:wordwrap": "on",
@@ -32,13 +38,13 @@ EOF
 # 2. Wave AI Modes: Nexus / LiteLLM / Grafbase Integration
 cat <<EOF > "$WAVE_CONFIG_DIR/waveai.json"
 {
-  "nexus-router": {
-    "display:name": "Nyra Nexus Router",
+  "litellm": {
+    "display:name": "Nyra LiteLLM Router",
     "ai:provider": "custom",
-    "ai:model": "gpt-4o",
-    "ai:endpoint": "http://orchestrator.trex-fiordland.ts.net:6000/v1/chat/completions",
+    "ai:model": "nyra-general",
+    "ai:endpoint": "https://litellm.projectnyra.com/v1/chat/completions",
     "ai:apitype": "openai-chat",
-    "ai:apitokensecretname": "NEXUS_MASTER_KEY"
+    "ai:apitokensecretname": "LITELLM_MASTER_KEY"
   },
   "worker-5090-vllm": {
     "display:name": "RTX 5090 vLLM",

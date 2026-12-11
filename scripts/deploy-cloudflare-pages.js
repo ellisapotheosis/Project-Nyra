@@ -2,7 +2,7 @@
 /**
  * Cloudflare Pages Deployment Automation
  *
- * Deploys projectnyra and projectnyra-nexus to Cloudflare Pages with:
+ * Deploys Project Nyra and the LiteLLM operator UI to Cloudflare Pages with:
  * - GitHub integration for auto-deploy on push
  * - Environment variables (Supabase, API URLs)
  * - Custom domain routing
@@ -250,7 +250,7 @@ async function main() {
   console.log(`
 ╔════════════════════════════════════════════════════════════════╗
 ║     Cloudflare Pages Deployment - Project Nyra                 ║
-║     Deploying: projectnyra, projectnyra-nexus (admin)          ║
+║     Deploying: projectnyra, projectnyra-nexus (LiteLLM UI)     ║
 ╚════════════════════════════════════════════════════════════════╝
   `);
 
@@ -268,7 +268,7 @@ async function main() {
       }
     );
 
-    // Deploy Nexus UI (admin dashboard with access control)
+    // Deploy the LiteLLM/MCP operator UI (Access-gated)
     const nexusUI = await deployProject(
       "projectnyra-nexus",
       "projectnyra-nexus",
@@ -276,7 +276,8 @@ async function main() {
       "apps/nexusUI",
       {
         NEXT_PUBLIC_ADMIN_MODE: "true",
-        NEXT_PUBLIC_NEXUS_BASE_URL: "https://nexus.projectnyra.com",
+        NEXT_PUBLIC_LITELLM_URL: "https://litellm.projectnyra.com",
+        NEXT_PUBLIC_LITELLM_MCP_URL: "https://litellm.projectnyra.com/mcp",
         NEXT_PUBLIC_API_URL: "https://api.projectnyra.com",
       },
       "nexus.projectnyra.com"

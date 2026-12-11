@@ -1,10 +1,10 @@
-import axios, { AxiosInstance } from 'axios';
-import { EventBus } from '../events/EventBus';
-import { SystemEvent, MCPServerStatus, GPUMetrics } from '../types';
-import { config } from '../config';
-import { createLogger } from '../utils/logger';
+import axios, { AxiosInstance } from "axios";
+import { EventBus } from "../events/EventBus";
+import { SystemEvent, MCPServerStatus, GPUMetrics } from "../types";
+import { config } from "../config";
+import { createLogger } from "../utils/logger";
 
-const logger = createLogger('nexus-integration');
+const logger = createLogger("litellm-integration");
 
 export class NexusIntegration {
   private client: AxiosInstance | null = null;
@@ -14,23 +14,26 @@ export class NexusIntegration {
   constructor(eventBus: EventBus) {
     this.eventBus = eventBus;
 
-    if (config.nexusRouterUrl) {
+    if (config.litellmUrl) {
       this.client = axios.create({
-        baseURL: config.nexusRouterUrl,
+        baseURL: config.litellmUrl,
         timeout: 5000,
-        headers: config.nexusRouterApiKey
-          ? { 'Authorization': `Bearer ${config.nexusRouterApiKey}` }
+        headers: config.litellmApiKey
+          ? { Authorization: `Bearer ${config.litellmApiKey}` }
           : {},
       });
-      logger.info({ url: config.nexusRouterUrl }, 'Nexus Router integration initialized');
+      logger.info(
+        { url: config.litellmUrl },
+        "LiteLLM integration initialized"
+      );
     } else {
-      logger.warn('Nexus Router URL not configured, integration disabled');
+      logger.warn("LiteLLM URL not configured, integration disabled");
     }
   }
 
   async startPolling(interval: number = 10000) {
     if (!this.client) {
-      logger.warn('Nexus Router client not initialized, polling disabled');
+      logger.warn("LiteLLM client not initialized, polling disabled");
       return;
     }
 
@@ -39,11 +42,11 @@ export class NexusIntegration {
         await this.pollMCPStatus();
         await this.pollGPUMetrics();
       } catch (error) {
-        logger.error({ error }, 'Polling error');
+        logger.error({ error }, "Polling error");
       }
     }, interval);
 
-    logger.info({ interval }, 'Started polling Nexus Router');
+    logger.info({ interval }, "Started polling LiteLLM");
 
     // Poll immediately on start
     await this.pollMCPStatus();
@@ -54,43 +57,43 @@ export class NexusIntegration {
     if (this.pollingInterval) {
       clearInterval(this.pollingInterval);
       this.pollingInterval = null;
-      logger.info('Stopped polling Nexus Router');
+      logger.info("Stopped polling LiteLLM");
     }
   }
 
   private async pollMCPStatus() {
     try {
-      const response = await this.client!.get('/mcp/status');
+      const response = await this.client!.get("/mcp/status");
       const mcpServers: MCPServerStatus[] = response.data.servers || [];
 
       const event: SystemEvent = {
-        type: 'mcp_status',
-        source: 'nexus-router',
+        type: "mcp_status",
+        source: "litellm",
         timestamp: new Date().toISOString(),
         data: { servers: mcpServers },
       };
 
-      this.eventBus.emit('mcp:status', event);
+      this.eventBus.emit("mcp:status", event);
     } catch (error: any) {
-      logger.error({ error: error.message }, 'Failed to poll MCP status');
+      logger.error({ error: error.message }, "Failed to poll MCP status");
     }
   }
 
   private async pollGPUMetrics() {
     try {
-      const response = await this.client!.get('/gpu/metrics');
+      const response = await this.client!.get("/gpu/metrics");
       const gpuMetrics: GPUMetrics[] = response.data.workers || [];
 
       const event: SystemEvent = {
-        type: 'gpu_metrics',
-        source: 'nexus-router',
+        type: "gpu_metrics",
+        source: "litellm",
         timestamp: new Date().toISOString(),
         data: { workers: gpuMetrics },
       };
 
-      this.eventBus.emit('gpu:metrics', event);
+      this.eventBus.emit("gpu:metrics", event);
     } catch (error: any) {
-      logger.error({ error: error.message }, 'Failed to poll GPU metrics');
+      logger.error({ error: error.message }, "Failed to poll GPU metrics");
     }
   }
 
@@ -98,35 +101,35 @@ export class NexusIntegration {
     if (!this.client) return;
 
     try {
-      const response = await this.client.get('/mcp/tools');
+      const response = await this.client.get("/mcp/tools");
       const tools = response.data.tools || [];
 
       const event: SystemEvent = {
-        type: 'tool_discovery',
-        source: 'nexus-router',
+        type: "tool_discovery",
+        source: "litellm",
         timestamp: new Date().toISOString(),
         data: { tools },
       };
 
-      this.eventBus.emit('tools:discovery', event);
+      this.eventBus.emit("tools:discovery", event);
     } catch (error: any) {
-      logger.error({ error: error.message }, 'Failed to query tool discovery');
+      logger.error({ error: error.message }, "Failed to query tool discovery");
     }
   }
 
   async sendCommand(command: string, params: any): Promise<any> {
     if (!this.client) {
-      throw new Error('Nexus Router client not initialized');
+      throw new Error("LiteLLM client not initialized");
     }
 
     try {
-      const response = await this.client.post('/command', {
+      const response = await this.client.post("/command", {
         command,
         params,
       });
       return response.data;
     } catch (error: any) {
-      logger.error({ error: error.message, command }, 'Failed to send command');
+      logger.error({ error: error.message, command }, "Failed to send command");
       throw error;
     }
   }

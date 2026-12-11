@@ -7,7 +7,7 @@ services:
       args:
         APP_PATH: apps/projectnyra
         APP_NAME: projectnyra
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-webapp
+    container_name: ${COMPOSE_PROJECT_NAME:-oracle-vps}-webapp
     restart: unless-stopped
     command: ["sh", "-c", "node $${NEXT_STANDALONE_SERVER}"]
     environment:
@@ -28,18 +28,18 @@ services:
       dockerfile: infra/images/Dockerfile.nextjs
       args:
         APP_PATH: apps/nexusUI
-        APP_NAME: "@nyra/nexus-ui"
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-nexus-ui
+        APP_NAME: "@nyra/projectnyra-nexus"
+    container_name: ${COMPOSE_PROJECT_NAME:-oracle-vps}-nexus-ui
     restart: unless-stopped
     command: ["sh", "-c", "node $${NEXT_STANDALONE_SERVER}"]
     environment:
       - PORT=3016
       - NEXT_STANDALONE_SERVER=apps/nexusUI/server.js
-      - NEXUS_UI_SETTINGS_PATH=/app/config/nexus-ui.settings.json
-      - NEXUS_BASE_URL=http://nexus:3000
+      - LITELLM_UI_SETTINGS_PATH=/app/config/litellm-ui.settings.json
       - LITELLM_BASE_URL=http://litellm:4000
-      - NEXUS_CONFIG_APPLY_ENABLED=false
-      - NEXUS_DEPLOY_TARGET=oracle-vps
+      - LITELLM_MCP_URL=http://litellm:4000/mcp
+      - LITELLM_UI_CONFIG_APPLY_ENABLED=false
+      - LITELLM_UI_DEPLOY_TARGET=oracle-vps
       - NEXT_PUBLIC_WEBAPP_URL=${NEXT_PUBLIC_WEBAPP_URL:-https://app.projectnyra.com}
     ports:
       - "3016:3016"
