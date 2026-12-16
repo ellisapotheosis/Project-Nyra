@@ -11,7 +11,7 @@ inputs:
     required: false
     default: ""
   install:
-    description: Install dependencies with pnpm install --no-frozen-lockfile
+    description: Install dependencies with pnpm install --frozen-lockfile
     required: false
     default: "true"
   cache-mode:
@@ -34,4 +34,4 @@ runs:
     - name: Install dependencies
       if: inputs.install == 'true'
       shell: bash
-      run: pnpm install --no-frozen-lockfile
+      run: pnpm install --frozen-lockfile

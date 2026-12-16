@@ -55,7 +55,7 @@ jobs:
           echo "cache-key=${{ env.CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}" >> $GITHUB_OUTPUT
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Cache dependencies
         uses: actions/cache@v5
@@ -93,7 +93,7 @@ jobs:
           key: ${{ needs.setup-verification.outputs.cache-key }}
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Security audit
         run: |
@@ -148,7 +148,7 @@ jobs:
           key: ${{ needs.setup-verification.outputs.cache-key }}
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: ESLint code analysis
         run: |
@@ -213,7 +213,7 @@ jobs:
         uses: pnpm/action-setup@078e9d416474b29c0c387560859308974f7e9c53 # v4
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Run unit tests
         run: |
@@ -278,7 +278,7 @@ jobs:
           key: ${{ needs.setup-verification.outputs.cache-key }}
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Build TypeScript
         run: |
@@ -370,7 +370,7 @@ jobs:
           name: build-artifacts-${{ needs.setup-verification.outputs.verification-id }}
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Run performance benchmarks
         run: |
