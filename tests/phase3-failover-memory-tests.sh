@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Historical test harness retained for reference. Never read its former env files.
+printf '%s\n' 'This distributed live test is archived. Run make validate for the temporary AIO.' >&2
+exit 2
 # Phase 3 Failover & Memory Persistence Tests
 # Validates: fallback chains, Letta state, agent memory continuity
 
