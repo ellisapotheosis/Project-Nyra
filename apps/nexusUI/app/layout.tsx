@@ -1,24 +1,37 @@
 import type { Metadata } from "next";
-import { Electrolize, Michroma, Space_Mono } from "next/font/google";
+import localFont from "next/font/local";
 
 import "./globals.css";
 
-const electrolize = Electrolize({
-  subsets: ["latin"],
+const electrolize = localFont({
+  src: "./fonts/electrolize-latin-400-normal.woff2",
   weight: "400",
   variable: "--font-electrolize",
+  display: "swap",
 });
 
-const michroma = Michroma({
-  subsets: ["latin"],
+const michroma = localFont({
+  src: "./fonts/michroma-latin-400-normal.woff2",
   weight: "400",
   variable: "--font-michroma",
+  display: "swap",
 });
 
-const spaceMono = Space_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
+const spaceMono = localFont({
+  src: [
+    {
+      path: "./fonts/space-mono-latin-400-normal.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/space-mono-latin-700-normal.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-space-mono",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
