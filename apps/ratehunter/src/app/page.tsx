@@ -483,6 +483,9 @@ export default function Home() {
                 RATE<span className="text-[#c9a84c]">HUNTER</span>
               </span>
             </div>
+            <a href="https://3d.ratehunter.net" className="text-xs font-semibold text-[#f5f0e8] underline-offset-4 hover:underline">
+              Spatial view
+            </a>
             <div className="hidden items-center gap-8 text-xs font-semibold uppercase tracking-wider text-[#8899aa] md:flex">
               <Link
                 href="/programs"

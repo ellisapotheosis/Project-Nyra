@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
+import { useRef } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight, Bot, Brain, Shield, Zap, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
@@ -14,7 +14,7 @@ const FEATURES = [
   {
     icon: Zap,
     title: "Automated Compliance",
-    desc: "TCPA, DNC, RESPA, and TILA guardrails enforced at the infrastructure layer.",
+    desc: "Tools to help brokers review consent and compliance workflows.",
   },
   {
     icon: TrendingUp,
@@ -24,15 +24,15 @@ const FEATURES = [
   {
     icon: Shield,
     title: "Enterprise Security",
-    desc: "End-to-end encrypted operations. Your borrower data never leaves your infrastructure.",
+    desc: "Designed for access-controlled workflows and private model routing.",
   },
 ];
 
-const STATS = [
-  { label: "Active Deals Tracked", value: "$24.5M" },
-  { label: "Avg Response Time", value: "< 2 min" },
-  { label: "Compliance Score", value: "98.5%" },
-  { label: "AI Tools Ready", value: "9 active" },
+const CAPABILITIES = [
+  { label: "Workflow", value: "Lead intake" },
+  { label: "Workspace", value: "Broker pipeline" },
+  { label: "Controls", value: "Compliance review" },
+  { label: "Assistance", value: "Nyra" },
 ];
 
 function GlowOrb({ x, y, color }: { x: string; y: string; color: string }) {
@@ -68,12 +68,10 @@ function GridBackground() {
 
 export default function LandingPage() {
   const heroRef = useRef<HTMLElement>(null);
+  const reduceMotion = useReducedMotion();
   const { scrollY } = useScroll();
   const heroOpacity = useTransform(scrollY, [0, 400], [1, 0]);
   const heroY = useTransform(scrollY, [0, 400], [0, -80]);
-
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
 
   return (
     <main className="relative min-h-screen text-white overflow-hidden">
@@ -82,7 +80,7 @@ export default function LandingPage() {
       <GlowOrb x="80%" y="60%" color="rgba(20,184,166,1)" />
 
       {/* Nav */}
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-5">
+      <nav className="fixed top-0 left-0 right-0 z-50 flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
         <div className="flex items-center gap-3">
           <div className="h-7 w-7 rounded-lg bg-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/40">
             <Bot size={14} className="text-white" />
@@ -90,6 +88,7 @@ export default function LandingPage() {
           <span className="text-sm font-bold tracking-tight">Project Nyra</span>
         </div>
         <div className="flex items-center gap-4">
+          <Link href="/3d" className="text-sm font-semibold text-indigo-200 underline-offset-4 hover:underline">Spatial view</Link>
           <Link
             href="https://app.projectnyra.com"
             className="flex items-center gap-2 rounded-full bg-indigo-500 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-400 transition-colors shadow-lg shadow-indigo-500/30"
@@ -102,79 +101,73 @@ export default function LandingPage() {
       {/* Hero */}
       <motion.section
         ref={heroRef}
-        style={{ opacity: heroOpacity, y: heroY }}
+        style={reduceMotion ? undefined : { opacity: heroOpacity, y: heroY }}
         className="relative flex min-h-screen flex-col items-center justify-center px-4 text-center pt-20"
       >
-        <AnimatePresence>
-          {mounted && (
-            <>
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                className="mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-500/20 bg-indigo-500/10 px-4 py-2 text-xs font-semibold text-indigo-300"
-              >
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-indigo-400" />
-                </span>
-                AI-Native Mortgage Operations · Live
-              </motion.div>
+        <motion.div
+          initial={false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-500/20 bg-indigo-500/10 px-4 py-2 text-xs font-semibold text-indigo-300"
+        >
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-indigo-400" />
+          </span>
+          AI for mortgage operations
+        </motion.div>
 
-              <motion.h1
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.1 }}
-                className="max-w-4xl text-6xl font-black tracking-tighter leading-[0.9] md:text-8xl"
-              >
-                The Neural{" "}
-                <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-teal-400 bg-clip-text text-transparent">
-                  Command Deck
-                </span>{" "}
-                for Modern Brokers
-              </motion.h1>
+        <motion.h1
+          initial={false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.1 }}
+          className="max-w-4xl text-6xl font-black tracking-tighter leading-[0.9] md:text-8xl"
+        >
+          The Neural{" "}
+          <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-teal-400 bg-clip-text text-transparent">
+            Command Deck
+          </span>{" "}
+          for Modern Brokers
+        </motion.h1>
 
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.25 }}
-                className="mt-8 max-w-xl text-lg text-white/60 leading-relaxed"
-              >
-                Project Nyra gives mortgage brokers an AI-powered operations layer — from lead
-                intake to closing, fully automated and always compliant.
-              </motion.p>
+        <motion.p
+          initial={false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.25 }}
+          className="mt-8 max-w-xl text-lg text-white/60 leading-relaxed"
+        >
+          Project Nyra gives mortgage brokers an AI-powered operations layer — from lead
+          intake to closing, with a broker in control.
+        </motion.p>
 
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.35 }}
-                className="mt-10 flex flex-wrap items-center justify-center gap-4"
-              >
-                <Link
-                  href="https://app.projectnyra.com"
-                  className="flex items-center gap-2 rounded-full bg-indigo-500 px-8 py-4 text-sm font-bold text-white hover:bg-indigo-400 transition-colors shadow-xl shadow-indigo-500/30"
-                >
-                  Enter Command Deck <ArrowRight size={16} />
-                </Link>
-                <Link
-                  href="https://ratehunter.net"
-                  className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-8 py-4 text-sm font-semibold text-white/80 hover:bg-white/10 transition-colors backdrop-blur-sm"
-                >
-                  Borrower Portal →
-                </Link>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
+        <motion.div
+          initial={false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.35 }}
+          className="mt-10 flex flex-wrap items-center justify-center gap-4"
+        >
+          <Link
+            href="https://app.projectnyra.com"
+            className="flex items-center gap-2 rounded-full bg-indigo-500 px-8 py-4 text-sm font-bold text-white hover:bg-indigo-400 transition-colors shadow-xl shadow-indigo-500/30"
+          >
+            Enter Command Deck <ArrowRight size={16} />
+          </Link>
+          <Link
+            href="https://ratehunter.net"
+            className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-8 py-4 text-sm font-semibold text-white/80 hover:bg-white/10 transition-colors backdrop-blur-sm"
+          >
+            Borrower Portal →
+          </Link>
+        </motion.div>
       </motion.section>
 
-      {/* Stats bar */}
+      {/* Capabilities */}
       <section className="relative border-y border-white/5 bg-white/[0.02] backdrop-blur-sm py-6">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-8 px-4">
-          {STATS.map((stat, i) => (
+          {CAPABILITIES.map((stat, i) => (
             <motion.div
               key={stat.label}
-              initial={{ opacity: 0, y: 10 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1 }}
@@ -190,7 +183,7 @@ export default function LandingPage() {
       {/* Features */}
       <section className="relative mx-auto max-w-5xl px-4 py-32">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={false}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           className="mb-16 text-center"
@@ -207,7 +200,7 @@ export default function LandingPage() {
           {FEATURES.map((f, i) => (
             <motion.div
               key={f.title}
-              initial={{ opacity: 0, y: 20 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1 }}
@@ -227,7 +220,7 @@ export default function LandingPage() {
       {/* CTA */}
       <section className="relative mx-auto max-w-3xl px-4 pb-32 text-center">
         <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
+          initial={false}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
           className="rounded-3xl border border-indigo-500/20 bg-indigo-500/5 p-16"
