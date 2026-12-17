@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Electrolize, Michroma, Space_Mono } from "next/font/google";
+import localFont from "next/font/local";
 
 import "./globals.css";
 
@@ -12,22 +12,35 @@ export const metadata: Metadata = {
     "Broker-facing workspace for campaigns, quotes, CRM views, and mortgage operations.",
 };
 
-const electrolize = Electrolize({
-  subsets: ["latin"],
+const electrolize = localFont({
+  src: "./fonts/electrolize-latin-400-normal.woff2",
+  weight: "400",
   variable: "--font-electrolize",
-  weight: "400",
+  display: "swap",
 });
 
-const michroma = Michroma({
-  subsets: ["latin"],
+const michroma = localFont({
+  src: "./fonts/michroma-latin-400-normal.woff2",
+  weight: "400",
   variable: "--font-michroma",
-  weight: "400",
+  display: "swap",
 });
 
-const spaceMono = Space_Mono({
-  subsets: ["latin"],
+const spaceMono = localFont({
+  src: [
+    {
+      path: "./fonts/space-mono-latin-400-normal.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/space-mono-latin-700-normal.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-space-mono",
-  weight: ["400", "700"],
+  display: "swap",
 });
 
 export default function RootLayout({
