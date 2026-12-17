@@ -11,7 +11,6 @@ concurrency:
 
 env:
   NODE_VERSION: "24"
-  PNPM_VERSION: "10.27.0"
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
 
@@ -41,7 +40,7 @@ jobs:
         uses: pnpm/action-setup@078e9d416474b29c0c387560859308974f7e9c53 # v4
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - uses: dorny/paths-filter@v4
         id: filter
@@ -61,16 +60,17 @@ jobs:
 
       - name: Detect changed workspaces
         id: detect-workspaces
+        shell: bash
         run: |
           # Use Turborepo to detect which workspaces changed
           CHANGED_WORKSPACES='[]'
 
           if [ "${{ github.event_name }}" == "pull_request" ]; then
             # For PRs, detect changes against base branch
-            CHANGED_WORKSPACES=$(pnpm exec turbo run build --dry=json --filter="...[origin/${{ github.base_ref }}]" 2>/dev/null | jq -c '[.packages[]]' || echo '[]')
+            CHANGED_WORKSPACES=$(pnpm exec turbo run build --dry=json --filter="...[origin/${{ github.base_ref }}]" | jq -ce '.packages | if type == "array" then . else error("expected Turbo packages array") end')
           else
             # For pushes, detect changes in last commit
-            CHANGED_WORKSPACES=$(pnpm exec turbo run build --dry=json --filter="...[HEAD^]" 2>/dev/null | jq -c '[.packages[]]' || echo '[]')
+            CHANGED_WORKSPACES=$(pnpm exec turbo run build --dry=json --filter="...[HEAD^]" | jq -ce '.packages | if type == "array" then . else error("expected Turbo packages array") end')
           fi
 
           echo "workspaces=$CHANGED_WORKSPACES" >> $GITHUB_OUTPUT
@@ -112,7 +112,7 @@ jobs:
             ${{ runner.os }}-turbo-
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Cache node_modules
         uses: actions/cache@v5
@@ -130,7 +130,8 @@ jobs:
     if: |
       needs.detect-changes.outputs.apps == 'true' ||
       needs.detect-changes.outputs.services == 'true' ||
-      needs.detect-changes.outputs.packages == 'true'
+      needs.detect-changes.outputs.packages == 'true' ||
+      needs.detect-changes.outputs.mcp-servers == 'true'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -155,7 +156,7 @@ jobs:
       - name: Ensure dependencies are available
         run: |
           if [ ! -f node_modules/.modules.yaml ] || [ ! -x node_modules/.bin/turbo ]; then
-            pnpm install --no-frozen-lockfile
+            pnpm install --frozen-lockfile
           fi
 
       - name: Run ESLint on changed packages
@@ -183,7 +184,8 @@ jobs:
     if: |
       needs.detect-changes.outputs.apps == 'true' ||
       needs.detect-changes.outputs.services == 'true' ||
-      needs.detect-changes.outputs.packages == 'true'
+      needs.detect-changes.outputs.packages == 'true' ||
+      needs.detect-changes.outputs.mcp-servers == 'true'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -208,16 +210,16 @@ jobs:
       - name: Ensure dependencies are available
         run: |
           if [ ! -f node_modules/.modules.yaml ] || [ ! -x node_modules/.bin/turbo ]; then
-            pnpm install --no-frozen-lockfile
+            pnpm install --frozen-lockfile
           fi
 
       - name: Run TypeScript check on changed packages
         run: |
           # Use turbo to check types only in changed packages
           if [ "${{ github.event_name }}" == "pull_request" ]; then
-            pnpm exec turbo run typecheck --filter="...[origin/${{ github.base_ref }}]" || echo "No typecheck script in changed packages"
+            pnpm exec turbo run typecheck --filter="...[origin/${{ github.base_ref }}]"
           else
-            pnpm exec turbo run typecheck --filter="...[HEAD^]" || echo "No typecheck script in changed packages"
+            pnpm exec turbo run typecheck --filter="...[HEAD^]"
           fi
 
   # Security Audit
@@ -247,7 +249,7 @@ jobs:
       - name: Ensure dependencies are available
         run: |
           if [ ! -f node_modules/.modules.yaml ] || [ ! -x node_modules/.bin/turbo ]; then
-            pnpm install --no-frozen-lockfile
+            pnpm install --frozen-lockfile
           fi
 
       - name: Run security audit
@@ -259,11 +261,13 @@ jobs:
   build:
     name: Build Changed Packages
     runs-on: ubuntu-latest
-    needs: [install, lint, typecheck, detect-changes]
+    needs: [install, detect-changes]
     if: |
       needs.detect-changes.outputs.apps == 'true' ||
       needs.detect-changes.outputs.services == 'true' ||
-      needs.detect-changes.outputs.packages == 'true'
+      needs.detect-changes.outputs.packages == 'true' ||
+      needs.detect-changes.outputs.mcp-servers == 'true' ||
+      needs.detect-changes.outputs.changed-workspaces != '[]'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -288,7 +292,7 @@ jobs:
       - name: Ensure dependencies are available
         run: |
           if [ ! -f node_modules/.modules.yaml ] || [ ! -x node_modules/.bin/turbo ]; then
-            pnpm install --no-frozen-lockfile
+            pnpm install --frozen-lockfile
           fi
 
       - name: Restore Turbo cache
@@ -355,7 +359,7 @@ jobs:
       - name: Ensure dependencies are available
         run: |
           if [ ! -f node_modules/.modules.yaml ] || [ ! -x node_modules/.bin/turbo ]; then
-            pnpm install --no-frozen-lockfile
+            pnpm install --frozen-lockfile
           fi
 
       - name: Download build artifacts
@@ -363,22 +367,17 @@ jobs:
         with:
           name: build-artifacts
 
-      - name: Run tests with coverage
+      - name: Run workspace tests
+        shell: bash
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
         run: |
-          # Check if workspace has test script
-          WORKSPACE_PATH=$(pnpm list --json --depth=-1 --filter "${{ matrix.workspace }}" 2>/dev/null | jq -r '.[0].path' || echo "")
-
-          if [ -n "$WORKSPACE_PATH" ] && [ -f "$WORKSPACE_PATH/package.json" ]; then
-            if grep -q '"test"' "$WORKSPACE_PATH/package.json"; then
-              echo "Running tests for ${{ matrix.workspace }}"
-              pnpm --filter "${{ matrix.workspace }}" test -- --coverage --maxWorkers=2 || echo "Tests completed with warnings"
-            else
-              echo "⚠️ No test script found for ${{ matrix.workspace }}"
-            fi
-          else
-            echo "⚠️ Workspace ${{ matrix.workspace }} not found"
+          WORKSPACE_PATH=$(pnpm list --json --depth=-1 --filter "$WORKSPACE" | jq -er '.[0].path')
+          if ! jq -e '.scripts.test | type == "string"' "$WORKSPACE_PATH/package.json" >/dev/null; then
+            echo "::notice::No test script declared for $WORKSPACE"
+            exit 0
           fi
-        continue-on-error: true
+          pnpm --filter "$WORKSPACE" --fail-if-no-match run test
 
       - name: Upload coverage
         uses: codecov/codecov-action@v6
@@ -389,107 +388,55 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
         continue-on-error: true
 
-  # Integration Tests (if infrastructure changed)
-  integration-test:
-    name: Integration Tests
+  # Validate the infrastructure configuration without deploying anything.
+  infra-validation:
+    name: Infrastructure Compose Validation
     runs-on: ubuntu-latest
-    needs: [build, detect-changes]
+    needs: [detect-changes]
     if: needs.detect-changes.outputs.infra == 'true'
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: nyra_test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
-      redis:
-        image: redis:7-alpine
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
-
     steps:
       - uses: actions/checkout@v6
+      - name: Validate repository and Compose configuration
+        run: bash scripts/ci/validate-infra.sh
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Setup PNPM
-        uses: pnpm/action-setup@078e9d416474b29c0c387560859308974f7e9c53 # v4
-
-      - name: Restore dependencies
-        uses: actions/cache@v5
-        with:
-          path: |
-            node_modules
-            **/node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('**/pnpm-lock.yaml') }}
-
-      - name: Run integration tests
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nyra_test
-          REDIS_URL: redis://localhost:6379
-        run: pnpm test:integration || echo "No integration tests configured yet"
-
-  # Quality Gate - Ensure all checks pass
   quality-gate:
     name: Quality Gate
     runs-on: ubuntu-latest
-    needs: [lint, typecheck, security, build, test]
+    needs: [install, detect-changes, lint, typecheck, security, build, test, infra-validation]
     if: always()
+    permissions:
+      statuses: write
     steps:
-      - name: Check all jobs status
-        run: |
-          echo "## Quality Gate Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Check | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Lint | ${{ needs.lint.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| TypeCheck | ${{ needs.typecheck.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Security | ${{ needs.security.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Build | ${{ needs.build.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Test | ${{ needs.test.result }} |" >> $GITHUB_STEP_SUMMARY
-
-          # Fail if any critical check failed
-          if [[ "${{ needs.lint.result }}" == "failure" ]] || \
-             [[ "${{ needs.typecheck.result }}" == "failure" ]] || \
-             [[ "${{ needs.build.result }}" == "failure" ]]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "❌ Quality gate FAILED" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ Quality gate PASSED" >> $GITHUB_STEP_SUMMARY
-
-      - name: Post status to commit
-        if: always()
+      - name: Evaluate and publish Quality Gate
         uses: actions/github-script@v9
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
         with:
           script: |
-            const needs = ${{ toJson(needs) }};
-            const failed = Object.values(needs).some(job => job.result === 'failure');
-            const status = failed ? 'failure' : 'success';
-
+            const jobs = JSON.parse(process.env.JOB_RESULTS);
+            const flags = jobs['detect-changes']?.outputs ?? {};
+            let workspaces = null;
+            try { workspaces = JSON.parse(flags['changed-workspaces']); } catch {}
+            const sourceKeys = ['apps', 'services', 'packages', 'mcp-servers'];
+            const valid = [...sourceKeys, 'infra'].every(k => ['true', 'false'].includes(flags[k])) &&
+              Array.isArray(workspaces) && workspaces.every(value => typeof value === 'string' && value.length > 0);
+            const source = sourceKeys.some(k => flags[k] === 'true');
+            const tests = valid && workspaces.length > 0;
+            const expected = {
+              install: true, 'detect-changes': true, security: true, lint: source, typecheck: source,
+              build: source || tests, test: tests, 'infra-validation': flags.infra === 'true',
+            };
+            const mismatches = Object.entries(expected).filter(([k, needed]) =>
+              jobs[k]?.result !== (needed ? 'success' : 'skipped'));
+            const passed = valid && mismatches.length === 0;
+            for (const [key] of mismatches) core.error(`${key}: ${jobs[key]?.result ?? 'missing'}`);
+            if (!valid) core.error('Missing or invalid change-detection outputs');
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
               sha: context.sha,
-              state: status,
+              state: passed ? 'success' : 'failure',
               context: 'Quality Gate',
-              description: status === 'success' ? '✅ All checks passed' : '❌ Some checks failed'
+              description: passed ? 'Required checks passed' : 'Invalid detection or unexpected job outcome',
             });
+            if (!passed) core.setFailed('Quality Gate failed');
