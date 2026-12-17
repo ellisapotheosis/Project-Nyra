@@ -3,8 +3,6 @@ export type ProbeStatus = "healthy" | "degraded" | "offline" | "unknown";
 export type ServiceProbe = {
   id: string;
   name: string;
-  url: string;
-  path: string;
   purpose: string;
   access: "private" | "access-gated" | "pages";
   kind:
@@ -17,9 +15,8 @@ export type WorkerNode = {
   host: string;
   gpu: string;
   role: string;
-  status: "online" | "standby" | "disconnected";
+  status: "online" | "standby" | "disconnected" | "unknown";
   heartbeat: string;
-  nerveUrl: string;
   notes: string[];
 };
 
@@ -44,30 +41,13 @@ export const serviceProbes: ServiceProbe[] = [
   {
     id: "litellm",
     name: "LiteLLM",
-    url:
-      process.env.NEXT_PUBLIC_LITELLM_URL ?? "https://litellm.projectnyra.com",
-    path: "/health",
     purpose: "Model gateway, routing, budgets, and fallbacks",
     access: "access-gated",
     kind: "router",
   },
   {
-    id: "litellm-ui",
-    name: "LiteLLM Control Plane",
-    url:
-      process.env.NEXT_PUBLIC_LITELLM_URL ?? "https://litellm.projectnyra.com",
-    path: "/",
-    purpose:
-      "LiteLLM model routing, MCP aggregation, and skill database controls",
-    access: "access-gated",
-    kind: "integration",
-  },
-  {
     id: "grafana",
     name: "Grafana",
-    url:
-      process.env.NEXT_PUBLIC_GRAFANA_URL ?? "https://grafana.projectnyra.com",
-    path: "/api/health",
     purpose: "Dashboards and alerting surfaces",
     access: "access-gated",
     kind: "observability",
@@ -75,10 +55,6 @@ export const serviceProbes: ServiceProbe[] = [
   {
     id: "prometheus",
     name: "Prometheus",
-    url:
-      process.env.NEXT_PUBLIC_PROMETHEUS_URL ??
-      "https://prometheus.projectnyra.com",
-    path: "/-/healthy",
     purpose: "Metrics collection",
     access: "private",
     kind: "observability",
@@ -86,8 +62,6 @@ export const serviceProbes: ServiceProbe[] = [
   {
     id: "loki",
     name: "Loki",
-    url: process.env.NEXT_PUBLIC_LOKI_URL ?? "https://loki.projectnyra.com",
-    path: "/ready",
     purpose: "Log aggregation",
     access: "private",
     kind: "observability",
@@ -95,9 +69,6 @@ export const serviceProbes: ServiceProbe[] = [
   {
     id: "openlit",
     name: "OpenLIT",
-    url:
-      process.env.NEXT_PUBLIC_OPENLIT_URL ?? "https://openlit.projectnyra.com",
-    path: "/health",
     purpose: "LLM telemetry and tracing",
     access: "access-gated",
     kind: "observability",
@@ -105,33 +76,7 @@ export const serviceProbes: ServiceProbe[] = [
   {
     id: "worker-5090-ui",
     name: "Nerve UI 5090",
-    url:
-      process.env.NEXT_PUBLIC_WORKER_5090_URL ??
-      "http://worker-rtx5090.trex-fiordland.ts.net:8000",
-    path: "/health",
     purpose: "RTX 5090 operator and workload view",
-    access: "private",
-    kind: "worker-ui",
-  },
-  {
-    id: "worker-3090-ui",
-    name: "Nerve UI 3090 Ti",
-    url:
-      process.env.NEXT_PUBLIC_WORKER_3090TI_URL ??
-      "http://worker-rtx3090ti.trex-fiordland.ts.net:8000",
-    path: "/health",
-    purpose: "RTX 3090 Ti operator and workload view",
-    access: "private",
-    kind: "worker-ui",
-  },
-  {
-    id: "worker-3060-ui",
-    name: "Nerve UI 3060",
-    url:
-      process.env.NEXT_PUBLIC_WORKER_3060_URL ??
-      "http://worker-rtx3060.trex-fiordland.ts.net:8000",
-    path: "/health",
-    purpose: "RTX 3060 worker and utility view",
     access: "private",
     kind: "worker-ui",
   },
@@ -152,32 +97,6 @@ export const controlSurfaces: ControlSurface[] = [
     access: "pages",
     purpose: "Public landing page and platform entry",
   },
-  {
-    id: "litellm-ui",
-    name: "LiteLLM Control Plane",
-    href:
-      process.env.NEXT_PUBLIC_LITELLM_URL ?? "https://litellm.projectnyra.com",
-    access: "access-gated",
-    purpose: "Model routes, MCP tools, semantic routing, and skill inventory",
-  },
-  {
-    id: "mcp-gateway",
-    name: "Cloudflare MCP Gateway",
-    href:
-      process.env.NEXT_PUBLIC_MCP_GATEWAY_URL ??
-      "https://mcp-gateway.projectnyra.com/mcp",
-    access: "access-gated",
-    purpose: "Cloudflare-managed MCP entrypoint backed by LiteLLM",
-  },
-  {
-    id: "openmemory",
-    name: "OpenMemory UI",
-    href:
-      process.env.NEXT_PUBLIC_OPENMEMORY_URL ??
-      "https://openmemory.projectnyra.com",
-    access: "access-gated",
-    purpose: "Memory tooling and shared memory observability",
-  },
 ];
 
 export const modelProviders: ModelProvider[] = [
@@ -185,14 +104,12 @@ export const modelProviders: ModelProvider[] = [
     id: "litellm",
     name: "LiteLLM",
     kind: "routing",
-    endpoint:
-      process.env.NEXT_PUBLIC_LITELLM_URL ??
-      "http://oracle.trex-fiordland.ts.net:4000",
-    status: "enabled",
+    endpoint: "Private model gateway",
+    status: "standby",
     notes: [
       "Provider routing proxy",
       "Budget and fallback policy",
-      "Local/private by default",
+      "Private policy must be verified before borrower use",
     ],
   },
   {
@@ -200,7 +117,7 @@ export const modelProviders: ModelProvider[] = [
     name: "OpenRouter",
     kind: "cloud",
     endpoint: "https://openrouter.ai/api/v1",
-    status: "enabled",
+    status: "standby",
     notes: [
       "Cloud model access",
       "Use through LiteLLM",
@@ -248,7 +165,7 @@ export const modelProviders: ModelProvider[] = [
     name: "WaveTerm",
     kind: "local",
     endpoint: "desktop operator shell",
-    status: "enabled",
+    status: "standby",
     notes: ["Local operator terminal", "Useful for live ops", "Keep private"],
   },
   {
@@ -256,7 +173,7 @@ export const modelProviders: ModelProvider[] = [
     name: "Zellij",
     kind: "local",
     endpoint: "workspace orchestration panes",
-    status: "enabled",
+    status: "standby",
     notes: [
       "Pane orchestration",
       "Private local tool",
@@ -269,54 +186,15 @@ export const workerNodes: WorkerNode[] = [
   {
     id: "worker-rtx5090",
     name: "worker-rtx5090",
-    host:
-      process.env.NEXT_PUBLIC_WORKER_5090_HOST ??
-      "worker-rtx5090.trex-fiordland.ts.net",
-    gpu: "RTX 5090",
+    host: "RTX 5090 laptop",
+    gpu: "RTX 5090 Laptop · 24 GB reported",
     role: "Primary high-throughput model host",
-    status: "online",
-    heartbeat: "1m ago",
-    nerveUrl:
-      process.env.NEXT_PUBLIC_WORKER_5090_URL ??
-      "http://worker-rtx5090.trex-fiordland.ts.net:8000",
+    status: "unknown",
+    heartbeat: "Not monitored here",
     notes: [
       "Disconnectable lane",
       "Best for heavy sessions",
       "Can be powered by LLXPRT subscription",
-    ],
-  },
-  {
-    id: "worker-rtx3090ti",
-    name: "worker-rtx3090ti",
-    host:
-      process.env.NEXT_PUBLIC_WORKER_3090TI_HOST ??
-      "worker-rtx3090ti.trex-fiordland.ts.net",
-    gpu: "RTX 3090 Ti",
-    role: "Secondary local model host and chat UI lane",
-    status: "online",
-    heartbeat: "2m ago",
-    nerveUrl:
-      process.env.NEXT_PUBLIC_WORKER_3090TI_URL ??
-      "http://worker-rtx3090ti.trex-fiordland.ts.net:8000",
-    notes: ["OpenClaw or Hermes lane", "Good always-on worker", "Private only"],
-  },
-  {
-    id: "worker-rtx3060",
-    name: "worker-rtx3060",
-    host:
-      process.env.NEXT_PUBLIC_WORKER_3060_HOST ??
-      "worker-rtx3060.trex-fiordland.ts.net",
-    gpu: "RTX 3060",
-    role: "Embeddings, extraction, and background utility worker",
-    status: "standby",
-    heartbeat: "6m ago",
-    nerveUrl:
-      process.env.NEXT_PUBLIC_WORKER_3060_URL ??
-      "http://worker-rtx3060.trex-fiordland.ts.net:8000",
-    notes: [
-      "Utility and summarization tasks",
-      "Lower priority",
-      "Keep private",
     ],
   },
 ];
@@ -334,17 +212,12 @@ export const routeSplit = [
   },
   {
     label: "nexus.projectnyra.com",
-    detail: "LiteLLM routing and MCP operator UI",
+    detail: "Read-only gateway status; separate from LiteLLM Admin",
     badge: "access-gated",
   },
   {
     label: "litellm.projectnyra.com",
     detail: "Protected LiteLLM gateway",
-    badge: "access-gated",
-  },
-  {
-    label: "mcp-gateway.projectnyra.com",
-    detail: "Cloudflare-managed MCP entrypoint",
     badge: "access-gated",
   },
   {
