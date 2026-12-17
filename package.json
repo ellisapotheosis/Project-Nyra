@@ -30,7 +30,7 @@
     "all:dev": "turbo run dev --parallel",
     "typecheck": "turbo run typecheck",
     "test:contracts": "pnpm -C packages/domain-models test && pnpm -C packages/integration-adapters test",
-    "docs:check": "ls docs/*.md && ls docs/ops/*.md"
+    "docs:check": "node scripts/docs/check-entry-links.mjs"
   },
   "dependencies": {
     "zod": "^4.4.3"
