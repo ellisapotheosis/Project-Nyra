@@ -113,3 +113,16 @@ egress independently. Do not use an unrestricted production key for this check.
   provider/chat, channels, paired nodes, memory, MCP, or privileged mounts for
   the first canary. Treat outbound policy as a separate boundary. Do not bypass
   the legacy FalkorDB plugin trust error or touch existing OpenClaw volumes.
+
+**Registry candidates verified 2026-12-17.** These are the immutable OCI
+indexes fetched directly from GHCR, with the response bytes matching the
+reported index digest and both platform manifests present. This is identity,
+not a signature verification, security attestation, or host qualification.
+
+| Candidate | OCI index | Linux amd64 child | Linux arm64 child |
+| --- | --- | --- | --- |
+| `ghcr.io/berriai/litellm:v1.114.0` | `sha256:083269b7619034e75be8fbbd04aa05abadcdd509cc48b786338bd81bf5754ab4` | `sha256:e4fa0711bfc214d62bbb691c5316dfb8e71c467b225ca6864ed9033d499c6d11` | `sha256:0d0aa95e8a9701522bde2b77e0b85136ebc3625462eadbcee9753786cbc0d8de` |
+| `ghcr.io/openclaw/openclaw:2026.12.13` | `sha256:9e97ea5550ee4ebfc5074ab11b137a77fbd685058b84813ea335c8205e4ea141` | `sha256:ef67ae13d525902fcaed01f1c7b6fe86c89c4a090ba963516f63ef6b2cab5556` | `sha256:1df8f97de8d8037e84fe7c7136a2fbf762cba720889b532884c3f2f18f5afd54` |
+
+Compare with official release/provenance and the actual host platform before
+selecting an image. No image was pulled or started to make this table.
