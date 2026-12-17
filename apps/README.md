@@ -33,7 +33,7 @@ To ensure consistency and compliance, every component in this directory (and rel
 - **Tech Stack**: Next.js, Tailwind v4, pnpm, shadcn/ui.
 - **Design**: TweakCN oklch themes. No hex colors.
 - **Compliance**: TCPA/CAN-SPAM is non-negotiable. Always log activities to Twenty CRM.
-- **Inference**: Use the **Nexus Router** (port 6000) for all LLM/MCP tasks.
+- **Inference**: Use **LiteLLM** as the repository's model and MCP gateway. Nexus UI is a separate interface, not the model gateway. Route borrower data only through a verified private deployment.
 
 ## 🚀 Execution Playbook
 

@@ -22,6 +22,8 @@ The documentation is organized under the following directory structure:
 
 ## 🚀 Quick Navigation
 
+*   **Repository review:** See the [audit and approval queue](./operations/REPOSITORY_REVIEW_2026-12-17.md).
+*   **Historical deployment handoffs:** See the [phase handoff archive](./archive/status/phase-handoffs/README.md).
 *   **System Blueprint & Overview:** See [`docs/architecture/ARCHITECTURE.md`](./architecture/ARCHITECTURE.md)
 *   **Selected Stack Decisions:** See [`docs/architecture/STACK_DECISIONS.md`](./architecture/STACK_DECISIONS.md)
 *   **Host Network Routing Map:** See [`docs/infrastructure/network/NETWORK-MAP.md`](./infrastructure/network/NETWORK-MAP.md)
