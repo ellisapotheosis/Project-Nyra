@@ -35,3 +35,27 @@ test("rejects symlinks inside the output directory", (t) => {
   symlinkSync(join(root, "index.html"), join(root, "linked.html"));
   assert.throws(() => verifyExport(root), /symlink/i);
 });
+
+function spatialFixture(t) {
+  const root = fixture(t);
+  mkdirSync(join(root, "3d"));
+  mkdirSync(join(root, "characters"));
+  writeFileSync(join(root, "index.html"), '<html><a href="/3d/">Spatial</a></html>');
+  writeFileSync(join(root, "3d", "index.html"), '<html><a href="/">Classic</a></html>');
+  for (let i = 1; i <= 4; i++) writeFileSync(join(root, "characters", `cs${i}.png`), "fixture");
+  return root;
+}
+
+test("spatial builds require a separate HTML route and both navigation links", (t) => {
+  assert.throws(() => verifyExport(fixture(t), { spatial: true }), /spatial|3d/i);
+  const root = spatialFixture(t);
+  verifyExport(root, { spatial: true });
+  writeFileSync(join(root, "3d", "index.html"), "<html>No return link</html>");
+  assert.throws(() => verifyExport(root, { spatial: true }), /classic/i);
+});
+
+test("a spatial export cannot publish with a missing portrait", (t) => {
+  const root = spatialFixture(t);
+  rmSync(join(root, "characters", "cs3.png"));
+  assert.throws(() => verifyExport(root, { spatial: true }), /cs3\.png/);
+});
