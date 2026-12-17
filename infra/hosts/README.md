@@ -69,3 +69,47 @@ worker model/address locally. Then pass the destination explicitly as the
 relevant `ORACLE_ENV_FILE` or `WORKER_ENV_FILE` to the make target. This starts
 nothing and does not configure optional OpenClaw, cloud-provider, or Skills Hub
 credentials.
+
+### Oracle gateway acceptance, without printing tokens
+
+After an operator starts the isolated Oracle canary on 127.0.0.1:14000, use the
+loopback-only acceptance probe. Default invocation prints the plan and does not
+send requests. An explicit check must use an operator-reviewed key injected
+privately as `NYRA_AIO_GATEWAY_PROBE_KEY`. The helper does not read env files,
+follow redirects, use inherited proxies, show provider bodies, or start services.
+
+```bash
+python3 infra/hosts/worker-rtx5090-aio/tools/verify_gateway.py
+python3 infra/hosts/worker-rtx5090-aio/tools/verify_gateway.py --execute
+```
+
+This verifies liveness, rejection without a key, and exactly one advertised
+`nyra-local` alias for that reviewed key. Only after verifying effective
+config and network egress controls, the operator may add `--completion` for one
+bounded synthetic request. The probe does not establish private data eligibility:
+verify laptop-offline failure, absence of alternative routes, and host/container
+egress independently. Do not use an unrestricted production key for this check.
+
+### Version and model trial gates
+
+- Candidate [LiteLLM v1.114.0](https://github.com/BerriAI/litellm/releases/tag/v1.114.0):
+  inspect the official image index from the trusted host, confirm the actual
+  platform child digest, pin the reviewed image, and check non-root mount access.
+  Keep this single-route canary free of external provider credentials. For a
+  *separate* staging stack, test private admin/UI access and MCP key tool subsets.
+  [Skills Hub publication](https://docs.litellm.ai/docs/skills_gateway/access)
+  can be public; do not publish internal skills or run live database migrations.
+- Candidate [Qwen4-35B-A3B GGUF](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF):
+  do not change the default worker model. In a separate reviewed llama.cpp
+  session, test text-only Q4_K_M hybrid placement (24 GB VRAM plus system RAM),
+  starting at 4K context and concurrency one. Inspect actual GPU/CPU placement
+  and headroom before 8K. If using the existing benchmark, first check its dry
+  run with the local backend alias and port `8080`; use a synthetic workload only.
+  Report actual VRAM, RAM, TTFT, generation rate and tool validity next to the
+  Qwen3.8 baseline. No runtime performance on this hardware is assumed.
+- Candidate [OpenClaw v2026.12.13](https://github.com/openclaw/openclaw/releases/tag/v2026.12.13):
+  verify the platform digest and vendor config schema before staging. Use a fresh
+  state directory, loopback owner-only token auth, disabled heartbeat, no model
+  provider/chat, channels, paired nodes, memory, MCP, or privileged mounts for
+  the first canary. Treat outbound policy as a separate boundary. Do not bypass
+  the legacy FalkorDB plugin trust error or touch existing OpenClaw volumes.
