@@ -44,3 +44,28 @@ make status-oracle ORACLE_CONTEXT=oracle-local ORACLE_HOSTNAME=actual-vps-name O
 If test escalation fails, stop only the canary roles using `stop-oracle` and `stop-worker` with the same role-specific context, expected hostname, protected env file, and confirmation, in that order. No blanket `down`, volume deletion, or production project name reuse. Revert source using a reviewed reverse patch, not by resetting local edits. For a routed candidate rollback, restore the prior explicitly approved Serve rules without disturbing other rules.
 
 See [Operation Apotheosis](worker-rtx5090-aio/APOTHEOSIS.md) for research, historical risks and the benchmark setup. Its original report described the earlier missing-manifest baseline; this page is the current repository staging runbook. The previously observed 188 broader test failures and separate OpenClaw plugin gate are not resolved by laying out two hosts.
+
+### Create a local canary env without opening or overwriting an existing .env
+
+The canonical hosts each have an `.env.aio.example` listing the variables their
+staged Compose files require. Do not reuse a legacy `.env` or put local values in
+the public repository. The helper creates a separate Git-ignored `.env.aio.local`
+with mode 0600, refuses existing files and symlinks, and never displays values.
+Run only from the actual role's Linux checkout (WSL Linux filesystem if applicable),
+not from a shared drive or cloud clone.
+
+```bash
+# On the actual Oracle VPS, from the repository root:
+python3 infra/hosts/worker-rtx5090-aio/tools/init_aio_env.py --role oracle-vps --on-host "$(hostname)"
+# On the actual worker, from the repository root:
+python3 infra/hosts/worker-rtx5090-aio/tools/init_aio_env.py --role worker-rtx5090 --on-host "$(hostname)"
+```
+
+The Oracle helper generates a **dedicated canary** LiteLLM administrator key, not a
+replacement for any live key. Use the same new worker-edge token in both host
+files via your approved secret store; the script deliberately does not transfer
+or generate mismatched tokens. Fill the reviewed immutable image digests and
+worker model/address locally. Then pass the destination explicitly as the
+relevant `ORACLE_ENV_FILE` or `WORKER_ENV_FILE` to the make target. This starts
+nothing and does not configure optional OpenClaw, cloud-provider, or Skills Hub
+credentials.

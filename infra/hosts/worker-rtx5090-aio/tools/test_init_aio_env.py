@@ -1,0 +1,72 @@
+import contextlib
+import io
+from pathlib import Path
+import socket
+import stat
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from init_aio_env import bootstrap, main
+
+HOST = socket.gethostname()
+DEST = ".env.aio.local"
+
+
+class BootstrapTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
+        (self.root / ".gitignore").write_text(".env.aio.local\n")
+        for role in ("oracle-vps", "worker-rtx5090"):
+            path = self.root / role
+            path.mkdir()
+            (path / ".env.aio.example").write_bytes(
+                (Path(__file__).resolve().parents[2] / role / ".env.aio.example").read_bytes()
+            )
+
+    def env(self, role):
+        return self.root / role / DEST
+
+    def test_role_separation_permissions_and_empty_shared_token(self):
+        for role in ("oracle-vps", "worker-rtx5090"):
+            with patch("init_aio_env.secrets.token_hex", return_value="fixture-not-a-key"):
+                bootstrap(self.root, role, HOST)
+            output = self.env(role).read_text()
+            self.assertIn("NYRA_AIO_EDGE_TOKEN=\n", output)
+            self.assertEqual(stat.S_IMODE(self.env(role).stat().st_mode), 0o600)
+            self.assertEqual("sk-fixture-not-a-key" in output, role == "oracle-vps")
+
+    def test_wrong_host_and_no_ignore_never_write(self):
+        with self.assertRaises(ValueError):
+            bootstrap(self.root, "oracle-vps", HOST + "-other")
+        (self.root / ".gitignore").write_text("")
+        with self.assertRaises(ValueError):
+            bootstrap(self.root, "oracle-vps", HOST)
+        self.assertFalse(self.env("oracle-vps").exists())
+
+    def test_does_not_overwrite_existing_file_or_follow_symlink(self):
+        dest = self.env("oracle-vps")
+        dest.write_text("preserve")
+        with self.assertRaises(FileExistsError):
+            bootstrap(self.root, "oracle-vps", HOST)
+        self.assertEqual(dest.read_text(), "preserve")
+        other = self.env("worker-rtx5090")
+        other.symlink_to(dest)
+        with self.assertRaises(FileExistsError):
+            bootstrap(self.root, "worker-rtx5090", HOST)
+        self.assertEqual(dest.read_text(), "preserve")
+
+    def test_user_output_never_includes_key(self):
+        stdout = io.StringIO()
+        with (
+            patch("init_aio_env.HOSTS", self.root),
+            patch("init_aio_env.secrets.token_hex", return_value="fixture-not-a-key"),
+            contextlib.redirect_stdout(stdout),
+        ):
+            main(["--role", "oracle-vps", "--on-host", HOST])
+        self.assertNotIn("fixture-not-a-key", stdout.getvalue())
+        self.assertIn("Created", stdout.getvalue())
