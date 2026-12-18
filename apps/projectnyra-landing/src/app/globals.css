@@ -67,3 +67,11 @@ body::before {
   from { width: 0; height: 0; opacity: 0.8; }
   to { width: 120px; height: 120px; opacity: 0; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+@media (prefers-reduced-motion: reduce), (pointer: coarse), (pointer: none) {
+  .nyra-cursor-glow, .nyra-ripple { display: none; }
+}
