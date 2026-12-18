@@ -1,4 +1,4 @@
-FROM node:22-slim
+FROM node:24.24.0-trixie-slim
 
 RUN apt-get update && apt-get install -y \
     curl \
@@ -9,10 +9,10 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install openclaw globally
-RUN npm install -g openclaw@latest
+RUN npm install -g openclaw@2026.12.7
 
 # Install the FalkorDB mem0 memory plugin
-RUN openclaw plugins install @falkordb/openclaw-mem0
+RUN openclaw plugins install npm:@falkordb/openclaw-mem0@0.4.1
 
 # Install the Open WebUI channels plugin
 # RUN openclaw plugins install https://github.com/Skyzi000/openclaw-open-webui-channels
