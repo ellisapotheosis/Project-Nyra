@@ -1,0 +1,4 @@
+# Compatibility entrypoint. Do not edit the service definition here.
+name: nyra-aio-oracle
+include:
+  - ../oracle-vps/docker-compose.aio.yml

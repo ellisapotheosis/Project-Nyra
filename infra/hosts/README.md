@@ -1,27 +1,46 @@
-# Infra Hosts Scaffolding
+# Project Nyra: temporary two-host AIO
 
-This folder defines host ownership boundaries for infrastructure assets.
+| Role | Authoritative staged Compose | Stable canary project | Default service |
+|---|---|---|---|
+| RTX 5090 laptop | [worker-rtx5090/docker-compose.aio.yml](worker-rtx5090/docker-compose.aio.yml) | `nyra-aio-worker` | Ollama on 21434 plus a bearer-protected inference edge on 21435, both loopback only |
+| Oracle VPS | [oracle-vps/docker-compose.aio.yml](oracle-vps/docker-compose.aio.yml) | `nyra-aio-oracle` | LiteLLM on 14000, one tailnet-worker alias, loopback only |
 
-## Canonical host folders (Portainer-ready)
+`worker-rtx5090-aio/` exposes both paths through Compose includes; service definitions are not duplicated. The [canonical Makefile](Makefile) runs either entrypoint; the repository root, per-host and AIO Makefiles include it. The former per-host Makefiles are kept in the archive and must not be run in place. The existing broad `docker-compose.yml` files under the two active hosts remain available as **legacy compatibility**, but no default AIO target starts them. The other hosts are under [`_archive/`](_archive/README.md). RTX 3060 was already absent. The worker's optional Mission Control build context now lives alongside the worker rather than importing the archived orchestrator.
 
-- `orchestrator/`
-  Primary orchestrator node role (core app orchestration, CI/runtime coordination, internal gateways).
-- `worker-hosts/`
-  GPU worker host roles (one folder per worker node).
-- `oracle-vps/`
-  Cloud VPS role (public ingress, shared platform services, backup/control plane as needed).
-- `homeassistant/`
-  Home Assistant role (home lab operations plane, local service integrations, selected add-ons, and UI dashboard links).
+**Staged canary only.** The authoritative laptop working tree and host state were not available for this repository implementation. These definitions are not proof that live Nyra currently uses them or that every production dependency is migrated. No Oracle/laptop services, data, volumes, Tailscale policies, credentials, or existing projects were touched. Capture local `git status --short --branch` and reconcile any local AIO overrides before applying a patch or changing a daemon.
 
-## Legacy compatibility folders
+## Read-only preflight
 
-The following folders are retained so existing references do not break while transition to Portainer stack folders is in progress:
+Requires Python 3 and Docker Compose v2.40.3 tested (Compose include support is required). With the Compose plugin available, from repo root:
 
-- `orchestrator-host/` → maps to `orchestrator/`
-- `worker-pc-hosts/` → maps to `worker-hosts/`
-- `oracle-host/` → maps to `oracle-vps/`
-- `homeassistant-host/` → maps to `homeassistant/`
+```bash
+make plan
+make validate
+make -C infra/hosts/worker-rtx5090-aio config
+bash scripts/ci/validate-infra.sh
+```
 
-## Rule
+The config path uses synthetic inputs and isolated command environment. It renders both the canonical and AIO views independently, checks exact per-role service inventories, digest shape, loopback publication, a single read-only LiteLLM config, no unexpected credential environment, a tailnet HTTPS endpoint and no fallback. This does not query a daemon or download images. `NYRA_AIO_COMPOSE_BIN=/approved/path/to/docker-compose` may select a verified standalone binary for **offline config only**. Without real GPU/daemon access, no runtime readiness is implied.
 
-When adding or moving infra assets, keep active runtime ownership documented in one of these host folders before merging.
+## First controlled rollout
+
+1. On each actual host, privately inventory Docker daemon, architecture, free disk, existing Compose projects/network/ports; on worker check `nvidia-smi` and Docker GPU integration. The project names here are intentionally new. If loopback 21434/21435/14000 are occupied, don't stop or overwrite a working service to make room. Verify Docker Engine publication enforcement (including [localhost ports on pre-28 releases](https://docs.docker.com/engine/network/port-publishing/)) and local firewall rules. Use the actual `hostname` from each independently identified host. Distinct explicit named Docker contexts must point to each host's own local Unix socket or Windows named pipe. Remote contexts are rejected because bind paths are host-local.
+2. Start from [the environment schema](worker-rtx5090-aio/.env.aio.example). Store role-specific files privately, mode 0600 on Unix. Populate reviewed, compatible Ollama, Caddy and LiteLLM image **digests** and load the images after approved downloads. Do not use the synthetic fixture or a model/provider API credential. The launcher cannot pull or build images. Use a dedicated `sk-` test gateway master key limited to the operator and a separate shared worker-edge token present only on these two hosts. Use the approved secret store. Leave foreign providers off.
+3. On the worker after approval, start only the loopback canary. Check readiness, load the approved pinned local model via the local canary, and benchmark on port 21434 from the worker using synthetic data. For cross-host access, review [Tailscale Serve](https://tailscale.com/kb/1312/serve), existing Serve configuration, DNS and ACLs/grants. With explicit network approval, target only the inference edge on `http://127.0.0.1:21435` privately over HTTPS for the designated Oracle identity. Do not expose the raw Ollama listener on 21434. The edge permits authenticated POST `/v1/chat/completions` and GET `/v1/models`; other paths/methods are rejected. Never use Funnel or a public bind.
+4. On Oracle after approval, set both the independently verified worker FQDN and the matching reviewed URL `https://<worker>.<tailnet>.ts.net/v1` endpoint, use `openai/<exact-ollama-model-id>`, start only the gateway and validate authenticated health/inference. Run synthetic worker-offline, bad-key and bad-route tests. Do not route private borrower/CRM data through this canary: it does not implement private-lane egress ACLs, request-level routing override denial, or sensitive isolation. Only after separate protection and approvals should an operator expose the Oracle gateway to selected clients across the tailnet.
+5. Keep OpenClaw, memory, CRM, public/free/provider fallback, NPU and optional legacy overlays off for the first canary. Reconcile real dependencies and validate them separately instead of loading the former monolith. Oracle process liveness does not imply worker readiness. Default restart policy for canaries is intentionally off.
+
+Commands for approved operations, run on the named host (replace paths/context locally; no secrets in chat or command arguments):
+
+```bash
+# RTX 5090 laptop
+make up-worker WORKER_CONTEXT=worker-local WORKER_HOSTNAME=actual-laptop-name WORKER_ENV_FILE=/secure/worker.env NYRA_AIO_APPLY=1
+make status-worker WORKER_CONTEXT=worker-local WORKER_HOSTNAME=actual-laptop-name WORKER_ENV_FILE=/secure/worker.env
+# Oracle VPS, after private worker HTTPS and ACLs are verified
+make up-oracle ORACLE_CONTEXT=oracle-local ORACLE_HOSTNAME=actual-vps-name ORACLE_ENV_FILE=/secure/oracle.env NYRA_AIO_APPLY=1
+make status-oracle ORACLE_CONTEXT=oracle-local ORACLE_HOSTNAME=actual-vps-name ORACLE_ENV_FILE=/secure/oracle.env
+```
+
+If test escalation fails, stop only the canary roles using `stop-oracle` and `stop-worker` with the same role-specific context, expected hostname, protected env file, and confirmation, in that order. No blanket `down`, volume deletion, or production project name reuse. Revert source using a reviewed reverse patch, not by resetting local edits. For a routed candidate rollback, restore the prior explicitly approved Serve rules without disturbing other rules.
+
+See [Operation Apotheosis](worker-rtx5090-aio/APOTHEOSIS.md) for research, historical risks and the benchmark setup. Its original report described the earlier missing-manifest baseline; this page is the current repository staging runbook. The previously observed 188 broader test failures and separate OpenClaw plugin gate are not resolved by laying out two hosts.

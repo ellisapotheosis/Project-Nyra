@@ -1,45 +1,33 @@
 #!/usr/bin/env python3
+"""Verify the canonical two-host manifest pointers, without Docker or PyYAML."""
+import json
 from pathlib import Path
-import sys
-
-import yaml
-
 
 ROOT = Path(__file__).resolve().parents[2]
-LAYOUT_PATH = ROOT / "infra/hosts/host-layout.yaml"
-
-
-def fail(message: str) -> None:
-    print(f"ERROR: {message}", file=sys.stderr)
-    raise SystemExit(1)
-
-
-if not LAYOUT_PATH.is_file():
-    fail(f"Missing {LAYOUT_PATH.relative_to(ROOT)}")
-
-layout = yaml.safe_load(LAYOUT_PATH.read_text()) or {}
-hosts = layout.get("hosts", {})
-
-for host_name, host_config in hosts.items():
-    if host_name == "worker-hosts":
-        base_dir = ROOT / "infra/hosts/worker-hosts"
-        if not base_dir.is_dir():
-            fail("Missing infra/hosts/worker-hosts")
-
-        for node_name in (host_config.get("nodes") or {}):
-            node_dir = base_dir / node_name
-            if not node_dir.is_dir():
-                fail(f"Missing {node_dir.relative_to(ROOT)}")
-        continue
-
-    if host_name == "homeassistant":
-        ui_links_file = host_config.get("ui_links_file")
-        if ui_links_file and not (ROOT / ui_links_file).is_file():
-            fail(f"Missing {ui_links_file}")
-        continue
-
-    host_dir = ROOT / "infra/hosts" / host_name
-    if not host_dir.is_dir():
-        fail(f"Missing {host_dir.relative_to(ROOT)}")
-
-print("infra host split looks good")
+HOSTS = ROOT / "infra/hosts"
+EXPECTED = {
+    "worker-rtx5090": ("nyra-aio-worker", "docker-compose.worker.yml"),
+    "oracle-vps": ("nyra-aio-oracle", "docker-compose.oracle-vps.yml"),
+}
+try:
+    data = json.loads((HOSTS / "host-layout.yaml").read_text())
+    if set(data["hosts"]) != set(EXPECTED) or set(data["bootstrap_order"]) != set(EXPECTED):
+        raise ValueError("the temporary topology must declare exactly two hosts")
+    for host, (project, entry_name) in EXPECTED.items():
+        spec = data["hosts"][host]
+        path = f"infra/hosts/{host}/docker-compose.aio.yml"
+        entry = f"infra/hosts/worker-rtx5090-aio/{entry_name}"
+        if (spec["compose_files"] != [path] or spec["project"] != project or
+                spec["compatibility_file"] != entry or not (ROOT / path).is_file()):
+            raise ValueError(f"{host} must use its canonical AIO manifest")
+        source = (ROOT / entry).read_text()
+        if f"  - ../{host}/docker-compose.aio.yml" not in source or "services:" in source:
+            raise ValueError(f"{entry_name} must include, not duplicate, the canonical AIO manifest")
+    for old in ("orchestrator", "worker-rtx3090ti"):
+        if (HOSTS / old).exists() or not (HOSTS / "_archive" / old).is_dir():
+            raise ValueError(f"{old} should exist only in the archive")
+    if (HOSTS / "worker-rtx3060").exists():
+        raise ValueError("retired RTX 3060 is not part of AIO")
+except (OSError, ValueError, KeyError, TypeError) as exc:
+    raise SystemExit(f"Host layout validation failed: {exc}") from None
+print("Two canonical host manifests and AIO includes verified; historical stacks archived.")
