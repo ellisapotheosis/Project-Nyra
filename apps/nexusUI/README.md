@@ -134,3 +134,20 @@ archive, never in the public upload. Both loopback verification and production p
 with Wrangler’s standard module bundling. We verified the second bundling pass
 stays within the budget; the raw dependency tree is never uploaded. No paid plan,
 new project, or dashboard configuration change is needed.
+
+### Restricted CI requests to the existing Access hostname
+
+Cloudflare can deny a CI-origin unauthenticated request with HTTP 403 instead
+of sending the browser login redirect. A bare 403 is not proof that the
+intended Access application protects the hostname. In that case the release
+guard uses the existing scoped credential only to read the exact self-hosted
+Nexus application and its attached policies. It requires the precise root
+hostname, complete non-ambiguous metadata, no public path overrides or
+bypass policies, and at least one authenticated allow policy. If the scoped
+credential cannot read that restricted application, or any check differs,
+the release stops. Postflight repeats the same proof. No policy, token
+permissions, DNS record, dashboard settings or identity provider is changed,
+and authorization is never sent to the public custom hostname.
+
+See [Cloudflare Access application metadata](https://developers.cloudflare.com/api/zero-trust/access/applications/methods/list/)
+and [application policies](https://developers.cloudflare.com/api/zero-trust/access/applications/policies/methods/list/).

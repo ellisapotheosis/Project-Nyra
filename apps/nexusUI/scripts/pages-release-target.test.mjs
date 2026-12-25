@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isAccessRedirect, validateTarget } from "./pages-release-target.mjs";
+import { isAccessRedirect, validateTarget, validateAccessApplication, validateAccessPolicies, verifyAccessGate } from "./pages-release-target.mjs";
 
 const alias = "projectnyra-nexus.pages.dev";
 const domain = "nexus.projectnyra.com";
@@ -53,4 +53,62 @@ test("Access check accepts HTTPS Cloudflare Access login redirects only", () => 
   assert.equal(isAccessRedirect(response(302, "https://other.cloudflareaccess.com/cdn-cgi/access/login/nexus.projectnyra.com")), false);
   assert.equal(isAccessRedirect(response(302, "https://projectnyra.cloudflareaccess.com/cdn-cgi/access/login/app.projectnyra.com")), false);
   assert.equal(isAccessRedirect(response(403, "https://projectnyra.cloudflareaccess.com/cdn-cgi/access/login/nexus.projectnyra.com")), false);
+});
+
+const appId = "11111111-2222-3333-4444-555555555555";
+const page = result => ({success:true, result_info:{total_pages:1,total_count:result.length},result});
+const app = () => ({id:appId,type:"self_hosted",domain,
+  destinations:[{type:"public",uri:domain,overrides:[]}]});
+test("restricted Access metadata proof accepts exact self-hosted application and authenticated policies", () => {
+  assert.equal(validateAccessApplication(page([app()])), appId);
+  assert.equal(validateAccessApplication(page([{id:appId,type:"self_hosted",domain}])), appId);
+  validateAccessPolicies(page([{decision:"allow"},{decision:"deny"}]));
+});
+test("rejects unrelated, ambiguous, public override, incomplete or bypass Access metadata", () => {
+  for (const change of [
+    p => {p.result.push(app());},
+    p => {p.result[0].domain="app.projectnyra.com";},
+    p => {p.result[0].type="saas";},
+    p => {p.result[0].destinations[0].uri="*.projectnyra.com";},
+    p => {p.result[0].destinations[0].overrides=[{behavior:"public",path_pattern:"/"}];},
+    p => {p.result[0].options_preflight_bypass=true;},
+    p => {p.result_info.total_pages=2;},
+    p => {p.success=false;},
+    p => {p.result=[];},
+  ]) {
+    const response=page([app()]); change(response);
+    assert.throws(()=>validateAccessApplication(response));
+  }
+  for (const result of [[], [{decision:"deny"}], [{decision:"allow"},{decision:"bypass"}],
+    [{decision:"allow"},{decision:"non_identity"}], [{decision:"allow"},{}]]) {
+    assert.throws(()=>validateAccessPolicies(page(result)));
+  }
+});
+test("only an HTTP 403 invokes exact read-only Access proof and never sends authorization to the public host", async () => {
+  const calls=[];
+  const fetchImpl=async (url, init)=>{
+    calls.push([url,init]);
+    if(url==="https://nexus.projectnyra.com/") {
+      assert.equal(init.headers.Authorization,undefined);
+      return new Response(null,{status:403});
+    }
+    assert.equal(init.headers.Authorization,"Bearer test-token");
+    const account="a".repeat(32);
+    const base=`https://api.cloudflare.com/client/v4/accounts/${account}/access/apps`;
+    if(url===base+"?domain=nexus.projectnyra.com&exact=true&page=1&per_page=25")
+      return Response.json(page([app()]));
+    if(url===base+"/"+appId+"/policies?page=1&per_page=25")
+      return Response.json(page([{decision:"allow"}]));
+    throw new Error("Unexpected request");
+  };
+  assert.match(await verifyAccessGate({fetchImpl,account:"a".repeat(32),token:"test-token"}),/403 and exact Access/);
+  assert.equal(calls.length,3);
+  const allowed=async()=>new Response(null,{status:302,headers:{Location:"https://projectnyra.cloudflareaccess.com/cdn-cgi/access/login/nexus.projectnyra.com"}});
+  assert.equal(await verifyAccessGate({fetchImpl:allowed}),"exact Access login redirect");
+  for (const status of [200,404,500]) {
+    let count=0;
+    await assert.rejects(verifyAccessGate({fetchImpl:async()=>{count++;return new Response(null,{status});},account:"a".repeat(32),token:"test-token"}));
+    assert.equal(count,1);
+  }
+  await assert.rejects(verifyAccessGate({fetchImpl:async()=>new Response(null,{status:403}),account:"a".repeat(32),token:"test-token"}),/could not be read/);
 });

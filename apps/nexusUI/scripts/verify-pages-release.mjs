@@ -31,7 +31,6 @@ async function verify() {
     .filter(href => href.startsWith("/_next/static/"));
   assert.ok(scripts.length > 0, "missing client script");
   await verifiedAsset(scripts[0], /^\/_next\/static\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.js$/, /javascript/i);
-  await verifyAccessGate();
 }
 let success = false;
 for (let attempt = 0; attempt < 8; attempt++) {
@@ -39,4 +38,5 @@ for (let attempt = 0; attempt < 8; attempt++) {
   catch { await delay(8000); } // Wait for Pages propagation, without logging responses.
 }
 assert.ok(success, "Nexus production public artifact or existing Access gate could not be verified; review the prior deployment before further changes.");
-console.log("Verified the actual Nexus homepage, exact packaged CSS/JS bytes, and unchanged custom-host Access redirect.");
+const accessProof = await verifyAccessGate();
+console.log(`Verified the actual Nexus homepage and exact packaged CSS/JS bytes; unchanged custom-host boundary: ${accessProof}.`);
