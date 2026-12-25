@@ -7,10 +7,10 @@ Core surfaces:
 - Broker CRM mirror, lead desk, pipeline, applications, and quotes
 - Campaign management and campaign builder
 - Admin route group for operator controls
-- Assistant route group backed by OpenClaw/Nexus proxy routes
+- Assistant workspace with private-inference readiness (live relay currently blocked)
 - Links to protected control-plane tools such as Nexus UI and Twenty CRM
 
-The public 3D landing page for `projectnyra.com` lives in
+The public classic and spatial landing pages for `projectnyra.com` lives in
 `apps/projectnyra-landing`.
 
 ## App Role
@@ -39,31 +39,24 @@ app/
   api/
 ```
 
-## OpenClaw chat route (`/tools/openclaw`)
+## Assistant readiness
 
-This repo includes a thin internal panel at `/tools/openclaw` in
-`apps/projectnyra`, backed by server-side proxy routes:
+The broker assistant and OpenClaw tools are read-only navigation/readiness surfaces
+until the application session and local-only zero-cost inference path are
+qualified. The two route handlers return HTTP 503 without reading borrower
+messages or contacting an upstream. Prior relay and workspace code is preserved
+under the repository history archive.
 
-- `POST /api/internal/openclaw/chat`
-- `GET /api/internal/openclaw/health`
-
-Copy the env template:
-
-```bash
-cp apps/projectnyra/.env.example apps/projectnyra/.env.local
-```
-
-Then run:
-
-```bash
-cd apps/projectnyra
-npm run dev
-```
+Before restoring chat, verify server-side Supabase operator authorization (not
+just presence of a cookie), tenant/role scope, request origin/CSRF controls,
+bounded payloads, explicit authenticated private worker-only model routing with
+no fallback, and failure when the worker is offline. Use synthetic requests;
+never put customer details, credentials or raw upstream error bodies in logs.
+A local health probe alone is not proof of readiness.
 
 ## Hosting and auth direction
 
-Host this app on the Oracle VPS once it becomes the authenticated
-broker/customer app. Keep Cloudflare in front for DNS, TLS, WAF, Access, and
+The repository-configured target for the authenticated broker portal is Oracle VPS. See [deployment boundary](CLOUDFLARE-PAGES.md); actual runtime and access controls are still unverified. Keep Cloudflare in front for DNS, TLS, WAF, Access, and
 routing, but run the Next.js server close to the Oracle-hosted Supabase stack.
 
 Recommended split:
@@ -72,8 +65,8 @@ Recommended split:
 - `apps/ratehunter`: Cloudflare Pages, public mortgage marketing and lead capture for `ratehunter.net`.
 - `apps/ratehunter-3d`: Cloudflare Pages, static 3D landing for `3d.ratehunter.net`.
 - `apps/projectnyra`: Oracle VPS, primary full-stack webapp at `app.projectnyra.com`.
-- Supabase: Oracle VPS, exposed only through HTTPS API/auth routes such as
-  `supabase.projectnyra.com`.
+- Supabase: Oracle VPS, exposed only through HTTPS API/auth routes at the configured
+  `api.projectnyra.com` origin (verify actual tunnel/host first).
 - Postgres: private Docker/network access only; never publish the raw database
   port.
 
