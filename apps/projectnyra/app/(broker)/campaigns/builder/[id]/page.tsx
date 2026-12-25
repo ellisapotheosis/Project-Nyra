@@ -65,7 +65,7 @@ export default function CampaignBuilder() {
         setName(data.name);
         setLoanPurpose(data.loanPurpose || "PURCHASE");
         setSteps(data.steps || []);
-      });
+      }).catch(() => {});
     } else {
       setName("New Campaign");
       setSteps([
@@ -218,26 +218,26 @@ export default function CampaignBuilder() {
               variant="outline"
               className="font-bold text-red-500 border-red-100 hover:bg-red-50 px-6 rounded-xl h-12"
               onClick={deleteCampaign}
-              disabled={deleteCampaignApi.isLoading}
+              disabled
             >
               {deleteCampaignApi.isLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                "Delete"
+                "Delete unavailable"
               )}
             </Button>
           )}
           <Button
             onClick={saveCampaign}
             className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 rounded-xl h-12 shadow-lg shadow-blue-500/20 transition-all active:scale-95"
-            disabled={saveCampaignApi.isLoading || updateCampaignApi.isLoading}
+            disabled
           >
             {saveCampaignApi.isLoading || updateCampaignApi.isLoading ? (
               <Loader2 className="mr-2 h-5 w-5 animate-spin" />
             ) : (
               <Save className="mr-2 h-5 w-5" />
             )}
-            Save Campaign
+            Save unavailable
           </Button>
         </div>
       </div>

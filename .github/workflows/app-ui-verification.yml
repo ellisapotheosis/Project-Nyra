@@ -33,7 +33,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @project-nyra/websocket-client build
-      - run: pnpm -C apps/projectnyra exec jest --runInBand tests/broker-route-compat.test.tsx tests/assistant-guard.test.tsx tests/site-header.test.tsx
+      - run: pnpm -C apps/projectnyra exec jest --runInBand tests/broker-route-compat.test.tsx tests/assistant-guard.test.tsx tests/site-header.test.tsx tests/broker-access-policy.test.ts tests/broker-data-boundary.test.ts
       - run: pnpm -C apps/projectnyra typecheck
       - run: pnpm -C apps/projectnyra build
       - name: Install the pinned Playwright headless Chromium

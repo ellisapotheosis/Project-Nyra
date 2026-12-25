@@ -8,7 +8,7 @@ interface StatusGateProps<T> {
   data: T | null;
   error: ApiError | Error | null;
   isLoading: boolean;
-  onRetry?: () => void;
+  onRetry?: () => void | Promise<unknown>;
   loadingMessage?: string;
   emptyMessage?: string;
   isEmpty?: (data: T) => boolean;
@@ -52,7 +52,7 @@ export function StatusGate<T>({
             </p>
           </div>
           {onRetry && (
-            <Button variant="outline" onClick={onRetry} size="sm">
+            <Button variant="outline" onClick={() => { void Promise.resolve(onRetry()).catch(() => {}); }} size="sm">
               <RefreshCcw className="mr-2 h-4 w-4" />
               Try Again
             </Button>
