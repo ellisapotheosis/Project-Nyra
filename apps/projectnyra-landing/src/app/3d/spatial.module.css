@@ -5,9 +5,11 @@
   background: radial-gradient(ellipse at 68% 10%, #282051, transparent 36rem), #090812;
   padding: 1.5rem clamp(1rem, 6vw, 6rem) 5rem;
 }
-.hero { margin: clamp(3rem, 10vw, 7rem) auto 3rem; max-width: 66rem; }
-.hero h1 { font-size: clamp(2.5rem, 8vw, 7rem); letter-spacing: -.065em; line-height: .98; margin: .85rem 0 1rem; }
-.hero p { color: #cac4df; max-width: 38rem; }
+.hero { margin: clamp(2rem, 7vw, 5rem) auto 3rem; max-width: 66rem; display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:clamp(1.5rem,4vw,3rem); }
+.heroCopy { min-width:0; }
+@media (min-width:56rem) { .hero { grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); } }
+.hero h1 { font-size: clamp(2.5rem, 6vw, 5.8rem); letter-spacing: -.065em; line-height: .98; margin: .85rem 0 1rem; }
+.heroCopy > p { color: #cac4df; max-width: 38rem; }
 .scenes { margin: auto; max-width: 66rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; perspective: 75rem; }
 .scene { background: #151224; border: 1px solid #4c3d72; border-radius: 1.25rem; overflow: hidden; transform: rotateY(-3deg); }
 .scene:nth-child(even) { transform: rotateY(3deg); }
