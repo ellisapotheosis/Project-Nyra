@@ -97,6 +97,10 @@ try {
     await page.getByText("Broker data integrations are not fully qualified", {exact:true}).waitFor();
     await page.getByText("Request Failed", {exact:true}).waitFor();
     await assertFits(page, width, "Broker unavailable leads");
+    await page.goto(origin + "/settings", {waitUntil:"networkidle"});
+    await page.getByText("Operator sign-in is not enabled", {exact:true}).waitFor();
+    assert.equal(await page.getByLabel("Password", {exact:true}).count(), 0);
+    await assertFits(page, width, "Broker settings with sign-in disabled");
     assert.deepEqual(unexpected, [], "Preview attempted non-loopback traffic");
     await page.close();
     console.log(`Broker standalone ${width}px: compact accessible navigation and private-assistant readiness passed`);

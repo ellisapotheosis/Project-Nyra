@@ -89,3 +89,24 @@ The local files under `public/.well-known/` are fallback/static deploy copies
 for the app host. Do not make Oracle app routing or Cloudflare Access the
 primary path for these disclosure assets. See
 `docs/operations/SECURITY_DISCLOSURE_ASSETS.md`.
+
+## Staged broker session UI
+
+Settings includes an opt-in existing-account Supabase email/password session
+form. It is not enabled by default, never creates an account or initiates OAuth,
+and uses only the exact HTTPS Auth gateway `https://api.projectnyra.com`.
+The public key must be publishable or legacy anon, never service-role.
+No login is attempted during builds or automated acceptance. The browser SDK
+is lazy-loaded when explicitly enabled, uses memory-only sessions (reload clears
+them), and restricts fetches to Auth token/user/logout endpoints with no redirects.
+Only a same-origin GET /api/leads can receive this session bearer; server-side
+Auth verification and exact owner configuration remain authoritative. UI sign-in
+alone never proves broker access, and writes remain disabled.
+
+Keep both `NEXT_PUBLIC_NYRA_BROKER_SESSION_UI_ENABLED=false` and
+`NYRA_BROKER_READS_ENABLED=false` until actual private routing, identity, role,
+MFA/security policy, CRM mapping and synthetic end-to-end acceptance are reviewed.
+A reviewed live build must opt in explicitly; do not expose a broker Pages alias.
+See [Supabase sign in with password](https://supabase.com/docs/reference/javascript/auth-signinwithpassword),
+[initialization](https://supabase.com/docs/reference/javascript/initializing),
+and [server user validation](https://supabase.com/docs/reference/javascript/auth-getuser).
