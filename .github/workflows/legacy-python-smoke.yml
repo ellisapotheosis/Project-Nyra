@@ -1,0 +1,47 @@
+name: Validate retained Python services
+
+on:
+  pull_request:
+    paths:
+      - 'services/campaign-engine/**'
+      - 'services/nyra-orchestrator/**'
+      - '.github/workflows/legacy-python-smoke.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/campaign-engine/**'
+      - 'services/nyra-orchestrator/**'
+      - '.github/workflows/legacy-python-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [campaign-engine, nyra-orchestrator]
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install only public binary wheels
+        working-directory: services/${{ matrix.service }}
+        env:
+          PIP_CONFIG_FILE: /dev/null
+        run: |
+          python -m pip install --only-binary=:all: --index-url https://pypi.org/simple --disable-pip-version-check -r requirements.txt
+      - name: Verify Python dependencies
+        run: |
+          python -m pip check
+          python -c "import importlib.metadata as m; installed={d.metadata['Name'].lower() for d in m.distributions()}; assert not installed & {'python-jose','ecdsa','neo4j'}"
+      - name: Verify route metadata or policy helpers without service startup
+        working-directory: services/${{ matrix.service }}
+        run: env -i HOME="$RUNNER_TEMP" PATH="$PATH" python -m pytest -q tests
