@@ -96,6 +96,7 @@ try {
       await noOverflow(page);
       await skipLink(page);
       await expect(page.locator("#motion-toggle")).toBeDisabled();
+      await expect(page.locator("#nyra-metatron")).toHaveAttribute("data-renderer","fallback");
       expect(errors).toEqual([]);
       console.log(`RateHunter spatial: ${width}px, keyboard bypass, phone CTA, reduced motion passed.`);
     } finally { await spatial.close(); }
@@ -151,6 +152,48 @@ try {
       await noOverflow(page);
       console.log("Nyra spatial: no-WebGL fallback preserves content and navigation.");
     } finally { await fallback.close(); }
+    const rateGpu = await contextFor(spatialGpu,ratehunter.origin,390,"no-preference");
+    try {
+      const page=await rateGpu.newPage();
+      const errors=[];
+      page.on("pageerror",err=>errors.push(err.message));
+      await page.goto(ratehunter.origin+"/");
+      const scene=page.locator("#nyra-metatron");
+      await expect(scene).toHaveAttribute("data-renderer","webgl");
+      expect(await scene.locator("canvas").evaluate(canvas=>{
+        const gl=canvas.getContext("webgl");
+        return Boolean(gl && gl.getParameter(gl.VERSION) && gl.drawingBufferWidth>1);
+      })).toBe(true);
+      const control=page.locator("#motion-toggle");
+      await control.click();
+      await expect(control).toHaveAttribute("aria-pressed","true");
+      await expect(page.locator("body")).not.toHaveClass(/motion-running/);
+      await control.click();
+      await expect(page.locator("body")).toHaveClass(/motion-running/);
+      await page.emulateMedia({reducedMotion:"reduce"});
+      await expect(scene).toHaveAttribute("data-renderer","fallback");
+      await expect(control).toBeDisabled();
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      await expect(scene).toHaveAttribute("data-renderer","webgl");
+      await noOverflow(page);
+      expect(errors).toEqual([]);
+      console.log("RateHunter spatial: actual software WebGL, shared motion pause/resume and reduced-motion fallback verified.");
+    } finally { await rateGpu.close(); }
+    const rateFallback=await contextFor(spatialGpu,ratehunter.origin,320,"no-preference");
+    try {
+      await rateFallback.addInitScript(()=>{
+        const original=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(type,...args) {
+          return type==="webgl"||type==="webgl2" ? null : original.call(this,type,...args);
+        };
+      });
+      const page=await rateFallback.newPage();
+      await page.goto(ratehunter.origin+"/");
+      await expect(page.locator("#nyra-metatron")).toHaveAttribute("data-renderer","fallback");
+      await expect(page.getByRole("link",{name:"Call Ellis"}).first()).toHaveAttribute("href","tel:+19494499570");
+      await noOverflow(page);
+      console.log("RateHunter spatial: no-WebGL fallback retains contact navigation.");
+    } finally { await rateFallback.close(); }
   } finally { await spatialGpu.close(); }
   const motion = await contextFor(browser,ratehunter.origin,390,"no-preference");
   try {
