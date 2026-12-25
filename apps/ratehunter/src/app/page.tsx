@@ -15,7 +15,6 @@ import {
   Sparkles,
   Star,
   TrendingUp,
-  Upload,
   ChevronRight,
   DollarSign,
   Clock,
@@ -28,7 +27,6 @@ import { Marquee } from "@/components/ui/marquee";
 import { MovingBorder } from "@/components/ui/moving-border";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { ScrollProgress } from "@/components/ui/scroll-progress";
-import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import { TypingAnimation } from "@/components/ui/typing-animation";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
@@ -46,15 +44,13 @@ const contact = {
   name: "Ellis Andersen",
   roles: ["Branch Manager", "Mortgage Broker", "Real Estate Agent"],
   company: "West Capital Lending",
-  phone: "+1 (949) 378-3133",
-  phoneHref: "tel:+19493783133",
-  smsHref: "sms:+19493783133",
-  email: "eandersen@westcapitallending.com",
-  emailHref: "mailto:eandersen@westcapitallending.com",
+  phone: "+1 (949) 449-9570",
+  phoneHref: "tel:+19494499570",
+  smsHref: "sms:+19494499570",
+  email: "Ellisandersen@ratehunter.net",
+  emailHref: "mailto:Ellisandersen@ratehunter.net",
   fax: "+1 (949) 892-1736",
   address: "24 Executive Park, Suite 250, Irvine, CA 92614",
-  calendly:
-    "https://calendly.com/ellis_andersen?background_color=0f1f3d&text_color=f5f0e8&primary_color=c9a84c",
 };
 
 // ============================================================================
@@ -312,26 +308,26 @@ function LightRays() {
   );
 }
 
-/** FloatingDock — fixed action buttons (View Rates, Pre-Qualified, Schedule) */
+/** FloatingDock — fixed action links (Loan Programs, Discuss Your Loan, Contact Ellis) */
 function FloatingDock() {
   const actions = [
     {
-      label: "View Rates",
+      label: "Loan Programs",
       icon: TrendingUp,
-      href: "#",
+      href: "#services",
       description: "Compare loan programs",
     },
     {
-      label: "Get Pre-Qualified",
+      label: "Discuss Your Loan",
       icon: CheckCircle2,
       href: "#quote",
-      description: "Start your application",
+      description: "Discuss your loan options",
     },
     {
-      label: "Schedule Consultation",
+      label: "Contact Ellis",
       icon: CalendarDays,
-      href: contact.calendly,
-      description: "Book with Ellis",
+      href: "#quote",
+      description: "Contact Ellis about a loan",
     },
   ];
 
@@ -347,14 +343,15 @@ function FloatingDock() {
           }
           className="group"
           title={action.description}
+          aria-label={action.label}
         >
           <div className="relative">
             {/* Animated glow background */}
             <div className="absolute inset-0 bg-[#c9a84c]/20 rounded-full blur-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
             {/* Button */}
-            <button className="relative flex items-center justify-center w-12 h-12 rounded-full border border-[#c9a84c]/40 bg-[#c9a84c]/10 hover:bg-[#c9a84c]/20 text-[#c9a84c] hover:text-[#f0d080] transition-all duration-300 backdrop-blur-sm">
-              <action.icon className="w-5 h-5" />
-            </button>
+            <span className="relative flex items-center justify-center w-12 h-12 rounded-full border border-[#c9a84c]/40 bg-[#c9a84c]/10 hover:bg-[#c9a84c]/20 text-[#c9a84c] hover:text-[#f0d080] transition-all duration-300 backdrop-blur-sm">
+              <action.icon className="w-5 h-5" aria-hidden="true" />
+            </span>
             {/* Tooltip label */}
             <div className="absolute -top-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-[#0a1628]/90 border border-[#c9a84c]/30 rounded text-xs whitespace-nowrap text-[#f5f0e8] opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-300">
               {action.label}
@@ -368,28 +365,22 @@ function FloatingDock() {
 
 const actionLinks = [
   {
-    label: "Schedule Time With Me",
-    href: contact.calendly,
+    label: "Contact Ellis",
+    href: "#quote",
     icon: CalendarDays,
-    description: "Calendly consult booking",
+    description: "Discuss your loan options",
   },
   {
     label: "Get Your Quote",
     href: "#quote",
     icon: ArrowRight,
-    description: "Pre-approval and application",
+    description: "Discuss your quote",
   },
   {
     label: "Fixed Rate HELOC",
-    href: "#",
+    href: "#quote",
     icon: Building2,
     description: "Home equity line of credit",
-  },
-  {
-    label: "Document Uploads",
-    href: "#",
-    icon: Upload,
-    description: "Secure borrower delivery",
   },
 ];
 
@@ -516,7 +507,7 @@ export default function Home() {
               </a>
             </div>
             <Link
-              href={contact.calendly}
+              href="#quote"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
                 "h-8 border-[#c9a84c]/30 bg-[#c9a84c]/5 px-4 text-[#c9a84c] hover:bg-[#c9a84c]/10 hover:text-[#f0d080]"
@@ -559,17 +550,18 @@ export default function Home() {
 
             <BlurFade delay={0.8}>
               <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
-                <Link href={contact.calendly}>
-                  <ShimmerButton className="gap-2">
-                    Get Started <ArrowRight className="w-4 h-4" />
-                  </ShimmerButton>
-                </Link>
+                <a
+                  href="#quote"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#c9a84c] px-6 py-3 font-semibold text-[#0a1628] hover:bg-[#f0d080] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a84c]"
+                >
+                  Discuss Your Loan <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </a>
                 <Button
                   variant="outline"
                   className="border-[#c9a84c]/30 hover:bg-[#c9a84c]/5"
                   onClick={() =>
                     document
-                      .getElementById("quote")
+                      .getElementById("services")
                       ?.scrollIntoView({ behavior: "smooth" })
                   }
                 >
@@ -584,11 +576,14 @@ export default function Home() {
                 {actionLinks.slice(0, 3).map((link) => (
                   <Badge
                     key={link.label}
+                    asChild
                     variant="outline"
                     className="border-[#c9a84c]/20 text-[#c9a84c]"
                   >
-                    <link.icon className="w-3 h-3 mr-1" />
-                    {link.label}
+                    <a href={link.href}>
+                      <link.icon className="w-3 h-3 mr-1" aria-hidden="true" />
+                      {link.label}
+                    </a>
                   </Badge>
                 ))}
               </div>
@@ -762,20 +757,20 @@ export default function Home() {
         </section>
 
         {/* ─────────────────────────────────────────────────────────── */}
-        {/* LEAD FORM (id="quote") */}
+        {/* CONTACT HANDOFF (id="quote") */}
         {/* ─────────────────────────────────────────────────────────── */}
         <section
           id="quote"
-          className="relative py-24 border-t border-[#c9a84c]/10"
+          className="relative scroll-mt-20 py-24 border-t border-[#c9a84c]/10"
         >
           <div className="mx-auto max-w-2xl px-4 md:px-6 lg:px-8">
             <BlurFade delay={0.2}>
               <div className="text-center mb-12">
                 <h2 className="text-4xl md:text-5xl font-bold mb-4">
-                  Get Your Rate
+                  Discuss Your Mortgage Options
                 </h2>
                 <p className="text-[#8899aa]">
-                  Free pre-qualification in 2 minutes
+                  Talk with Ellis about your purchase, refinance, or HELOC options.
                 </p>
               </div>
             </BlurFade>
@@ -786,51 +781,27 @@ export default function Home() {
                 borderRadius="1rem"
                 className="rounded-2xl bg-[#0f1f3d]/60 p-8"
               >
-                <form className="space-y-6">
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <input
-                      type="text"
-                      placeholder="First name"
-                      className="px-4 py-3 rounded-lg bg-[#0a1628]/80 border border-[#c9a84c]/10 text-[#f5f0e8] placeholder-[#8899aa] focus:outline-none focus:border-[#c9a84c]/30 focus:ring-1 focus:ring-[#c9a84c]/20"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Last name"
-                      className="px-4 py-3 rounded-lg bg-[#0a1628]/80 border border-[#c9a84c]/10 text-[#f5f0e8] placeholder-[#8899aa] focus:outline-none focus:border-[#c9a84c]/30 focus:ring-1 focus:ring-[#c9a84c]/20"
-                    />
-                  </div>
-
-                  <div>
-                    <input
-                      type="email"
-                      placeholder="Email address"
-                      className="w-full px-4 py-3 rounded-lg bg-[#0a1628]/80 border border-[#c9a84c]/10 text-[#f5f0e8] placeholder-[#8899aa] focus:outline-none focus:border-[#c9a84c]/30 focus:ring-1 focus:ring-[#c9a84c]/20"
-                    />
-                  </div>
-
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <input
-                      type="tel"
-                      placeholder="Phone number"
-                      className="px-4 py-3 rounded-lg bg-[#0a1628]/80 border border-[#c9a84c]/10 text-[#f5f0e8] placeholder-[#8899aa] focus:outline-none focus:border-[#c9a84c]/30 focus:ring-1 focus:ring-[#c9a84c]/20"
-                    />
-                    <select className="px-4 py-3 rounded-lg bg-[#0a1628]/80 border border-[#c9a84c]/10 text-[#f5f0e8] focus:outline-none focus:border-[#c9a84c]/30 focus:ring-1 focus:ring-[#c9a84c]/20">
-                      <option value="">Loan type</option>
-                      <option value="purchase">Purchase</option>
-                      <option value="refi">Refinance</option>
-                      <option value="heloc">HELOC</option>
-                      <option value="cash-out">Cash-out Refi</option>
-                    </select>
-                  </div>
-
-                  <Button className="w-full bg-[#c9a84c] hover:bg-[#f0d080] text-[#0a1628] font-bold h-12 rounded-lg">
-                    <ShimmerButton>Get My Rate</ShimmerButton>
-                  </Button>
-
-                  <p className="text-xs text-[#8899aa] text-center">
-                    We'll call within 1 hour during business hours
+                <div className="space-y-4 text-center">
+                  <a
+                    href={contact.phoneHref}
+                    className="flex min-h-12 w-full flex-wrap items-center justify-center gap-2 rounded-lg bg-[#c9a84c] px-4 py-3 font-bold text-[#0a1628] hover:bg-[#f0d080] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a84c]"
+                  >
+                    <Phone className="h-5 w-5" aria-hidden="true" />
+                    Call {contact.phone}
+                  </a>
+                  <a
+                    href={contact.emailHref}
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-[#c9a84c]/40 px-4 py-3 font-semibold text-[#f5f0e8] hover:bg-[#c9a84c]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a84c]"
+                  >
+                    <Mail className="h-5 w-5" aria-hidden="true" />
+                    Email Ellis
+                  </a>
+                  <p className="text-sm text-[#8899aa]">
+                    Calling is the preferred way to get in touch. Please do not send
+                    loan documents, Social Security numbers, or other sensitive
+                    information by ordinary email.
                   </p>
-                </form>
+                </div>
               </MovingBorder>
             </BlurFade>
           </div>
@@ -870,10 +841,10 @@ export default function Home() {
                   <ul className="space-y-2 text-sm">
                     <li>
                       <a
-                        href={contact.calendly}
+                        href="#quote"
                         className="text-[#8899aa] hover:text-[#c9a84c]"
                       >
-                        Schedule Consult
+                        Contact Ellis
                       </a>
                     </li>
                     <li>

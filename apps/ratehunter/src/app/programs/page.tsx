@@ -261,18 +261,15 @@ export default function ProgramsPage() {
         </BlurFade>
         <BlurFade delay={0.4}>
           <p className="text-lg text-[#8899aa] mb-8">
-            Schedule a consultation. We'll review your situation and find the
-            best loan program + rate from our network of 500+ lenders.
+            Contact Ellis to discuss your situation and compare available loan programs.
           </p>
         </BlurFade>
         <BlurFade delay={0.6}>
           <Link
-            href="https://calendly.com/ellis_andersen?background_color=0f1f3d&text_color=f5f0e8&primary_color=c9a84c"
-            target="_blank"
+            href="/#quote"
+            className="inline-flex items-center justify-center rounded-lg bg-[#c9a84c] text-[#0a1628] hover:bg-[#f0d080] px-8 py-3 text-lg font-semibold"
           >
-            <Button className="bg-[#c9a84c] text-[#0a1628] hover:bg-[#f0d080] px-8 py-3 text-lg font-semibold">
-              Schedule Consultation
-            </Button>
+            Contact Ellis
           </Link>
         </BlurFade>
       </section>
