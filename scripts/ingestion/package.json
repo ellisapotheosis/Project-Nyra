@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "commander": "^11.1.0"
+    "commander": "^15.1.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
