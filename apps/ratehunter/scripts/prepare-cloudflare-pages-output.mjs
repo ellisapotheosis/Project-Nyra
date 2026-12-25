@@ -1,6 +1,7 @@
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { compilePagesWorker, validateWorkerSize } from "../../../scripts/infra/compile-pages-worker.mjs";
 
 const publicFiles = ["ratehunter-navbar-logo.png", "ratehunter-footer-logo.png", "manifest.json"];
 const wellKnownFiles = ["security.txt", "pgp-key.asc"];
@@ -30,7 +31,7 @@ async function inspectTree(root, path, allowInternalLinks) {
   }
 }
 
-export async function preparePagesOutput(openNextDir) {
+export async function preparePagesOutput(openNextDir, compile = compilePagesWorker) {
   const root = await realpath(openNextDir);
   const assets = join(root, "assets");
   const entries = await readdir(assets);
@@ -84,17 +85,12 @@ export async function preparePagesOutput(openNextDir) {
   // Fresh generated subdirectory: do not replace existing deployment output.
   const output = join(root, "pages");
   await mkdir(output);
-  const privateDir = join(output, "_worker.js");
-  await mkdir(privateDir);
   for (const name of entries) await cp(join(assets, name), join(output, name), { recursive: true });
-  for (const name of workerModules) {
-    await cp(join(root, name), join(privateDir, name), { recursive: true, verbatimSymlinks: true });
-  }
-  await cp(worker, join(privateDir, "worker.js"));
-  // Pages advanced mode bundles this directory and excludes it from static
-  // upload. Only the hashed public static tree bypasses the Worker.
-  await writeFile(join(privateDir, "index.js"), `import worker from "./worker.js";
-export * from "./worker.js";
+  // This staging entry references the raw, private tree outside the upload
+  // root. Wrangler compiles its import graph into a portable single module,
+  // rather than enumerating and uploading every traced Node.js JS file.
+  await writeFile(join(output, "_worker.js"), `import worker from "../worker.js";
+export * from "../worker.js";
 export default {
   fetch(request, env, ctx) {
     let pathname;
@@ -112,12 +108,16 @@ export default {
   await writeFile(join(output, "_routes.json"), JSON.stringify({
     version: 1, include: ["/*"], exclude: ["/_next/static/*", ...publicURLPaths],
   }));
+  await compile(output, dirname(root));
+  const compiled = join(output, "_worker.js");
+  if (!(await lstat(compiled)).isFile()) throw new Error("Expected a single compiled Pages Worker");
+  validateWorkerSize(await readFile(compiled));
   return output;
 }
 
-export async function promotePagesOutput(openNextDir) {
+export async function promotePagesOutput(openNextDir, compile = compilePagesWorker) {
   const root = await realpath(openNextDir);
-  await preparePagesOutput(root);
+  await preparePagesOutput(root, compile);
   // Preserve the existing dashboard output directory (.open-next). Move
   // the generated raw adapter tree out of that public root before promotion.
   const archiveRoot = join(dirname(root), ".wrangler");
@@ -139,5 +139,5 @@ export async function promotePagesOutput(openNextDir) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const output = await promotePagesOutput(resolve(".open-next"));
-  console.log("Prepared RateHunter Pages artifact with compiled public assets and isolated Worker modules:", output);
+  console.log("Prepared RateHunter Pages artifact with compiled public assets and a compact isolated Worker:", output);
 }

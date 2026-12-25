@@ -37,7 +37,7 @@ async function verify() {
     await asset("/carrd-assets/images/" + name, /image\/jpeg/i);
   }
   if (local) {
-    for (const path of ["/_worker.js/index.js","/_worker.js/worker.js","/worker.js","/server-functions/default/handler.mjs"]) {
+    for (const path of ["/_worker.js", "/_worker.js/index.js","/_worker.js/worker.js","/worker.js","/server-functions/default/handler.mjs"]) {
       const res = await fetch(origin + path, {redirect:"error", signal:AbortSignal.timeout(5000)});
       assert.equal(res.status, 404, "private worker module must not be publicly served");
     }

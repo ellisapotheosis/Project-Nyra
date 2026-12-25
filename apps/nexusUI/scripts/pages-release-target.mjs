@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 const projectName = "projectnyra-nexus";
 const alias = `${projectName}.pages.dev`;
 const customDomain = "nexus.projectnyra.com";
+const accessHost = "projectnyra.cloudflareaccess.com";
 const repository = "ellisapotheosis/project-nyra";
 
 class TargetMismatch extends Error {}
@@ -55,18 +56,21 @@ export function isAccessRedirect(response) {
   if (![302, 303, 307, 308].includes(response.status)) return false;
   try {
     const u = new URL(response.headers.get("location"));
-    return u.protocol === "https:" && u.hostname.endsWith(".cloudflareaccess.com") &&
-      u.pathname.startsWith("/cdn-cgi/access/login");
+    return u.protocol === "https:" && u.hostname === accessHost &&
+      u.pathname === "/cdn-cgi/access/login/" + customDomain;
   } catch { return false; }
 }
 
 export async function verifyAccessGate() {
   const response = await fetch(`https://${customDomain}/`, {
+    headers: { Accept: "text/html" },
     redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(12000)
   });
-  requireMatch(isAccessRedirect(response),
-    "Existing Nexus custom hostname did not redirect to Cloudflare Access; stop.");
+  const verified = isAccessRedirect(response);
+  const status = response.status;
   await response.body?.cancel();
+  requireMatch(verified,
+    `Existing Nexus custom hostname did not return the expected Cloudflare Access login redirect (HTTP ${status}); stop.`);
 }
 
 async function main() {

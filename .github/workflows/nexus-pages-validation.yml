@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - "apps/nexusUI/**"
+      - "scripts/infra/compile-pages-worker.mjs"
       - "pnpm-lock.yaml"
       - ".github/workflows/nexus-pages-validation.yml"
   push:
     branches: [main]
     paths:
       - "apps/nexusUI/**"
+      - "scripts/infra/compile-pages-worker.mjs"
       - "pnpm-lock.yaml"
       - ".github/workflows/nexus-pages-validation.yml"
   workflow_dispatch:

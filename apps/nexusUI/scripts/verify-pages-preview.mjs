@@ -26,7 +26,7 @@ assert.ok(js, "no client script referenced");
 const jsResponse = await fetch(origin + js, { signal: AbortSignal.timeout(5000) });
 assert.equal(jsResponse.status, 200);
 assert.match(jsResponse.headers.get("content-type") ?? "", /javascript/i);
-for (const pathname of ["/_worker.js/index.js", "/worker.js", "/server-functions/default/handler.mjs"]) {
+for (const pathname of ["/_worker.js", "/_worker.js/index.js", "/worker.js", "/server-functions/default/handler.mjs"]) {
   const response = await fetch(origin + pathname, { signal: AbortSignal.timeout(5000), redirect: "error" });
   assert.equal(response.status, 404, "server module must not be publicly served");
 }

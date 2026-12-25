@@ -3,7 +3,7 @@
 The Pages candidate preserves the existing `.open-next` deployment path.
 The raw OpenNext adapter tree is moved to a Git-ignored `.wrangler/` build
 archive after validation; only the verified static assets and isolated
-`_worker.js/` directory remain in the deployable root. OpenNext officially
+prebundled `_worker.js` file remain in the deployable root. OpenNext officially
 targets Workers; this Pages compatibility artifact is covered by the local/CI
 preview checks and must be verified before any production publish.
 
@@ -122,3 +122,15 @@ identifier printed by preflight to inspect and, with operator approval,
 [roll back](https://developers.cloudflare.com/pages/configuration/rollbacks/)
 in the existing Pages project. Do not change DNS, credentials, bindings or
 Access policy to bypass a failed preflight.
+
+### Function size guard
+
+Cloudflare Pages rejected the previous raw module directory with error
+8000101 (25 MiB uncompressed). The shared build helper uses the installed
+Wrangler to compile the single advanced-mode entry and its actual import graph,
+then requires exactly one self-contained Worker under a conservative 24 MiB
+uncompressed release budget. Raw generated modules stay in the ignored
+archive, never in the public upload. Both loopback verification and production publish use the same compact input
+with Wrangler’s standard module bundling. We verified the second bundling pass
+stays within the budget; the raw dependency tree is never uploaded. No paid plan,
+new project, or dashboard configuration change is needed.
