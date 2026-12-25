@@ -34,10 +34,6 @@ import {
 type ProbeRecord = {
   id: string;
   status: ProbeStatus;
-  httpStatus?: number;
-  checkedAt?: string;
-  latencyMs?: number;
-  error?: string;
 };
 
 type StatusResponse = {
@@ -144,14 +140,12 @@ export function NexusConsole() {
                     Project Nyra control plane
                   </p>
                   <h1 className="text-3xl font-semibold tracking-tight">
-                    LiteLLM control plane
+                    LiteLLM gateway status
                   </h1>
                 </div>
               </div>
               <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-                The operator surface for the LiteLLM model router, MCP proxy
-                aggregator, skill database, observability links, and worker
-                status. Provider credentials stay server-side in Infisical.
+                Read-only gateway status and deployment inventory. Models, keys, MCP permissions, and Skills Hub are managed in the separate private LiteLLM Admin UI.
               </p>
             </div>
 
@@ -282,7 +276,7 @@ export function NexusConsole() {
             <Card
               title="Operator priorities"
               icon={Wand2}
-              description="This UI owns routing intent and inventory, not raw secrets. Use it to inspect LiteLLM policy while keeping the control plane private."
+              description="Routing inventory only. A healthy gateway does not establish backend availability, resilience, or authorization."
             >
               <div className="grid gap-3 text-sm text-muted-foreground">
                 <PillLine
@@ -338,10 +332,6 @@ export function NexusConsole() {
                           {live ? live.status : "unknown"}
                         </span>
                       </div>
-                      <p className="mt-3 break-all font-mono text-xs text-muted-foreground">
-                        {probe.url}
-                        {probe.path}
-                      </p>
                     </div>
                   );
                 })}
@@ -400,7 +390,7 @@ export function NexusConsole() {
                 />
                 <ControlRow
                   label="Default model"
-                  value="nyra-general via Oracle LiteLLM"
+                  value="nyra-local on the staged Oracle gateway"
                 />
                 <ControlRow
                   label="Fallback chain"
@@ -467,17 +457,14 @@ export function NexusConsole() {
             <Card
               title="Observability links"
               icon={Activity}
-              description="Fast jump points for dashboards and telemetry surfaces."
+              description="Inventory only; this console does not probe or link private dashboards."
             >
               <div className="grid gap-3">
                 {serviceProbes
                   .filter((probe) => probe.kind === "observability")
                   .map((probe) => (
-                    <a
+                    <div
                       key={probe.id}
-                      href={probe.url}
-                      target="_blank"
-                      rel="noreferrer"
                       className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/60 p-4 transition hover:border-cyan-400/40 hover:bg-cyan-400/10"
                     >
                       <div>
@@ -486,8 +473,7 @@ export function NexusConsole() {
                           {probe.purpose}
                         </p>
                       </div>
-                      <ArrowUpRight className="size-4 text-muted-foreground" />
-                    </a>
+                    </div>
                   ))}
               </div>
             </Card>
@@ -495,7 +481,7 @@ export function NexusConsole() {
             <Card
               title="Nerve UI and worker visibility"
               icon={Gauge}
-              description="These surfaces stay private and are linked from the control plane only."
+              description="Worker administration is separate and should remain private."
             >
               <div className="grid gap-3">
                 {serviceProbes
@@ -516,9 +502,6 @@ export function NexusConsole() {
                           private
                         </span>
                       </div>
-                      <p className="mt-3 break-all font-mono text-xs text-muted-foreground">
-                        {probe.url}
-                      </p>
                     </div>
                   ))}
               </div>
@@ -619,7 +602,7 @@ export function NexusConsole() {
                 />
                 <IntegrationRow
                   title="Skill database"
-                  value="Searchable tool/skill metadata with context limits"
+                  value="Skills Hub inventory, pending private grant and migration verification"
                 />
                 <IntegrationRow
                   title="OpenMemory"
@@ -656,7 +639,7 @@ export function NexusConsole() {
                 />
                 <ControlRow
                   label="nexus.projectnyra.com"
-                  value="LiteLLM operator UI"
+                  value="Read-only Nexus status"
                 />
                 <ControlRow
                   label="litellm.projectnyra.com"

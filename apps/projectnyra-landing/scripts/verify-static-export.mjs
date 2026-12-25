@@ -1,8 +1,8 @@
-import { lstatSync, readdirSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export function verifyExport(root) {
+export function verifyExport(root, { spatial = false } = {}) {
   for (const required of ["index.html", "404.html"]) {
     const stat = lstatSync(join(root, required));
     if (!stat.isFile() || stat.size === 0) throw new Error(`Missing static HTML: ${required}`);
@@ -22,9 +22,38 @@ export function verifyExport(root) {
     }
   }
   inspect(root);
+  if (!spatial) return;
+  const route = join(root, "3d", "index.html");
+  let spatialHtml;
+  try {
+    spatialHtml = readFileSync(route, "utf8");
+  } catch {
+    throw new Error("Missing spatial HTML: 3d/index.html");
+  }
+  const classicHtml = readFileSync(join(root, "index.html"), "utf8");
+  if (!/<a\b[^>]*\bhref=["']\/3d\/?["']/i.test(classicHtml)) {
+    throw new Error("Missing link to the spatial route from the classic landing");
+  }
+  if (!/<a\b[^>]*\bhref=["']\/["']/i.test(spatialHtml)) {
+    throw new Error("Missing return link to the classic landing");
+  }
+  for (let index = 1; index <= 4; index++) {
+    const file = join("characters", `cs${index}.png`);
+    const stat = lstatSync(join(root, file), { throwIfNoEntry: false });
+    if (!stat?.isFile() || stat.size === 0) throw new Error(`Missing spatial portrait: ${file}`);
+  }
+  const cssDir = join(staticDir, "css");
+  const compiledCss = lstatSync(cssDir, { throwIfNoEntry: false })?.isDirectory()
+    ? readdirSync(cssDir).filter((file) => file.endsWith(".css")).map((file) => readFileSync(join(cssDir, file), "utf8")).join("\n")
+    : "";
+  if (/@tailwind\s+utilities/.test(compiledCss) || ![".px-5", ".py-20", ".text-3xl"].every((selector) => compiledCss.includes(selector))) {
+    throw new Error("Missing compiled landing utility CSS; check Tailwind PostCSS configuration");
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  verifyExport(resolve(process.argv[2] ?? "out"));
+  const args = process.argv.slice(2);
+  const output = args.find((arg) => arg !== "--spatial") ?? "out";
+  verifyExport(resolve(output), { spatial: args.includes("--spatial") });
   console.log("Verified a static Pages export without a Worker or Functions");
 }
