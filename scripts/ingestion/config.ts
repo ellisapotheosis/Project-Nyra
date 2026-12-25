@@ -4,14 +4,18 @@
 
 import path from 'path';
 import fs from 'fs';
+import { fileURLToPath } from 'node:url';
 import { IngestionConfig } from './types';
 
 /**
  * Default ingestion configuration
  */
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const DEFAULT_TARGET = path.join(REPO_ROOT, 'apps', 'projectnyra', 'public', 'content');
+
 export const DEFAULT_CONFIG: IngestionConfig = {
   sourceDirs: [],
-  targetDir: path.join(process.cwd(), 'apps', 'webapp', 'public', 'content'),
+  targetDir: DEFAULT_TARGET,
   includePatterns: [
     '**/*.md',
     '**/*.json',
@@ -32,11 +36,11 @@ export const DEFAULT_CONFIG: IngestionConfig = {
     '**/*.test.*',
     '**/*.spec.*'
   ],
-  dryRun: false,
+  dryRun: true,
   overwrite: false,
   maxFileSize: 10 * 1024 * 1024, // 10MB
   generateManifest: true,
-  manifestPath: path.join(process.cwd(), 'apps', 'webapp', 'public', 'content', 'manifest.json'),
+  manifestPath: path.join(DEFAULT_TARGET, 'manifest.json'),
   logLevel: 'info'
 };
 
@@ -145,6 +149,7 @@ export function mergeConfig(
   return {
     ...baseConfig,
     ...overrides,
+    manifestPath: overrides.manifestPath ?? (overrides.targetDir ? path.join(overrides.targetDir, 'manifest.json') : baseConfig.manifestPath),
     // Ensure arrays are properly merged
     sourceDirs: overrides.sourceDirs || baseConfig.sourceDirs,
     includePatterns: overrides.includePatterns || baseConfig.includePatterns,

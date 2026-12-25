@@ -64,6 +64,7 @@ export class ContentValidator extends BaseValidator {
     const errors: string[] = [];
     const warnings: string[] = [];
 
+    if (file.fileType === "unknown") return this.error(["Unsupported file type"], warnings);
     const rules = VALIDATION_RULES[file.fileType];
     if (!rules) {
       warnings.push(`No validation rules found for file type: ${file.fileType}`);
@@ -126,6 +127,7 @@ export class ContentValidator extends BaseValidator {
     const errors: string[] = [];
     const extension = path.extname(file.sourcePath).toLowerCase();
 
+    if (file.fileType === "unknown") return this.error(["Unsupported file type"]);
     const rules = VALIDATION_RULES[file.fileType];
     if (rules && rules.allowedExtensions.length > 0) {
       if (!rules.allowedExtensions.includes(extension)) {
