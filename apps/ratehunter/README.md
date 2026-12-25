@@ -1,6 +1,6 @@
 # RateHunter Landing Page
 
-Production-ready Next.js landing page optimized for Cloudflare Pages deployment.
+Classic RateHunter landing and server-side lead-intake boundary, built for the existing Cloudflare Pages project. The separate spatial site lives in `apps/ratehunter-3d`.
 
 ## 🚀 Quick Deploy
 
@@ -32,9 +32,9 @@ Production-ready Next.js landing page optimized for Cloudflare Pages deployment.
 
 ### Tech Stack
 
-- **Framework**: Next.js 14.2.35
+- **Framework**: Next.js 15 with React 18 (exact versions in `package.json` and the root lockfile)
 - **Hosting**: Cloudflare Pages (Free tier)
-- **Deployment**: Git integration (auto-deploy)
+- **Deployment**: Existing GitHub CI publishes the verified Pages artifact on main; PRs build and validate without deployment credentials.
 - **CDN**: 300+ global locations
 - **SSL**: Automatic HTTPS with free certificates
 
@@ -105,16 +105,16 @@ deploy copies. Keep their `Encryption:` field aligned with the R2 URL above.
 ```
 Framework preset: Next.js
 Root directory: apps/ratehunter
-Build command: npm run build:cf
+Build command: pnpm run build:cf
 Build output: .open-next
-Install command: npm install
-Node version: 20
+Install: root pnpm install --frozen-lockfile (GitHub CI)
+Node version: 24
 ```
 
 **Environment variables:**
 
 ```
-NODE_VERSION=20
+NODE_VERSION=24
 NODE_ENV=production
 NEXT_TELEMETRY_DISABLED=1
 NEXT_PUBLIC_SITE_URL=https://ratehunter.net
@@ -239,3 +239,25 @@ This is a business-critical landing page. All changes should:
 ---
 
 **Ready to deploy?** Start with [QUICK-START.md](./QUICK-START.md)
+
+## Verified Pages packaging and release
+
+The raw OpenNext output contains both private worker code and client assets.
+The build now promotes only the reviewed public file tree (hashed Next assets,
+the two RateHunter logos, three existing Carrd images, manifest, and public security files) plus
+the isolated advanced-mode `_worker.js/` directory. Generated raw code stays
+in the Git-ignored `.wrangler/` archive, not the deployed root. Preserve
+`.open-next` as the existing deployment output.
+
+CI verifies an actual no-provider, loopback Pages preview before publishing,
+then compares production CSS, JavaScript, logos, and manifest bytes to the
+built artifact. The previous release check only checked homepage text, which
+did not catch an HTTP 404 stylesheet. Public lead submission remains disabled
+unless the private intake and Twenty integration are independently validated.
+
+Use the existing GitHub-synced Cloudflare Pages credential pair, including
+the supported Infisical-synced aliases. Raw Infisical secret exports must
+never be uploaded as CI artifacts. If the scoped pair is unavailable, the
+production release stops safely. Existing domain and account bindings are
+not changed by this build. A pull request runs tests and builds only; an
+explicit manual preview selects the preview branch, never main.
