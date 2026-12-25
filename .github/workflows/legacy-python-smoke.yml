@@ -36,7 +36,8 @@ jobs:
         working-directory: services/${{ matrix.service }}
         env:
           PIP_CONFIG_FILE: /dev/null
-        run: python -m pip install --only-binary=:all: --index-url https://pypi.org/simple --disable-pip-version-check -r requirements.txt
+        run: |
+          python -m pip install --only-binary=:all: --index-url https://pypi.org/simple --disable-pip-version-check -r requirements.txt
       - name: Verify Python dependencies
         run: |
           python -m pip check
