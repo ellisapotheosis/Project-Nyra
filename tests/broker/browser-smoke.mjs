@@ -93,6 +93,10 @@ try {
     await page.getByRole("heading", { name: "OpenClaw readiness", exact: true }).waitFor();
     assert.equal(await menu.evaluate(el => el.parentElement.open), false);
     assert.equal(await page.getByRole("textbox").count(), 0);
+    await page.goto(origin + "/leads", {waitUntil:"networkidle"});
+    await page.getByText("Broker data integrations are not fully qualified", {exact:true}).waitFor();
+    await page.getByText("Request Failed", {exact:true}).waitFor();
+    await assertFits(page, width, "Broker unavailable leads");
     assert.deepEqual(unexpected, [], "Preview attempted non-loopback traffic");
     await page.close();
     console.log(`Broker standalone ${width}px: compact accessible navigation and private-assistant readiness passed`);
@@ -104,6 +108,13 @@ try {
   assert.equal(chat.status, 503);
   assert.match(chat.headers.get("cache-control"), /no-store/);
   console.log("Synthetic loopback health and chat routes fail closed");
+  for (const [path, method] of [["/api/leads","GET"],["/api/applications","GET"],["/api/campaigns","GET"],
+    ["/api/campaigns","POST"],["/api/quotes/synthetic/approve","POST"],["/api/quote/compare-loan-types","POST"]]) {
+    const response = await fetch(origin + path,{method, ...(method === "POST" ? {body:"synthetic fixture only"} : {})});
+    assert.equal(response.status,503, `Unqualified ${method} ${path}`);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+  }
+  console.log("Unqualified data reads and mutations reject synthetic requests");
 } finally {
   await browser?.close();
   child.kill();
