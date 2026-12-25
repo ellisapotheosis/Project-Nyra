@@ -1,32 +1,32 @@
-# LiteLLM Core
-litellm[proxy,extra_proxy_features]==1.93.2
+# Optional Python package compatibility only; production uses the pinned AIO container image.
+litellm[proxy]==1.115.1
 
 # Database
 psycopg2-binary==2.9.9
-sqlalchemy==2.0.35
-alembic==1.13.3
+sqlalchemy==2.0.59
+alembic==1.20.1
 
 # Redis
 redis==5.2.1
 hiredis==3.1.0
 
 # API Framework
-fastapi==0.124.4
-uvicorn[standard]==0.34.0
+fastapi==0.168.4
+uvicorn[standard]==0.52.1
 python-multipart==0.0.32
 httpx==0.28.1
+requests==2.34.2
 
 # Authentication & Security
-python-jose[cryptography]==3.5.0
 pyasn1==0.6.5
 passlib[bcrypt]==1.7.4
 python-dotenv==1.2.2
 
 # Monitoring & Metrics
 prometheus-client==0.21.1
-opentelemetry-api==1.45.1
-opentelemetry-sdk==1.29.0
-opentelemetry-instrumentation-fastapi==0.50b0
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-instrumentation-fastapi==0.66b2
 
 # Logging
 python-json-logger==3.2.1
@@ -43,11 +43,11 @@ rich==13.9.4
 
 # Testing (optional, for development)
 pytest==9.0.3
-pytest-asyncio==0.25.2
+pytest-asyncio==1.5.0
 pytest-cov==6.0.0
 
 # Provider-specific SDKs (optional)
 openai==2.30.0
 anthropic==0.100.0
-boto3==1.36.7  # For AWS Bedrock
-azure-identity==1.20.0
+boto3==1.45.6  # For AWS Bedrock
+azure-identity==1.27.1

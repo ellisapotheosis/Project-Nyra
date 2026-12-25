@@ -1,8 +1,22 @@
 # LiteLLM Proxy - Unified LLM Gateway
 
-**Status**: ✅ Production Ready
-**Version**: 1.0.0
-**Port**: 4000
+**Status**: Retained historical standalone service, not the supported production entry point.
+**Port**: 4000 (historical)
+
+> Use the canonical two-host deployment in [the AIO runbook](../../infra/hosts/worker-rtx5090-aio/APOTHEOSIS.md). It uses an immutable official LiteLLM image and local/private zero-cost policy. The historical Compose examples, multi-worker topology and provider fallback descriptions below remain for reference; do not launch them as-is. This directory's Python requirements are optional compatibility tooling, not the AIO container build or a permission to enable external providers.
+
+## Python compatibility checkpoint
+
+The Python 3.12 Linux x86-64 wheel-only resolver aligns the proxy and its upstream dependency floors with [LiteLLM 1.115.1](https://github.com/BerriAI/litellm/releases/tag/v1.115.1) and [PyPI metadata](https://pypi.org/project/litellm/1.115.1/). This is not a deployment, transitive lock across platforms, image scan or provider test. The archived earlier manifest is retained in `docs/archive/litellm-proxy-requirements-20261225.txt`. The unused direct python-jose dependency was removed because [GHSA-3qf3-8w2g-rqmx](https://github.com/advisories/GHSA-3qf3-8w2g-rqmx) has no patched version and its ecdsa dependency likewise remains affected by [GHSA-wj6h-64fc-37mp](https://github.com/advisories/GHSA-wj6h-64fc-37mp). This directory's standalone Python helper imports requests, psycopg2 and redis; LiteLLM provides its own proxy authentication. No live authentication mechanism was modified.
+
+Reproduce in an isolated Python 3.12 environment, without starting services or installing the proxy:
+
+```bash
+python -m pip install --dry-run --ignore-installed --only-binary=:all: --index-url https://pypi.org/simple -r services/litellm-proxy/requirements.txt --report /tmp/nyra-litellm-resolution.json
+python services/litellm-proxy/scripts/audit-resolution.py /tmp/nyra-litellm-resolution.json
+```
+
+The audit submits only public package names and versions to OSV; a passing result means no advisories were returned for that resolution on that date, not that the software is secure or functional.
 
 ## Overview
 
