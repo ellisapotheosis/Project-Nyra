@@ -1,0 +1,42 @@
+name: Validate nightly test dispatch
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ci-main-enhanced.yml'
+      - '.github/workflows/nightly-test-dispatch.yml'
+      - 'scripts/ci/run-enhanced-workspace-test.sh'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ci-main-enhanced.yml'
+      - '.github/workflows/nightly-test-dispatch.yml'
+      - 'scripts/ci/run-enhanced-workspace-test.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@078e9d416474b29c0c387560859308974f7e9c53 # v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Run actual root smoke tests
+        timeout-minutes: 5
+        run: bash scripts/ci/run-enhanced-workspace-test.sh '//'
+      - name: Run actual RateHunter Jest suites without watch or zero-test bypass
+        timeout-minutes: 5
+        run: bash scripts/ci/run-enhanced-workspace-test.sh ratehunter-landing
+      - name: Run offline synthetic gateway tests
+        timeout-minutes: 5
+        run: bash scripts/ci/run-enhanced-workspace-test.sh @project-nyra/litellm-proxy
