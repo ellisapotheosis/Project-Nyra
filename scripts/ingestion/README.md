@@ -1,5 +1,8 @@
 # Content Ingestion Pipeline
 
+**Safety and runtime:** Node.js 24 or newer. The CLI defaults to a dry run; only --apply permits writing approved public content. Use a deliberately selected non-sensitive source directory, never a whole home directory or a customer export. The default target is the canonical apps/projectnyra/public/content relative to the repo, not the working directory. The scanner uses Node's stable built-in glob with relative patterns, hard exclusions and no symlink results. This is not a content privacy classifier; review each manifest before writing or publishing. npm run test:scan runs synthetic temporary-directory tests without ingesting any real files.
+
+
 A robust TypeScript-based content ingestion pipeline for the Nyra webapp. Scans source directories, processes files based on type, validates content, and organizes them into the webapp structure.
 
 ## Features

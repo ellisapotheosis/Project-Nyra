@@ -124,6 +124,10 @@ class IngestionPipeline {
     for (const filePath of filePaths) {
       try {
         const fileType = this.detectFileType(filePath);
+        if (fileType === "unknown") {
+          this.logger.warn("Skipped unsupported file type.");
+          continue;
+        }
         const stats = await getFileStats(filePath);
         const hash = await calculateFileHash(filePath);
         const targetPath = this.calculateTargetPath(filePath, fileType);
@@ -160,7 +164,8 @@ class IngestionPipeline {
    */
   private calculateTargetPath(sourcePath: string, fileType: FileType): string {
     const filename = path.basename(sourcePath);
-    const typeDir = TARGET_STRUCTURE[fileType] || "other";
+    if (fileType === "unknown") throw new Error("Unsupported file type.");
+    const typeDir = TARGET_STRUCTURE[fileType];
     return path.join(this.config.targetDir, typeDir, filename);
   }
 
@@ -276,7 +281,8 @@ async function main() {
     .option("-c, --config <file>", "JSON config file")
     .option("-s, --source <dirs...>", "Source directories to scan")
     .option("-t, --target <dir>", "Target directory for ingested content")
-    .option("-d, --dry-run", "Run without actually copying files", false)
+    .option("-d, --dry-run", "Run without copying files (default)", false)
+    .option("--apply", "Explicitly copy approved public content", false)
     .option("--no-manifest", "Skip manifest generation")
     .option("--overwrite", "Overwrite existing files", false)
     .option("--max-size <bytes>", "Maximum file size in bytes", "10485760")
@@ -289,6 +295,10 @@ async function main() {
 
   const options = program.opts();
   const fileConfig = loadConfig(options.config);
+  if (options.apply && options.dryRun) {
+    console.error("Choose either --apply or --dry-run.");
+    process.exit(1);
+  }
 
   // Validate required options
   if (
@@ -306,8 +316,8 @@ async function main() {
   const config: Partial<IngestionConfig> = {
     ...fileConfig,
     sourceDirs: options.source || fileConfig.sourceDirs,
-    dryRun: options.dryRun,
-    overwrite: options.overwrite,
+    dryRun: !options.apply,
+    overwrite: options.apply && options.overwrite,
     generateManifest: options.manifest !== false,
     maxFileSize: parseInt(options.maxSize, 10),
     logLevel: options.logLevel,

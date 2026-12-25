@@ -5,7 +5,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
-import { glob } from 'glob';
+import { scanSafeFiles } from './safe-scan.mjs';
 import { Logger } from '../types';
 
 /**
@@ -113,25 +113,8 @@ export async function scanFiles(
   excludePatterns: string[],
   logger: Logger
 ): Promise<string[]> {
-  const allFiles: string[] = [];
-
-  for (const pattern of includePatterns) {
-    const fullPattern = path.join(baseDir, pattern);
-    logger.debug(`Scanning with pattern: ${fullPattern}`);
-
-    const files = await glob(fullPattern, {
-      ignore: excludePatterns.map(p => path.join(baseDir, p)),
-      nodir: true,
-      absolute: true
-    });
-
-    allFiles.push(...files);
-  }
-
-  // Remove duplicates
-  const uniqueFiles = [...new Set(allFiles)];
-  logger.info(`Found ${uniqueFiles.length} files in ${baseDir}`);
-
+  const uniqueFiles = await scanSafeFiles(baseDir, includePatterns, excludePatterns);
+  logger.info(`Found ${uniqueFiles.length} files in the selected source directory`);
   return uniqueFiles;
 }
 

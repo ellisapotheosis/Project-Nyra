@@ -7,6 +7,12 @@ import { mergeConfig, validateConfig, DEFAULT_CONFIG } from '../config';
 import { IngestionConfig } from '../types';
 
 describe('Configuration', () => {
+  it('defaults to preview-only and canonical Project Nyra public content', () => {
+    expect(DEFAULT_CONFIG.dryRun).toBe(true);
+    expect(DEFAULT_CONFIG.targetDir.replace(/\\/g, '/')).toMatch(/apps\/projectnyra\/public\/content$/);
+    expect(DEFAULT_CONFIG.manifestPath.replace(/\\/g, '/')).toMatch(/apps\/projectnyra\/public\/content\/manifest.json$/);
+  });
+
   describe('mergeConfig', () => {
     it('should merge configs with defaults', () => {
       const custom: Partial<IngestionConfig> = {
