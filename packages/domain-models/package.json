@@ -9,6 +9,7 @@
     "dist"
   ],
   "scripts": {
+    "build": "tsc -b --force",
     "test": "vitest run --config vitest.config.mjs",
     "typecheck": "tsc --noEmit"
   },
