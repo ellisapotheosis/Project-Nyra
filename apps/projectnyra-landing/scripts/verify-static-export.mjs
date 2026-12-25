@@ -42,6 +42,13 @@ export function verifyExport(root, { spatial = false } = {}) {
     const stat = lstatSync(join(root, file), { throwIfNoEntry: false });
     if (!stat?.isFile() || stat.size === 0) throw new Error(`Missing spatial portrait: ${file}`);
   }
+  const cssDir = join(staticDir, "css");
+  const compiledCss = lstatSync(cssDir, { throwIfNoEntry: false })?.isDirectory()
+    ? readdirSync(cssDir).filter((file) => file.endsWith(".css")).map((file) => readFileSync(join(cssDir, file), "utf8")).join("\n")
+    : "";
+  if (/@tailwind\s+utilities/.test(compiledCss) || ![".px-5", ".py-20", ".text-3xl"].every((selector) => compiledCss.includes(selector))) {
+    throw new Error("Missing compiled landing utility CSS; check Tailwind PostCSS configuration");
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

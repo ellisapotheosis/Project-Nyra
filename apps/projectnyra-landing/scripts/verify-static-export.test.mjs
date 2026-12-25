@@ -40,6 +40,8 @@ function spatialFixture(t) {
   const root = fixture(t);
   mkdirSync(join(root, "3d"));
   mkdirSync(join(root, "characters"));
+  mkdirSync(join(root, "_next", "static", "css"));
+  writeFileSync(join(root, "_next", "static", "css", "app.css"), ".px-5{padding:1rem}.py-20{padding-block:5rem}.text-3xl{font-size:2rem}");
   writeFileSync(join(root, "index.html"), '<html><a href="/3d/">Spatial</a></html>');
   writeFileSync(join(root, "3d", "index.html"), '<html><a href="/">Classic</a></html>');
   for (let i = 1; i <= 4; i++) writeFileSync(join(root, "characters", `cs${i}.png`), "fixture");
@@ -58,4 +60,14 @@ test("a spatial export cannot publish with a missing portrait", (t) => {
   const root = spatialFixture(t);
   rmSync(join(root, "characters", "cs3.png"));
   assert.throws(() => verifyExport(root, { spatial: true }), /cs3\.png/);
+});
+
+
+test("a spatial export rejects absent or uncompiled landing utility CSS", (t) => {
+  const root = spatialFixture(t);
+  const css = join(root, "_next", "static", "css", "app.css");
+  writeFileSync(css, "@tailwind utilities;");
+  assert.throws(() => verifyExport(root, { spatial: true }), /compiled landing utility CSS/);
+  rmSync(css);
+  assert.throws(() => verifyExport(root, { spatial: true }), /compiled landing utility CSS/);
 });

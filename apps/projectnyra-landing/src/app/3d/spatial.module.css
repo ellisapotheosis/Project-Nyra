@@ -5,14 +5,12 @@
   background: radial-gradient(ellipse at 68% 10%, #282051, transparent 36rem), #090812;
   padding: 1.5rem clamp(1rem, 6vw, 6rem) 5rem;
 }
-.nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
-.nav a { color: #d9d0ff; text-decoration: underline; text-underline-offset: .3em; }
 .hero { margin: clamp(3rem, 10vw, 7rem) auto 3rem; max-width: 66rem; }
-.hero h1 { font-size: clamp(3rem, 10vw, 8rem); letter-spacing: -.065em; line-height: .98; margin: .85rem 0 1rem; }
+.hero h1 { font-size: clamp(2.5rem, 8vw, 7rem); letter-spacing: -.065em; line-height: .98; margin: .85rem 0 1rem; }
 .hero p { color: #cac4df; max-width: 38rem; }
 .scenes { margin: auto; max-width: 66rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; perspective: 75rem; }
-.scene { background: #151224; border: 1px solid #4c3d72; border-radius: 1.25rem; overflow: hidden; transform: rotateY(-5deg); }
-.scene:nth-child(even) { transform: rotateY(5deg); }
+.scene { background: #151224; border: 1px solid #4c3d72; border-radius: 1.25rem; overflow: hidden; transform: rotateY(-3deg); }
+.scene:nth-child(even) { transform: rotateY(3deg); }
 .art { position: relative; aspect-ratio: 16 / 10; background: #100e1f; }
 .art img { object-fit: cover; object-position: 50% 38%; }
 .caption { padding: 1.4rem; display: grid; gap: .45rem; }
@@ -25,3 +23,5 @@
 @media (prefers-reduced-motion: reduce) {
   .scene, .scene:nth-child(even) { transform: none; }
 }
+
+.nextStep { display: flex; gap: .75rem; flex-wrap: wrap; max-width: 66rem; margin: 2rem auto 0; }

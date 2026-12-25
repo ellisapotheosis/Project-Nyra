@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { LandingNavigation } from "../../components/LandingNavigation";
 import styles from "./spatial.module.css";
 
 export const metadata: Metadata = {
@@ -18,15 +19,13 @@ const scenes = [
 
 export default function SpatialLanding() {
   return (
-    <main className={styles.page}>
-      <nav aria-label="Project Nyra views" className={styles.nav}>
-        <Link href="/">← Classic view</Link>
-        <a href="https://app.projectnyra.com">Open broker workspace ↗</a>
-      </nav>
+    <>
+      <LandingNavigation view="spatial" />
+      <main id="main-content" tabIndex={-1} className={styles.page}>
       <header className={styles.hero}>
         <p>Project Nyra / spatial view</p>
         <h1>See the whole pipeline.</h1>
-        <p>Explore the steps from first contact to closing, without leaving the broker in the dark.</p>
+        <p>An illustrated concept tour of the intended workflow from first contact to closing. This is not a live dashboard.</p>
       </header>
       <section aria-label="Workflow tour" className={styles.scenes}>
         {scenes.map(({ image, label, copy }, index) => (
@@ -42,6 +41,11 @@ export default function SpatialLanding() {
           </article>
         ))}
       </section>
-    </main>
+      <div className={styles.nextStep}>
+        <Link href="/" className="landing-button secondary-link">Return to classic view</Link>
+        <a href="https://ratehunter.net" className="landing-button secondary-link">Visit RateHunter</a>
+      </div>
+      </main>
+    </>
   );
 }
