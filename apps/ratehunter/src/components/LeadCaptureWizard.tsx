@@ -49,6 +49,7 @@ interface LeadData {
 
 export function LeadCaptureWizard() {
   const [step, setStep] = useState<Step>("PURPOSE");
+  const [consent, setConsent] = useState(false);
   const [data, setData] = useState<LeadData>({
     loanPurpose: "PURCHASE",
     propertyType: "SINGLE_FAMILY",
@@ -84,10 +85,14 @@ export function LeadCaptureWizard() {
 
   const back = () => {
     const prevStep = steps[currentStepIndex - 1];
-    if (prevStep) setStep(prevStep);
+    if (prevStep) {
+      setConsent(false);
+      setStep(prevStep);
+    }
   };
 
   const handleSubmit = async () => {
+    if (step !== "CONSENT" || !consent) return;
     try {
       const payload = {
         firstName: data.firstName,
@@ -102,10 +107,11 @@ export function LeadCaptureWizard() {
         propertyType: data.propertyType,
         occupancy: data.occupancy,
         source: "RATEHUNTER_LANDING",
+        consent,
         consentTimestamp: new Date().toISOString(),
       };
 
-      // Send to n8n WF_LEAD_INGEST Webhook (via Next.js Proxy)
+      // Send only to the authenticated, explicitly enabled server-side proxy.
       const response = await fetch("/api/leads/ingest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -124,7 +130,7 @@ export function LeadCaptureWizard() {
         alert("Something went wrong. Please try again.");
       }
     } catch (error) {
-      console.error("Lead submission failed:", error);
+      alert("Lead intake unavailable. Please contact Ellis directly.");
     }
   };
 
@@ -348,13 +354,22 @@ export function LeadCaptureWizard() {
             <div className="p-4 bg-primary/5 rounded-2xl border border-primary/20 space-y-4">
               <ShieldCheck className="h-8 w-8 text-primary" />
               <h2 className="text-xl font-bold">Final Verification</h2>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                By clicking "Request Scenario Review", you authorize RateHunter,
+              <label className="flex items-start gap-3 text-xs text-muted-foreground leading-relaxed">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0"
+                />
+                <span>By checking this box, you authorize RateHunter,
                 Ellis Andersen, and West Capital Lending to contact you at the
                 phone number and email provided using calls, texts, email, or
                 automated technology about your mortgage request. Consent is not
                 a condition of purchase. Message/data rates may apply. Reply
-                STOP to text messages to opt out.
+                STOP to text messages to opt out.</span>
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Prefer not to opt in? <a href="/#quote" className="underline">Contact Ellis directly</a>.
               </p>
               <p className="rounded-xl border border-primary/15 bg-background/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
                 Your scenario is routed for broker review and intake logging.
@@ -434,6 +449,7 @@ export function LeadCaptureWizard() {
           {step === "CONSENT" ? (
             <Button
               onClick={handleSubmit}
+              disabled={!consent}
               className="px-8 shadow-lg shadow-primary/20"
             >
               Request Scenario Review <Sparkles className="h-4 w-4 ml-2" />

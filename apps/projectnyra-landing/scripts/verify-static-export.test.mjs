@@ -43,7 +43,7 @@ function spatialFixture(t) {
   mkdirSync(join(root, "_next", "static", "css"));
   writeFileSync(join(root, "_next", "static", "css", "app.css"), ".px-5{padding:1rem}.py-20{padding-block:5rem}.text-3xl{font-size:2rem}");
   writeFileSync(join(root, "index.html"), '<html><a href="/3d/">Spatial</a></html>');
-  writeFileSync(join(root, "3d", "index.html"), '<html><a href="/">Classic</a></html>');
+  writeFileSync(join(root, "3d", "index.html"), '<html><a href="/">Classic</a><img src="/characters/cs1.png" loading="eager" fetchpriority="high"><img src="/characters/cs2.png" loading="eager"><img src="/characters/cs3.png" loading="lazy"><img src="/characters/cs4.png" loading="lazy"></html>');
   for (let i = 1; i <= 4; i++) writeFileSync(join(root, "characters", `cs${i}.png`), "fixture");
   return root;
 }
@@ -70,4 +70,24 @@ test("a spatial export rejects absent or uncompiled landing utility CSS", (t) =>
   assert.throws(() => verifyExport(root, { spatial: true }), /compiled landing utility CSS/);
   rmSync(css);
   assert.throws(() => verifyExport(root, { spatial: true }), /compiled landing utility CSS/);
+});
+
+test("spatial export rejects a lazy first visible portrait", (t) => {
+  const root = spatialFixture(t);
+  const page = join(root, "3d", "index.html");
+  writeFileSync(page, '<html><a href="/">Classic</a><img src="/characters/cs1.png" loading="lazy"><img src="/characters/cs2.png" loading="eager"><img src="/characters/cs3.png" loading="lazy"><img src="/characters/cs4.png" loading="lazy"></html>');
+  assert.throws(() => verifyExport(root, { spatial: true }), /portrait loading/i);
+});
+
+test("data attributes and quoted attribute text cannot masquerade as real image attributes", (t) => {
+  const root = spatialFixture(t);
+  const page = join(root, "3d", "index.html");
+  for (const broken of [
+    '<img data-src="/characters/cs1.png" loading="eager">',
+    '<img src="/characters/cs1.png" data-loading="eager">',
+    '<img title=\' src="/characters/cs1.png" loading="eager"\'>',
+  ]) {
+    writeFileSync(page, `<html><a href="/">Classic</a>${broken}<img src="/characters/cs2.png" loading="eager"><img src="/characters/cs3.png" loading="lazy"><img src="/characters/cs4.png" loading="lazy"></html>`);
+    assert.throws(() => verifyExport(root, { spatial: true }), /portrait loading/i);
+  }
 });

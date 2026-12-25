@@ -32,6 +32,23 @@ bash scripts/infra/assert-compose-source-of-truth.sh >/dev/null
 
 grep -q 'APP_DIR: "apps/ratehunter"' .github/workflows/deploy-cloudflare-pages.yml
 grep -q 'PNPM_VERSION: "11.9.0"' .github/workflows/deploy-cloudflare-pages.yml
+# Negated patterns in dorny/paths-filter are independent predicates unless
+# the filter requires all rules. An unrelated infra change must not rebuild
+# and publish every service image.
+grep -Eq '^[[:space:]]+predicate-quantifier:[[:space:]]+every[[:space:]]*$' .github/workflows/docker-build-matrix.yml
+bash scripts/ci/verify-docker-build-result.sh success skipped '{"include":[]}' >/dev/null
+bash scripts/ci/verify-docker-build-result.sh success success '{"include":[{"name":"fixture"}]}' >/dev/null
+for result in failure cancelled skipped; do
+  if bash scripts/ci/verify-docker-build-result.sh success "$result" '{"include":[{"name":"fixture"}]}' >/dev/null 2>&1; then
+    echo "repository policy test failed: nonempty failed Docker build was accepted" >&2
+    exit 1
+  fi
+done
+if bash scripts/ci/verify-docker-build-result.sh failure skipped '{"include":[]}' >/dev/null 2>&1 ||
+  bash scripts/ci/verify-docker-build-result.sh success skipped '{}' >/dev/null 2>&1; then
+  echo "repository policy test failed: invalid or failed Docker target detection was accepted" >&2
+  exit 1
+fi
 for preview_app in apps/projectnyra apps/ratehunter; do
   if [[ ! -f "$preview_app/package.json" ]]; then
     echo "repository policy test failed: preview app is missing: $preview_app" >&2
