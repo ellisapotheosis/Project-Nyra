@@ -15,6 +15,10 @@ async function fixture(t) {
   for (const name of ["ratehunter-navbar-logo.png", "ratehunter-footer-logo.png", "manifest.json"]) {
     await writeFile(join(root, "assets", name), "public fixture");
   }
+  await mkdir(join(root, "assets/carrd-assets/images"), { recursive: true });
+  for (const name of ["ellis-contact-card.jpg", "ellis-portrait.jpg", "west-capital-wordmark.jpg"]) {
+    await writeFile(join(root, "assets/carrd-assets/images", name), "public portrait fixture");
+  }
   await mkdir(join(root, "assets/.well-known"));
   await writeFile(join(root, "assets/.well-known/security.txt"), "public security policy");
   await writeFile(join(root, "worker.js"), 'export default { fetch(){ return new Response("worker"); } };');
@@ -28,11 +32,11 @@ async function fixture(t) {
 test("Pages root serves hashed CSS at Next's real URL and contains no raw server directories", async (t) => {
   const root = await fixture(t);
   const output = await preparePagesOutput(root);
-  assert.deepEqual((await readdir(output)).sort(), [".well-known", "BUILD_ID", "_next", "_routes.json", "_worker.js", "manifest.json", "ratehunter-footer-logo.png", "ratehunter-navbar-logo.png"]);
+  assert.deepEqual((await readdir(output)).sort(), [".well-known", "BUILD_ID", "_next", "_routes.json", "_worker.js", "carrd-assets", "manifest.json", "ratehunter-footer-logo.png", "ratehunter-navbar-logo.png"]);
   assert.match(await readFile(join(output, "_next/static/css/app.css"), "utf8"), /\.rounded-xl/);
   assert.equal(await readFile(join(output, "_worker.js/server-functions/fixture.js"), "utf8"), "export default 1;");
   const routes = JSON.parse(await readFile(join(output, "_routes.json"), "utf8"));
-  assert.deepEqual(routes, { version: 1, include: ["/*"], exclude: ["/_next/static/*", "/ratehunter-navbar-logo.png", "/ratehunter-footer-logo.png", "/manifest.json", "/.well-known/security.txt", "/.well-known/pgp-key.asc"] });
+  assert.deepEqual(routes, { version: 1, include: ["/*"], exclude: ["/_next/static/*", "/ratehunter-navbar-logo.png", "/ratehunter-footer-logo.png", "/manifest.json", "/.well-known/security.txt", "/.well-known/pgp-key.asc", "/carrd-assets/images/ellis-contact-card.jpg", "/carrd-assets/images/ellis-portrait.jpg", "/carrd-assets/images/west-capital-wordmark.jpg"] });
   const { default: worker } = await import(pathToFileURL(join(output, "_worker.js/index.js")));
   const env = { ASSETS: { fetch: () => new Response("css") } };
   assert.equal(await (await worker.fetch(new Request("https://fixture.invalid/_next/static/css/app.css"), env, {})).text(), "css");
@@ -65,6 +69,9 @@ test("rejects unreviewed .well-known files and missing required public assets", 
   const second = await fixture(t);
   await rm(join(second, "assets/manifest.json"));
   await assert.rejects(preparePagesOutput(second), /Missing required public RateHunter asset/);
+  const third = await fixture(t);
+  await writeFile(join(third, "assets/carrd-assets/images/unreviewed.jpg"), "synthetic");
+  await assert.rejects(preparePagesOutput(third), /Unexpected RateHunter portrait assets/);
 });
 
 test("rejects a worker symlink pointing outside its private module tree", async (t) => {
@@ -82,7 +89,7 @@ test("the unchanged dashboard deploy path contains only the verified Pages artif
   await rename(source, root);
   const promoted = await promotePagesOutput(root);
   assert.equal(promoted, root);
-  assert.deepEqual((await readdir(root)).sort(), [".well-known", "BUILD_ID", "_next", "_routes.json", "_worker.js", "manifest.json", "ratehunter-footer-logo.png", "ratehunter-navbar-logo.png"]);
+  assert.deepEqual((await readdir(root)).sort(), [".well-known", "BUILD_ID", "_next", "_routes.json", "_worker.js", "carrd-assets", "manifest.json", "ratehunter-footer-logo.png", "ratehunter-navbar-logo.png"]);
   assert.match(await readFile(join(root, "_next/static/css/app.css"), "utf8"), /rounded-xl/);
   const archives = await readdir(join(container, ".wrangler"));
   assert.equal(archives.length, 1);

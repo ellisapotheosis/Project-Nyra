@@ -244,7 +244,7 @@ This is a business-critical landing page. All changes should:
 
 The raw OpenNext output contains both private worker code and client assets.
 The build now promotes only the reviewed public file tree (hashed Next assets,
-the two RateHunter logos, manifest, and existing public security files) plus
+the two RateHunter logos, three existing Carrd images, manifest, and public security files) plus
 the isolated advanced-mode `_worker.js/` directory. Generated raw code stays
 in the Git-ignored `.wrangler/` archive, not the deployed root. Preserve
 `.open-next` as the existing deployment output.

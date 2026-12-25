@@ -9,7 +9,7 @@ const origin = local ? "http://127.0.0.1:3021" : "https://ratehunter.net";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 async function asset(href, expectedType) {
-  assert.match(href, /^\/(?:_next\/static\/(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:css|js)|ratehunter-(?:navbar|footer)-logo\.png|manifest\.json)$/);
+  assert.match(href, /^\/(?:_next\/static\/(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.(?:css|js)|ratehunter-(?:navbar|footer)-logo\.png|manifest\.json|carrd-assets\/images\/(?:ellis-contact-card|ellis-portrait|west-capital-wordmark)\.jpg)$/);
   assert.ok(!href.split("/").some(segment => segment === ".." || segment === "."), "invalid asset path");
   const expected = await readFile(new URL(`../.open-next${href}`, import.meta.url));
   const response = await fetch(origin + href, {redirect:"error", cache:"no-store", signal:AbortSignal.timeout(12000)});
@@ -33,6 +33,9 @@ async function verify() {
   await asset("/ratehunter-navbar-logo.png", /image\/png/i);
   await asset("/ratehunter-footer-logo.png", /image\/png/i);
   await asset("/manifest.json", /json/i);
+  for (const name of ["ellis-contact-card.jpg","ellis-portrait.jpg","west-capital-wordmark.jpg"]) {
+    await asset("/carrd-assets/images/" + name, /image\/jpeg/i);
+  }
   if (local) {
     for (const path of ["/_worker.js/index.js","/_worker.js/worker.js","/worker.js","/server-functions/default/handler.mjs"]) {
       const res = await fetch(origin + path, {redirect:"error", signal:AbortSignal.timeout(5000)});

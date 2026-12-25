@@ -4,7 +4,8 @@ import { pathToFileURL } from "node:url";
 
 const publicFiles = ["ratehunter-navbar-logo.png", "ratehunter-footer-logo.png", "manifest.json"];
 const wellKnownFiles = ["security.txt", "pgp-key.asc"];
-const publicURLPaths = [...publicFiles.map(name => "/" + name), ...wellKnownFiles.map(name => "/.well-known/" + name)];
+const carrdImages = ["ellis-contact-card.jpg", "ellis-portrait.jpg", "west-capital-wordmark.jpg"];
+const publicURLPaths = [...publicFiles.map(name => "/" + name), ...wellKnownFiles.map(name => "/.well-known/" + name), ...carrdImages.map(name => "/carrd-assets/images/" + name)];
 const workerModules = [
   ".build", "cloudflare", "cloudflare-templates", "middleware",
   "server-functions", "dynamodb-provider", "cache",
@@ -34,7 +35,7 @@ export async function preparePagesOutput(openNextDir) {
   const assets = join(root, "assets");
   const entries = await readdir(assets);
   // Publish only explicit public paths reviewed in RateHunter's public tree.
-  if (entries.some((entry) => !["_next", "BUILD_ID", ".well-known", ...publicFiles].includes(entry))) {
+  if (entries.some((entry) => !["_next", "BUILD_ID", ".well-known", "carrd-assets", ...publicFiles].includes(entry))) {
     throw new Error("Unexpected public assets; review the Pages allowlist");
   }
   for (const name of publicFiles) {
@@ -50,6 +51,19 @@ export async function preparePagesOutput(openNextDir) {
         throw new Error("Unexpected .well-known public asset");
       }
     }
+  }
+  const carrd = join(assets, "carrd-assets");
+  if (!(await lstat(carrd)).isDirectory() ||
+      (await readdir(carrd)).join(",") !== "images" ||
+      !(await lstat(join(carrd, "images"))).isDirectory()) {
+    throw new Error("Unexpected RateHunter portrait asset tree");
+  }
+  const images = await readdir(join(carrd, "images"));
+  if (images.length !== carrdImages.length || images.some(name => !carrdImages.includes(name))) {
+    throw new Error("Unexpected RateHunter portrait assets; review the public allowlist");
+  }
+  for (const name of images) {
+    if (!(await lstat(join(carrd, "images", name))).isFile()) throw new Error("Unexpected portrait asset type");
   }
   const nextEntries = await readdir(join(assets, "_next"));
   if (nextEntries.some((entry) => entry !== "static")) {
