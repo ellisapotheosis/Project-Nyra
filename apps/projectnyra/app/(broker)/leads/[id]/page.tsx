@@ -38,8 +38,8 @@ export default function LeadProfilePage() {
   const conversationApi = useApi(() => crmApi.getLeadConversation(id));
 
   React.useEffect(() => {
-    leadApi.execute();
-    conversationApi.execute();
+    void Promise.resolve(leadApi.execute()).catch(() => {});
+    void Promise.resolve(conversationApi.execute()).catch(() => {});
   }, [id]);
 
   const lead = leadApi.data?.lead;
@@ -54,8 +54,8 @@ export default function LeadProfilePage() {
       isLoading={leadApi.isLoading}
       error={leadApi.error}
       onRetry={() => {
-        leadApi.execute();
-        conversationApi.execute();
+        void Promise.resolve(leadApi.execute()).catch(() => {});
+        void Promise.resolve(conversationApi.execute()).catch(() => {});
       }}
     >
       {(currentLead: any) => (
@@ -254,6 +254,7 @@ export default function LeadProfilePage() {
                       variant="outline"
                       size="sm"
                       className="text-xs font-semibold"
+                      disabled
                       onClick={() => {
                         crmApi
                           .updateLeadCampaign(
@@ -262,7 +263,7 @@ export default function LeadProfilePage() {
                               ? "PAUSED"
                               : "ACTIVE"
                           )
-                          .then(() => leadApi.execute());
+                          .then(() => leadApi.execute()).catch(() => {});
                       }}
                     >
                       {currentLead.campaignStatus === "ACTIVE"
@@ -281,7 +282,7 @@ export default function LeadProfilePage() {
                         ) {
                           crmApi
                             .updateLeadCampaign(id, "STOPPED")
-                            .then(() => leadApi.execute());
+                            .then(() => leadApi.execute()).catch(() => {});
                         }
                       }}
                     >
