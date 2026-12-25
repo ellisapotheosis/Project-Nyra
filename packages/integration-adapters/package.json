@@ -6,7 +6,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "test": "vitest run --config vitest.config.mjs",
+    "test": "pnpm --filter @nyra/domain-models build && vitest run --config vitest.config.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
