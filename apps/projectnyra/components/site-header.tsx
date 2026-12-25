@@ -50,10 +50,10 @@ export function SiteHeader() {
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-[60] focus:rounded-md focus:bg-background focus:px-4 focus:py-3 focus:text-foreground focus:ring-2 focus:ring-primary">Skip to main content</a>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-5 lg:px-8">
-        <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3" aria-label="Project Nyra workspace home">
+        <Link href="/" className="flex min-w-0 items-center gap-2 sm:shrink-0 sm:gap-3" aria-label="Project Nyra workspace home">
           <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-card text-primary shadow-sm sm:size-10"><Landmark aria-hidden="true" className="size-5" /></span>
           <span className="min-w-0">
-            <span className="block text-sm font-semibold tracking-tight sm:text-lg">Project Nyra</span>
+            <span className="block truncate text-sm font-semibold tracking-tight sm:text-lg">Project Nyra</span>
             <span className="hidden text-xs text-muted-foreground lg:block">Broker workspace</span>
           </span>
         </Link>
@@ -70,7 +70,7 @@ export function SiteHeader() {
             }
           }}>
             <summary ref={menuSummary} className="flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-lg border border-border/60 bg-card px-2 text-xs font-semibold marker:content-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3 sm:text-sm [&::-webkit-details-marker]:hidden">
-              All tools <ChevronDown aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-180" />
+              All tools <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 transition-transform group-open:rotate-180" />
             </summary>
             <nav aria-label="All workspace tools" className="absolute inset-x-3 top-full mt-2 max-h-[min(72vh,34rem)] overflow-y-auto rounded-2xl border border-border bg-background p-4 shadow-2xl sm:left-auto sm:right-5 sm:w-[min(42rem,calc(100vw-2.5rem))] lg:right-8">
               <div className="grid gap-5 sm:grid-cols-2">

@@ -32,6 +32,23 @@ try {
   }
   assert.ok(ready, "Standalone broker fixture did not become ready");
   browser = await chromium.launch({ headless: true });
+  async function assertFits(page, width, label) {
+    const dimensions = await page.evaluate(() => {
+      const viewport = document.documentElement.clientWidth;
+      return {
+        viewport, scroll: document.documentElement.scrollWidth,
+        overflowing: [...document.querySelectorAll("body *")]
+          .filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.right > viewport + 1 && getComputedStyle(el).visibility !== "hidden";
+          }).slice(0, 12).map(el => ({
+            tag: el.tagName, className: typeof el.className === "string" ? el.className.slice(0, 130) : "",
+            right: Math.round(el.getBoundingClientRect().right)
+          }))
+      };
+    });
+    assert.ok(dimensions.scroll <= width, `${label} overflow at ${width}px: ${JSON.stringify(dimensions)}`);
+  }
   for (const width of [320, 390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     const unexpected = [];
@@ -43,7 +60,11 @@ try {
     });
     await page.goto(origin + "/", { waitUntil: "networkidle" });
     await page.getByText("Illustrative workspace preview · not live metrics", { exact: true }).waitFor();
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `Broker home overflow at ${width}px`);
+    await assertFits(page, width, "Broker home");
+    await page.getByRole("button", { name: /^Change theme,/ }).click();
+    await page.getByRole("menuitem", { name: "Mint Midnight Glow" }).click();
+    await page.getByRole("button", { name: /current theme: Mint Midnight Glow/ }).waitFor();
+    await assertFits(page, width, "Broker home with long theme");
     await page.goto(origin + "/assistant", { waitUntil: "networkidle" });
     assert.equal(await page.getByRole("heading", { name: "Nyra assistant", exact: true }).count(), 1);
     assert.equal(await page.getByText("Private inference not verified", { exact: true }).count(), 1);
@@ -53,7 +74,7 @@ try {
       height: document.querySelector("header").getBoundingClientRect().height,
       css: [...document.styleSheets].some(sheet => sheet.href?.includes("/_next/static/css/")),
     }));
-    assert.ok(layout.width <= width, `Broker overflow at ${width}px`);
+    await assertFits(page, width, "Broker assistant");
     assert.ok(layout.height < 110, `Broker header too tall at ${width}px`);
     assert.ok(layout.css, "No linked CSS loaded");
     await page.keyboard.press("Tab");

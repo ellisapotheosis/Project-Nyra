@@ -177,9 +177,9 @@ const kpis = [
 
 export default function HomePage() {
   return (
-    <div className="space-y-10">
-      <section className="grid gap-8 py-4 lg:min-h-[520px] lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:py-8">
-        <div className="space-y-6">
+    <div className="min-w-0 space-y-10 [overflow-wrap:anywhere]">
+      <section className="grid min-w-0 grid-cols-1 gap-8 py-4 lg:min-h-[520px] lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] lg:items-center lg:py-8">
+        <div className="min-w-0 space-y-6">
           <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
             app.projectnyra.com
           </p>
@@ -220,11 +220,11 @@ export default function HomePage() {
           </div>
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Illustrative workspace preview · not live metrics</p>
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
             {kpis.map((kpi) => (
               <div
                 key={kpi.label}
-                className="rounded-lg border border-border/60 bg-card/70 px-4 py-3 shadow-sm"
+                className="min-w-0 rounded-lg border border-border/60 bg-card/70 px-2.5 py-3 shadow-sm sm:px-4"
               >
                 <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
                   {kpi.label}
@@ -235,7 +235,7 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        <div className="relative overflow-hidden rounded-lg border border-border/70 bg-card shadow-sm">
+        <div className="relative min-w-0 overflow-hidden rounded-lg border border-border/70 bg-card shadow-sm">
           <Image
             src="/branding/webapp/dashboard-logo.png"
             alt="Project Nyra dashboard preview"
@@ -270,7 +270,7 @@ export default function HomePage() {
             a link is not proof that a service is online.
           </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {primarySurfaces.map(
             ({ title, href, description, icon: Icon, access, external }) => (
               <Link
@@ -279,15 +279,15 @@ export default function HomePage() {
                 target={external ? "_blank" : undefined}
                 rel={external ? "noreferrer" : undefined}
               >
-                <Card className="h-full border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+                <Card className="h-full min-w-0 border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
                   <CardHeader>
                     <CardTitle className="flex items-start justify-between gap-3 text-xl">
-                      <span className="flex items-center gap-2">
-                        <Icon className="size-5 text-primary" />
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Icon className="size-5 shrink-0 text-primary" />
                         {title}
                       </span>
                       {external ? (
-                        <ExternalLink className="mt-1 size-4 text-muted-foreground" />
+                        <ExternalLink className="mt-1 size-4 shrink-0 text-muted-foreground" />
                       ) : null}
                     </CardTitle>
                   </CardHeader>
@@ -306,7 +306,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="grid gap-8 lg:grid-cols-[0.75fr_1.25fr]">
+      <section className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
         <div className="space-y-3">
           <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
             Product Routes
@@ -319,13 +319,13 @@ export default function HomePage() {
             from the main app shell and Project Nyra landing page.
           </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
           {productAreas.map(({ title, href, description, icon: Icon }) => (
             <Link key={href} href={href}>
-              <Card className="h-full border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+              <Card className="h-full min-w-0 border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-xl">
-                    <Icon className="size-5 text-primary" />
+                    <Icon className="size-5 shrink-0 text-primary" />
                     {title}
                   </CardTitle>
                 </CardHeader>
@@ -349,17 +349,17 @@ export default function HomePage() {
             app.projectnyra.com service links
           </h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {platformLinks.map(({ title, href, description, icon: Icon }) => (
             <Link key={href} href={href} target="_blank" rel="noreferrer">
-              <Card className="h-full border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+              <Card className="h-full min-w-0 border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
                 <CardHeader>
                   <CardTitle className="flex items-start justify-between gap-3 text-xl">
-                    <span className="flex items-center gap-2">
-                      <Icon className="size-5 text-primary" />
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Icon className="size-5 shrink-0 text-primary" />
                       {title}
                     </span>
-                    <ExternalLink className="mt-1 size-4 text-muted-foreground" />
+                    <ExternalLink className="mt-1 size-4 shrink-0 text-muted-foreground" />
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
