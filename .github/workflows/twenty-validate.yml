@@ -1,0 +1,41 @@
+name: Validate optional Twenty CRM
+
+on:
+  pull_request:
+    paths:
+      - "infra/hosts/oracle-vps/docker-compose.twenty-aio.yml"
+      - "infra/hosts/oracle-vps/.env.twenty-aio.example"
+      - "infra/hosts/oracle-vps/tools/*twenty*"
+      - ".github/workflows/twenty-validate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/hosts/oracle-vps/docker-compose.twenty-aio.yml"
+      - "infra/hosts/oracle-vps/.env.twenty-aio.example"
+      - "infra/hosts/oracle-vps/tools/*twenty*"
+      - ".github/workflows/twenty-validate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-compose:
+    name: No-start CRM composition and preservation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      # No deployment, container startup, private credentials, or database state.
+      - name: Render Compose with synthetic values
+        env:
+          NYRA_TWENTY_DB_PASSWORD: ci-fixture-not-a-secret
+          NYRA_TWENTY_ENCRYPTION_KEY: ci-fixture-not-a-secret
+        run: |
+          docker compose --env-file infra/hosts/oracle-vps/.env.twenty-aio.example \
+            -f infra/hosts/oracle-vps/docker-compose.twenty-aio.yml config --quiet
+      - name: Test isolated composition and read-only preservation inventory
+        run: |
+          python3 -m venv "$RUNNER_TEMP/nyra-twenty-validation"
+          "$RUNNER_TEMP/nyra-twenty-validation/bin/python" -m pip install --disable-pip-version-check PyYAML==6.0.3
+          "$RUNNER_TEMP/nyra-twenty-validation/bin/python" -m unittest discover -s infra/hosts/oracle-vps/tools -p 'test_twenty*.py'
