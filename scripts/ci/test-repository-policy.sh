@@ -32,6 +32,10 @@ bash scripts/infra/assert-compose-source-of-truth.sh >/dev/null
 
 grep -q 'APP_DIR: "apps/ratehunter"' .github/workflows/deploy-cloudflare-pages.yml
 grep -q 'PNPM_VERSION: "11.9.0"' .github/workflows/deploy-cloudflare-pages.yml
+# Negated patterns in dorny/paths-filter are independent predicates unless
+# the filter requires all rules. An unrelated infra change must not rebuild
+# and publish every service image.
+grep -Eq '^[[:space:]]+predicate-quantifier:[[:space:]]+every[[:space:]]*$' .github/workflows/docker-build-matrix.yml
 for preview_app in apps/projectnyra apps/ratehunter; do
   if [[ ! -f "$preview_app/package.json" ]]; then
     echo "repository policy test failed: preview app is missing: $preview_app" >&2

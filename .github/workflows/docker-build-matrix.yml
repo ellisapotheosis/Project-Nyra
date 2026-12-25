@@ -51,6 +51,9 @@ jobs:
         uses: dorny/paths-filter@v4
         id: filter
         with:
+          # With the default "some", a negative glob alone matches unrelated
+          # files; require both the Dockerfile inclusion and archive exclusion.
+          predicate-quantifier: every
           filters: |
             apps:
               - 'apps/**/Dockerfile'
