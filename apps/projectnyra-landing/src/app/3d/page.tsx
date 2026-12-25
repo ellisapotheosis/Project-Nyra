@@ -31,7 +31,7 @@ export default function SpatialLanding() {
         {scenes.map(({ image, label, copy }, index) => (
           <article key={image} className={styles.scene}>
             <div className={styles.art}>
-              <Image unoptimized src={`/characters/${image}.png`} fill sizes="(max-width: 42rem) 90vw, 45vw" alt="" />
+              <Image unoptimized src={`/characters/${image}.png`} fill sizes="(max-width: 42rem) 90vw, 45vw" loading={index < 2 ? "eager" : "lazy"} alt="" />
             </div>
             <div className={styles.caption}>
               <p aria-hidden>{String(index + 1).padStart(2, "0")}</p>
