@@ -1,4 +1,5 @@
 # Campaign Engine - Python Dependencies
+# Historical service; not a supported AIO production deployment.
 # =====================================
 
 # FastAPI web framework
@@ -25,7 +26,6 @@ jinja2==3.1.6
 
 # Utilities
 python-multipart==0.0.31
-python-jose[cryptography]==3.5.0
 pyasn1==0.6.5
 python-dateutil==2.8.2
 
