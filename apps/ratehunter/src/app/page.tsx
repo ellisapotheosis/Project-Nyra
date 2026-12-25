@@ -468,12 +468,18 @@ export default function Home() {
         {/* NAVBAR */}
         {/* ─────────────────────────────────────────────────────────── */}
         <nav className="sticky top-0 z-40 border-b border-[rgba(201,168,76,0.2)] bg-[#0a1628]/80 backdrop-blur-md">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 md:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:px-6 lg:px-8">
             <div className="flex items-center gap-2">
               <span className="text-xl font-black tracking-[0.18em] text-[#f5f0e8]">
                 RATE<span className="text-[#c9a84c]">HUNTER</span>
               </span>
             </div>
+            <a
+              href="https://3d.ratehunter.net"
+              className="shrink-0 rounded text-xs font-semibold text-[#f5f0e8] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9a84c]"
+            >
+              Spatial view
+            </a>
             <div className="hidden items-center gap-8 text-xs font-semibold uppercase tracking-wider text-[#8899aa] md:flex">
               <Link
                 href="/programs"
