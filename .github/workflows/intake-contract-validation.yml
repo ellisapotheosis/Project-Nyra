@@ -1,0 +1,46 @@
+name: Validate private intake contracts
+
+on:
+  pull_request:
+    paths:
+      - "services/crm-api/**"
+      - "services/lead-capture-api/**"
+      - "packages/crm-client/**"
+      - "packages/crm-types/**"
+      - ".github/workflows/intake-contract-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/crm-api/**"
+      - "services/lead-capture-api/**"
+      - "packages/crm-client/**"
+      - "packages/crm-types/**"
+      - ".github/workflows/intake-contract-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: Offline intake contracts and CRM compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Tests replace external transport and persistence, so no backend is
+      # started and no customer records, credentials or provider calls are used.
+      - run: pnpm -C services/lead-capture-api test
+      - run: pnpm -C services/crm-api test
+      - run: pnpm -C services/crm-api build
+      - run: pnpm -C services/crm-api exec tsc --noEmit
+      - name: Verify compiled entry
+        run: |
+          node --check services/crm-api/dist/server.js
+          node --input-type=commonjs -e "const fs = require('node:fs'); const p = require('./services/crm-api/package.json'); if (!fs.existsSync('services/crm-api/' + p.main)) process.exit(1)"

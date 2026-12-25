@@ -574,7 +574,7 @@ services:
       - "4001:4001"
     networks: [nyra_net]
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:4001/api/leads?limit=1"]
+      test: ["CMD", "curl", "-f", "http://localhost:4001/health"]
       interval: 30s
       timeout: 10s
       retries: 3

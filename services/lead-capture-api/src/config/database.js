@@ -18,7 +18,7 @@ pool.on('connect', () => {
 });
 
 pool.on('error', (err) => {
-  logger.error('Unexpected database error', { error: err.message });
+  logger.error('Unexpected database error');
 });
 
 async function query(text, params) {
@@ -26,10 +26,10 @@ async function query(text, params) {
   try {
     const result = await pool.query(text, params);
     const duration = Date.now() - start;
-    logger.debug('Executed query', { text, duration, rows: result.rowCount });
+    logger.debug('Executed query', { duration, rows: result.rowCount });
     return result;
   } catch (error) {
-    logger.error('Database query error', { text, error: error.message });
+    logger.error('Database query error');
     throw error;
   }
 }
@@ -54,7 +54,7 @@ async function healthCheck() {
     await pool.query('SELECT 1');
     return true;
   } catch (error) {
-    logger.error('Database health check failed', { error: error.message });
+    logger.error('Database health check failed');
     return false;
   }
 }

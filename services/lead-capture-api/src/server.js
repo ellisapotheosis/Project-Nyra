@@ -1,10 +1,11 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const morgan = require('morgan');
 const compression = require('compression');
 const dotenv = require('dotenv');
 const axios = require('axios');
+const { createHash, timingSafeEqual } = require('node:crypto');
+const { URL } = require('node:url');
 const logger = require('./config/logger');
 const { healthCheck } = require('./config/database');
 const scoringService = require('./services/scoringService');
@@ -15,12 +16,38 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3300;
+const intakeKey = process.env.NYRA_LEAD_CAPTURE_API_KEY;
+const crmApiKey = process.env.CRM_API_KEY;
+const crmApiUrl = process.env.CRM_API_URL;
+if (!intakeKey?.trim() || !crmApiKey?.trim() || !crmApiUrl?.trim()) {
+  throw new Error('Required lead intake or CRM configuration is missing');
+}
+let crmOrigin;
+try {
+  const url = new URL(crmApiUrl);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password
+    || url.pathname !== '/' || url.search || url.hash) throw Error('invalid origin');
+  crmOrigin = url.origin;
+} catch {
+  throw new Error('CRM_API_URL must be an approved private HTTP(S) origin');
+}
+function matchesKey(value, expected) {
+  if (typeof value !== 'string') return false;
+  const digest = input => createHash('sha256').update(input).digest();
+  return timingSafeEqual(digest(value), digest(expected));
+}
+function validConsentTimestamp(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString() === value
+    && time <= Date.now() + 300000;
+}
 
 // Middleware
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
-app.use(morgan('combined', { stream: { write: message => logger.info(message.trim()) } }));
+// Avoid logging request URLs, referrers or raw headers; these may contain borrower data.
 app.use(compression());
 
 // Health check
@@ -36,24 +63,37 @@ app.get('/health', async (req, res) => {
 // Lead Ingestion
 app.post('/api/leads', async (req, res) => {
   try {
+    if (!matchesKey(req.headers['x-api-key'], intakeKey)) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
     const leadData = req.body;
-    
-    logger.info('Received lead submission', { email: leadData.email });
 
     // 1. Basic Validation
-    if (!leadData.firstName || !leadData.lastName || !leadData.email || !leadData.phone) {
+    if (!leadData || typeof leadData !== 'object' || Array.isArray(leadData)
+      || !['firstName', 'lastName', 'email', 'phone'].every(
+        key => typeof leadData[key] === 'string' && leadData[key].trim()
+      )) {
       return res.status(400).json({ error: 'Missing required fields: firstName, lastName, email, phone' });
     }
 
-    if (leadData.consent === false) {
-      return res.status(400).json({ error: 'TCPA consent is required' });
+    if (leadData.consent !== true || !validConsentTimestamp(leadData.consentTimestamp)) {
+      return res.status(400).json({ error: 'Explicit consent and a valid UTC consent timestamp are required' });
     }
 
-    // 2. Initial Persistence (so we have an ID for services)
+    // Existing JSONB column provides a local record without schema changes.
+    // A request for review is not an opt-in for marketing/campaigns.
+    const customFields = leadData.customFields && typeof leadData.customFields === 'object'
+      && !Array.isArray(leadData.customFields) ? { ...leadData.customFields } : {};
+    delete customFields.consentStatus;
+    customFields.nyraConsent = {
+      affirmed: true,
+      reportedAt: leadData.consentTimestamp,
+      receivedAt: new Date().toISOString()
+    };
     const lead = await Lead.create({
       ...leadData,
       source: leadData.source || 'landing_page',
-      tcpaConsent: true
+      customFields
     });
 
     // 3. Duplicate Detection
@@ -62,7 +102,7 @@ app.post('/api/leads', async (req, res) => {
       const duplicates = await duplicateDetectionService.detectDuplicates(lead);
       isDuplicate = duplicates.length > 0;
     } catch (dupErr) {
-      logger.error('Duplicate detection error', { error: dupErr.message });
+      logger.error('Duplicate detection error');
     }
 
     // 4. Scoring
@@ -71,7 +111,7 @@ app.post('/api/leads', async (req, res) => {
       const scoringResult = await scoringService.calculateScore(lead);
       score = scoringResult.score;
     } catch (scoreErr) {
-      logger.error('Scoring error', { error: scoreErr.message });
+      logger.error('Scoring error');
     }
 
     // 5. Update Lead with Score and Status
@@ -81,53 +121,52 @@ app.post('/api/leads', async (req, res) => {
     });
 
     // 6. Forward to CRM API
-    const crmApiUrl = process.env.CRM_API_URL || 'http://localhost:4001';
-    const crmApiKey = process.env.CRM_API_KEY || '';
-
+    let crmSync = 'pending_review';
     try {
-      const crmResponse = await axios.post(`${crmApiUrl}/api/leads`, {
+      const crmResponse = await axios.post(`${crmOrigin}/api/leads`, {
         ...leadData,
+        customFields,
         externalId: lead.id,
         leadScore: score,
         isDuplicate
       }, {
         headers: {
           'Content-Type': 'application/json',
-          'x-crm-api-key': crmApiKey
+          'x-api-key': crmApiKey
         },
-        timeout: 5000
+        timeout: 5000,
+        maxRedirects: 0
       });
 
-      const crmData = crmResponse.data;
-      logger.info('Lead successfully synced to CRM', { crm_id: crmData.mortgageLeadId });
-      
-      // Update local record with CRM ID
-      await Lead.update(lead.id, {
-        twenty_crm_id: crmData.mortgageLeadId
-      });
+      const crmId = crmResponse.data?.id;
+      if (typeof crmId !== 'string' || !crmId.trim() || crmId.length > 255) {
+        throw new Error('Invalid CRM response identifier');
+      }
+      await Lead.update(lead.id, { twenty_crm_id: crmId });
+      crmSync = 'synced';
+      logger.info('Lead successfully synced to CRM');
     } catch (crmErr) {
-      logger.error('Error forwarding lead to CRM', { 
-        error: crmErr.message, 
-        response: crmErr.response?.data 
-      });
+      // Do not log raw upstream responses or retry a possibly accepted write.
+      logger.error('CRM sync requires manual review');
     }
 
-    res.status(201).json({
+    res.status(crmSync === 'synced' ? 201 : 202).json({
       success: true,
       leadId: lead.id,
+      crmSync,
       score,
       status: isDuplicate ? 'duplicate' : 'new'
     });
 
   } catch (error) {
-    logger.error('Lead ingestion error', { error: error.message, stack: error.stack });
+    logger.error('Lead ingestion error');
     res.status(500).json({ error: 'Internal server error during lead ingestion' });
   }
 });
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  logger.error('Unhandled error', { error: err.message, stack: err.stack });
+  logger.error('Unhandled error');
   res.status(500).json({ error: 'Internal server error' });
 });
 

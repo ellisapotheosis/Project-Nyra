@@ -15,7 +15,7 @@ class ScoringService {
       this.rulesLoaded = true;
       logger.info(`Loaded ${this.rules.length} scoring rules`);
     } catch (error) {
-      logger.error('Failed to load scoring rules', { error: error.message });
+      logger.error('Failed to load scoring rules');
       throw error;
     }
   }
@@ -39,10 +39,7 @@ class ScoringService {
           });
         }
       } catch (error) {
-        logger.error('Error evaluating scoring rule', {
-          rule_id: rule.id,
-          error: error.message,
-        });
+        logger.error('Error evaluating scoring rule');
       }
     }
 
@@ -51,7 +48,6 @@ class ScoringService {
     totalScore = Math.max(minScore, Math.min(maxScore, totalScore));
 
     logger.info('Calculated lead score', {
-      lead_id: lead.id,
       score: totalScore,
       applied_rules: appliedRules.length,
     });
