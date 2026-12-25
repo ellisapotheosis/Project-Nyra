@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { LandingNavigation } from "../../components/LandingNavigation";
 import styles from "./spatial.module.css";
+import { SpatialConstellation } from "../../components/SpatialConstellation";
 
 export const metadata: Metadata = {
   title: "Project Nyra | Spatial view",
@@ -23,9 +24,12 @@ export default function SpatialLanding() {
       <LandingNavigation view="spatial" />
       <main id="main-content" tabIndex={-1} className={styles.page}>
       <header className={styles.hero}>
-        <p>Project Nyra / spatial view</p>
-        <h1>See the whole pipeline.</h1>
-        <p>An illustrated concept tour of the intended workflow from first contact to closing. This is not a live dashboard.</p>
+        <div className={styles.heroCopy}>
+          <p>Project Nyra / spatial view</p>
+          <h1>See the whole pipeline.</h1>
+          <p>An illustrated concept tour of the intended workflow from first contact to closing. Explore the constellation and four workflow stages below. This is not a live dashboard.</p>
+        </div>
+        <SpatialConstellation />
       </header>
       <section aria-label="Workflow tour" className={styles.scenes}>
         {scenes.map(({ image, label, copy }, index) => (

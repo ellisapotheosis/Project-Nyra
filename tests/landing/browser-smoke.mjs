@@ -71,6 +71,8 @@ try {
       await expect(page).toHaveURL(nyra.origin+"/3d/");
       await expect(page.getByRole("link",{name:"Spatial",exact:true})).toHaveAttribute("aria-current","page");
       await expect(page.getByRole("heading",{name:"See the whole pipeline."})).toBeVisible();
+      await expect(page.getByRole("region",{name:"Workflow constellation"}).locator("[data-renderer]")).toHaveAttribute("data-renderer","fallback");
+      await expect(page.getByRole("button",{name:"Rotate scene"})).toBeDisabled();
       await noOverflow(page);
       const images = page.locator("img[src^='/characters/']");
       await expect(images).toHaveCount(4);
@@ -98,6 +100,58 @@ try {
       console.log(`RateHunter spatial: ${width}px, keyboard bypass, phone CTA, reduced motion passed.`);
     } finally { await spatial.close(); }
   }
+  // Explicit software WebGL for the controlled, local fixture. This verifies
+  // the actual rendering path, not target laptop GPU performance.
+  const spatialGpu = await chromium.launch({
+    ...(process.env.NYRA_SMOKE_CHROMIUM ? {executablePath:process.env.NYRA_SMOKE_CHROMIUM} : {}),
+    args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]
+  });
+  try {
+    const context=await contextFor(spatialGpu,nyra.origin,390,"no-preference");
+    try {
+      const page=await context.newPage();
+      const errors=[];
+      page.on("pageerror",err=>errors.push(err.message));
+      await page.goto(nyra.origin+"/3d/");
+      const stage=page.getByRole("region",{name:"Workflow constellation"}).locator("[data-renderer]");
+      const control=page.getByRole("button",{name:"Rotate scene"});
+      await expect(stage).toHaveAttribute("data-renderer","webgl");
+      expect(await stage.locator("canvas").evaluate(canvas=>{
+        const gl=canvas.getContext("webgl");
+        return Boolean(gl && gl.getParameter(gl.VERSION) && gl.drawingBufferWidth>1 && gl.drawingBufferHeight>1);
+      })).toBe(true);
+      await expect(control).toHaveAttribute("aria-pressed","false");
+      await control.click();
+      await expect(control).toHaveAttribute("aria-pressed","true");
+      await expect(stage).toHaveAttribute("data-motion","playing");
+      await control.click();
+      await expect(stage).toHaveAttribute("data-motion","paused");
+      await page.emulateMedia({reducedMotion:"reduce"});
+      await expect(stage).toHaveAttribute("data-renderer","fallback");
+      await expect(control).toBeDisabled();
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      await expect(stage).toHaveAttribute("data-renderer","webgl");
+      await noOverflow(page);
+      expect(errors).toEqual([]);
+      console.log("Nyra spatial: actual software WebGL draw, motion controls and reduced-motion transition verified.");
+    } finally { await context.close(); }
+    const fallback=await contextFor(spatialGpu,nyra.origin,320,"no-preference");
+    try {
+      await fallback.addInitScript(()=>{
+        const original=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(type,...args) {
+          return type==="webgl"||type==="webgl2" ? null : original.call(this,type,...args);
+        };
+      });
+      const page=await fallback.newPage();
+      await page.goto(nyra.origin+"/3d/");
+      await expect(page.getByRole("region",{name:"Workflow constellation"}).locator("[data-renderer]")).toHaveAttribute("data-renderer","fallback");
+      await expect(page.getByRole("button",{name:"Rotate scene"})).toBeDisabled();
+      await expect(page.getByRole("heading",{name:"Lead intake"})).toBeVisible();
+      await noOverflow(page);
+      console.log("Nyra spatial: no-WebGL fallback preserves content and navigation.");
+    } finally { await fallback.close(); }
+  } finally { await spatialGpu.close(); }
   const motion = await contextFor(browser,ratehunter.origin,390,"no-preference");
   try {
     const page = await motion.newPage();
