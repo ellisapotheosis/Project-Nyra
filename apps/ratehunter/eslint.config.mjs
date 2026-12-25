@@ -8,6 +8,7 @@ export default [
       "**/node_modules/**",
       "**/.next/**",
       "**/.open-next/**",
+      "**/.wrangler/**",
       "**/out/**",
       "**/build/**",
     ],
