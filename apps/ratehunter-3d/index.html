@@ -311,14 +311,20 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: 380px;
-        height: 380px;
+        width: min(380px, 90vw);
+        aspect-ratio: 1;
         pointer-events: none;
         z-index: 1;
         opacity: 0.55;
         transition: transform 0.12s ease-out;
         will-change: transform;
       }
+      .nyra-metatron-wrap > svg, #rh-solid-canvas {
+        position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+      }
+      #rh-solid-canvas { opacity: 0; }
+      .nyra-metatron-wrap[data-renderer="webgl"] #rh-solid-canvas { opacity: 1; }
+      .nyra-metatron-wrap[data-renderer="webgl"] > svg { opacity: .38; }
       .nyra-cursor-glow {
         position: fixed;
         inset: 0;
@@ -351,7 +357,8 @@
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <canvas id="nyra-canvas" aria-hidden="true"></canvas>
-    <div class="nyra-metatron-wrap" id="nyra-metatron" aria-hidden="true">
+    <div class="nyra-metatron-wrap" id="nyra-metatron" data-renderer="fallback" aria-hidden="true">
+      <canvas id="rh-solid-canvas" aria-hidden="true"></canvas>
       <!-- shadow layer -->
       <svg viewBox="0 0 300 300" width="380" height="380" style="position:absolute;inset:0">
         <g stroke="#b026ff" stroke-width="1.1" fill="none" opacity="0.9" id="mt-shadow-lines"></g>
@@ -445,6 +452,102 @@
       var fine = window.matchMedia('(pointer: fine)');
       var toggle = document.getElementById('motion-toggle');
       var paused = false, running = false, frameId = null, last = 0;
+      var solidCanvas = document.getElementById('rh-solid-canvas');
+      var solidWrap = document.getElementById('nyra-metatron');
+      var solidRenderer = null, solidUnavailable = false;
+
+      /* Real 3D wireframe accents use a single existing animation clock.
+         The original illustrated sacred geometry remains the fallback. */
+      function createSolid() {
+        var gl;
+        try { gl = solidCanvas.getContext('webgl', { alpha:true, antialias:true, powerPreference:'low-power' }); }
+        catch (_) { return null; }
+        if (!gl) return null;
+        var vertex=null, fragment=null, program=null, buffer=null, disposed=false, angle=.60;
+        function release() {
+          if (disposed) return;
+          disposed=true;
+          solidCanvas.removeEventListener('webglcontextlost',lost);
+          if (buffer) gl.deleteBuffer(buffer);
+          if (program) gl.deleteProgram(program);
+          if (vertex) gl.deleteShader(vertex);
+          if (fragment) gl.deleteShader(fragment);
+        }
+        function lost(event) {
+          if(event) event.preventDefault();
+          release();
+          solidRenderer=null;
+          solidUnavailable=true;
+          solidWrap.setAttribute('data-renderer','fallback');
+        }
+        function compile(kind,source) {
+          var result=gl.createShader(kind);
+          if (!result) throw Error('shader');
+          gl.shaderSource(result,source); gl.compileShader(result);
+          if (!gl.getShaderParameter(result,gl.COMPILE_STATUS)) { gl.deleteShader(result); throw Error('compile'); }
+          return result;
+        }
+        var count=0, angleUniform=null;
+        function draw(delta) {
+          if (disposed) return;
+          try {
+            angle=(angle+Math.min(50,Math.max(0,delta))*.00025)%(Math.PI*2);
+            var dpr=Math.min(window.devicePixelRatio||1,1.5);
+            var width=Math.max(1,Math.min(720,Math.round(solidCanvas.clientWidth*dpr)));
+            var height=Math.max(1,Math.min(720,Math.round(solidCanvas.clientHeight*dpr)));
+            if(solidCanvas.width!==width||solidCanvas.height!==height){solidCanvas.width=width;solidCanvas.height=height;}
+            gl.viewport(0,0,width,height);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            gl.uniform1f(angleUniform,angle);
+            gl.drawArrays(gl.LINES,0,count);
+            if(gl.getError()!==gl.NO_ERROR||gl.isContextLost()) throw Error('draw');
+          } catch (_) { lost(); }
+        }
+        try {
+          vertex=compile(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec4 c;uniform float a;varying vec4 v;void main(){float cs=cos(a),sn=sin(a);vec3 q=vec3(cs*p.x+sn*p.z,p.y,-sn*p.x+cs*p.z);q=vec3(q.x,.88*q.y-.475*q.z,.475*q.y+.88*q.z);gl_Position=vec4(q.x*2.0,q.y*2.0,q.z*.35,4.0+q.z);v=vec4(c.rgb*(1.0-q.z*.11),c.a);}');
+          fragment=compile(gl.FRAGMENT_SHADER,'precision mediump float;varying vec4 v;void main(){gl_FragColor=v;}');
+          program=gl.createProgram();buffer=gl.createBuffer();if(!program||!buffer)throw Error('allocation');
+          gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
+          if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('link');
+          gl.useProgram(program);
+          var verts=[], cube=[], octa=[[1.25,0,0],[-1.25,0,0],[0,1.25,0],[0,-1.25,0],[0,0,1.25],[0,0,-1.25]];
+          var violet=[.60,.43,1,.7], teal=[.20,.84,.65,.82], faint=[.45,.57,.94,.32];
+          function line(a,b,color){ verts.push.apply(verts,a.concat(color,b,color)); }
+          [-.83,.83].forEach(function(x){[-.83,.83].forEach(function(y){[-.83,.83].forEach(function(z){cube.push([x,y,z]);});});});
+          for(var i=0;i<cube.length;i++)for(var j=i+1;j<cube.length;j++){
+            var differences=cube[i].filter(function(v,k){return v!==cube[j][k];}).length;
+            if(differences===1)line(cube[i],cube[j],violet);
+          }
+          for(var k=0;k<octa.length;k++)for(var l=k+1;l<octa.length;l++)if(Math.floor(k/2)!==Math.floor(l/2))line(octa[k],octa[l],teal);
+          var tetra=[cube[0],cube[3],cube[5],cube[6]];
+          for(var m=0;m<tetra.length;m++)for(var n=m+1;n<tetra.length;n++)line(tetra[m],tetra[n],faint);
+          for(var r=0;r<48;r++){
+            var a=r*Math.PI/24,b=(r+1)*Math.PI/24;
+            line([1.5*Math.cos(a),0,1.5*Math.sin(a)],[1.5*Math.cos(b),0,1.5*Math.sin(b)],faint);
+          }
+          count=verts.length/7;
+          gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
+          var position=gl.getAttribLocation(program,'p'),color=gl.getAttribLocation(program,'c');angleUniform=gl.getUniformLocation(program,'a');
+          if(position<0||color<0||!angleUniform)throw Error('attributes');
+          gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,3,gl.FLOAT,false,28,0);
+          gl.enableVertexAttribArray(color);gl.vertexAttribPointer(color,4,gl.FLOAT,false,28,12);
+          gl.clearColor(0,0,0,0);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+          solidCanvas.addEventListener('webglcontextlost',lost);
+          draw(0);
+          if(disposed)return null;
+          solidWrap.setAttribute('data-renderer','webgl');
+          return { draw:draw, dispose:release };
+        } catch (_) { release(); return null; }
+      }
+      function syncSolid() {
+        if (reduced.matches) {
+          if (solidRenderer) solidRenderer.dispose();
+          solidRenderer=null; solidWrap.setAttribute('data-renderer','fallback');
+        } else if (!solidRenderer && !solidUnavailable) {
+          solidRenderer=createSolid();
+          if (!solidRenderer) solidUnavailable=true;
+        }
+      }
       var w, h;
       var stars = Array.from({ length: 120 }, function () {
         return { x: Math.random(), y: Math.random(), r: 0.4 + Math.random() * 1.1,
@@ -463,6 +566,7 @@
         }
       }
       function resize() {
+        if (solidRenderer) solidRenderer.draw(0);
         if (!ctx) return;
         var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         w = window.innerWidth; h = window.innerHeight;
@@ -472,13 +576,16 @@
       }
       function drawStars(timestamp) {
         frameId = null;
-        if (!running || !ctx) return;
+        if (!running || (!ctx && !solidRenderer)) return;
         if (timestamp - last >= 1000 / 30) {
-          paint(timestamp / 1000); last = timestamp;
+          paint(timestamp / 1000);
+          if (solidRenderer) solidRenderer.draw(last ? timestamp-last : 0);
+          last = timestamp;
         }
         frameId = requestAnimationFrame(drawStars);
       }
       function syncMotion() {
+        syncSolid();
         running = !paused && !reduced.matches && !document.hidden;
         document.body.classList.toggle('motion-running', running);
         toggle.hidden = false;
@@ -487,10 +594,11 @@
         toggle.textContent = reduced.matches ? 'Motion reduced by device' : 'Pause motion';
         if (!running && frameId !== null) {
           cancelAnimationFrame(frameId); frameId = null;
-        } else if (running && ctx && frameId === null) {
+        } else if (running && (ctx || solidRenderer) && frameId === null) {
           frameId = requestAnimationFrame(drawStars);
         }
         if (!running) {
+          last=0;
           document.querySelectorAll('.nyra-ripple').forEach(function (node) { node.remove(); });
           document.getElementById('nyra-metatron').style.transform = '';
         }
@@ -498,6 +606,13 @@
       toggle.addEventListener('click', function () { paused = !paused; syncMotion(); });
       reduced.addEventListener('change', syncMotion);
       document.addEventListener('visibilitychange', syncMotion);
+      window.addEventListener('pagehide',function(){
+        running=false;
+        if(frameId!==null){cancelAnimationFrame(frameId);frameId=null;}
+        if(solidRenderer)solidRenderer.dispose();
+        solidRenderer=null;solidWrap.setAttribute('data-renderer','fallback');
+      });
+      window.addEventListener('pageshow',function(){syncMotion();resize();});
       resize();
       window.addEventListener('resize', resize, { passive: true });
       syncMotion();

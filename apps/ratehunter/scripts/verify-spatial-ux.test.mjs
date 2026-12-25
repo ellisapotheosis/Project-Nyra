@@ -81,3 +81,12 @@ test("reduced motion and unavailable canvas fail gracefully", () => {
   assert.equal(noCanvas.callbacks.size, 0);
   assert.equal(noCanvas.toggle.hidden, false);
 });
+
+test("spatial backdrop has actual WebGL solid geometry and retains SVG fallback", () => {
+  assert.match(html, /id="rh-solid-canvas"/);
+  assert.match(html, /getContext\('webgl'/);
+  assert.match(html, /drawArrays\(gl\.LINES/);
+  assert.match(html, /webglcontextlost/);
+  assert.match(html, /data-renderer="fallback"/);
+  assert.match(html, /mt-lines/);
+});
