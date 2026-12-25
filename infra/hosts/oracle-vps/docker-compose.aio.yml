@@ -1,0 +1,28 @@
+name: nyra-aio-oracle
+services:
+  model-gateway:
+    image: ${NYRA_AIO_LITELLM_IMAGE:?Set a reviewed LiteLLM image digest}
+    command: ["--config", "/app/aio-litellm.yaml", "--host", "0.0.0.0", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${NYRA_AIO_LITELLM_MASTER_KEY:?Inject a dedicated gateway key}
+      NYRA_AIO_WORKER_API_BASE: ${NYRA_AIO_WORKER_API_BASE:?Set approved worker HTTPS tailnet endpoint}
+      NYRA_AIO_WORKER_MODEL: ${NYRA_AIO_WORKER_MODEL:?Set the exact worker model alias}
+      NYRA_AIO_WORKER_FQDN: ${NYRA_AIO_WORKER_FQDN:?Set the independently verified worker MagicDNS name}
+      NYRA_AIO_EDGE_TOKEN: ${NYRA_AIO_EDGE_TOKEN:?Inject the dedicated worker inference token}
+      LITELLM_TELEMETRY: "False"
+    ports:
+      - "127.0.0.1:14000:4000"
+    volumes:
+      - ./litellm.aio.yaml:/app/aio-litellm.yaml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import Request, urlopen; import os; req=Request('http://127.0.0.1:4000/health/liveliness', headers={'Authorization': 'Bearer '+os.environ['LITELLM_MASTER_KEY']}); urlopen(req, timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    mem_limit: 4g
+    cpus: 1.5
+    restart: "no"
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}

@@ -30,7 +30,7 @@ services:
 
   # mission-control:
   #   build:
-  #     context: ../orchestrator/mission-control
+  #     context: ../worker-rtx5090/mission-control
   #     dockerfile: Dockerfile
   #   container_name: ${COMPOSE_PROJECT_NAME:-nyra}-mission-control
   #   environment:
