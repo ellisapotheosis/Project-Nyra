@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,12 +31,8 @@ import { crmApi, useApi } from "@/lib/api";
 import { StatusGate } from "@/components/status-gate";
 import { Timeline } from "@/components/leads/timeline";
 
-export default function LeadProfilePage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = React.use(params);
+export default function LeadProfilePage() {
+  const { id } = useParams<{ id: string }>();
 
   const leadApi = useApi(() => crmApi.getLead(id));
   const conversationApi = useApi(() => crmApi.getLeadConversation(id));
