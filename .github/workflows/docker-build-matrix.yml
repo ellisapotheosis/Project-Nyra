@@ -51,6 +51,9 @@ jobs:
         uses: dorny/paths-filter@v4
         id: filter
         with:
+          # With the default "some", a negative glob alone matches unrelated
+          # files; require both the Dockerfile inclusion and archive exclusion.
+          predicate-quantifier: every
           filters: |
             apps:
               - 'apps/**/Dockerfile'
@@ -223,24 +226,22 @@ jobs:
           sarif_file: "trivy-results-${{ matrix.name }}.sarif"
           category: "docker-${{ matrix.name }}"
 
-  # Verify all builds succeeded
+  # Verify every selected build succeeded, or explicitly report an empty plan.
   build-complete:
     name: All Docker Builds Complete
     runs-on: ubuntu-latest
-    needs: build
+    needs: [detect-changes, build]
     if: always()
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@v6
       - name: Check build status
+        env:
+          DETECT_RESULT: ${{ needs.detect-changes.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          BUILD_MATRIX: ${{ needs.detect-changes.outputs.matrix }}
         run: |
-          if [ "${{ needs.build.result }}" != "success" ]; then
-            echo "One or more Docker builds failed"
-            exit 1
-          fi
-          echo "All Docker builds completed successfully"
-
-      - name: Summary
-        run: |
-          echo "## Docker Build Summary" >> $GITHUB_STEP_SUMMARY
-          echo "✅ All images built and pushed to ${{ env.REGISTRY }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Registry:** \`${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-*\`" >> $GITHUB_STEP_SUMMARY
+          message=$(bash scripts/ci/verify-docker-build-result.sh "$DETECT_RESULT" "$BUILD_RESULT" "$BUILD_MATRIX")
+          echo "$message"
+          printf '## Docker Build Summary\n\n%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
