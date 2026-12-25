@@ -69,7 +69,7 @@ export default function RootLayout({
           ]}
         >
           <SiteHeader />
-          <main className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
+          <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-5 sm:py-8 lg:px-8">
             {children}
           </main>
         </ThemeProvider>

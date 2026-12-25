@@ -10,6 +10,7 @@ on:
       - 'packages/websocket-client/**'
       - 'pnpm-lock.yaml'
       - 'tests/landing/browser-smoke.mjs'
+      - 'tests/broker/browser-smoke.mjs'
       - '.github/workflows/app-ui-verification.yml'
   workflow_dispatch:
 
@@ -32,9 +33,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @project-nyra/websocket-client build
-      - run: pnpm -C apps/projectnyra exec jest --runInBand tests/broker-route-compat.test.tsx
+      - run: pnpm -C apps/projectnyra exec jest --runInBand tests/broker-route-compat.test.tsx tests/assistant-guard.test.tsx tests/site-header.test.tsx
       - run: pnpm -C apps/projectnyra typecheck
       - run: pnpm -C apps/projectnyra build
+      - name: Install the pinned Playwright headless Chromium
+        run: pnpm exec playwright install --with-deps chromium --only-shell
+      - name: Check standalone broker layouts and no-inference boundaries
+        run: node tests/broker/browser-smoke.mjs
 
   public-landings:
     name: Responsive public landing browser smoke

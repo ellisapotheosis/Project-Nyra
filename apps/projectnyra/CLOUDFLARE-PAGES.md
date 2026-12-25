@@ -1,58 +1,46 @@
-# Cloudflare Pages Deployment - `mortgage-assistant`
+# Broker app deployment boundary
 
-The active Pages build removes `.next/cache` before upload because Pages
-enforces a 25 MiB per-file asset limit.
+`apps/projectnyra` is the canonical full-stack broker app, not the public Pages
+landing. The repository's historical Oracle VPS apps overlay defines `webapp`
+using `infra/images/Dockerfile.nextjs`, port 3001, with the standalone server
+`apps/projectnyra/server.js`. The legacy tunnel configuration points
+`app.projectnyra.com` to that service and expects Cloudflare Access. These
+definitions do **not** establish the actual runtime state. The two-host AIO
+canary does not launch the broker app.
 
-This app is a **Next.js 14** project (`apps/web/mortgage-assistant`). You can deploy it to Cloudflare Pages either via **Git integration** (recommended) or via **Wrangler CLI**.
+Do not publish this full-stack app's `.next` directory to a Pages alias or
+create an alternate public domain. That could expose broker/server routes,
+and is not the deployment architecture tested for the portal. The public
+classic/spatial Project Nyra landing is a separate Pages project built from
+`apps/projectnyra-landing`.
 
-## 1. Git-based Cloudflare Pages project (recommended)
+## Preflight before the existing operator portal is released
 
-1. Push your repo to GitHub (or GitLab):
-   ```bash
-   cd ~/project-nyra
-   git remote add github git@github.com:ellisapotheosis/project-nyra.git  # if not already
-   git push github main
-   ```
-2. In the Cloudflare dashboard, create a new **Pages** project:
-   - **Source**: GitHub → `ellisapotheosis/project-nyra`
-   - **Production branch**: `main` (or your main branch)
-   - **Framework preset**: `Next.js`
-   - **Build command**: `pnpm --filter mortgage-assistant run build`
-   - **Build output directory**: leave blank (Cloudflare will detect Next.js and use `.next`)
-   - **Root directory**: `apps/web/mortgage-assistant`
-3. Set environment variables in the Pages project:
-   - `NODE_VERSION = 20.18.0` (or your current Node 20.x)
-   - `PNPM_VERSION = 10.27.0`
-   - Any app-specific env vars (e.g. API URLs, keys) from `apps/web/mortgage-assistant/.env`.
-4. Trigger a build by pushing to the selected branch.
+- Verify the actual existing Oracle project, webapp container, image, ports,
+  tunnel and rollback target; preserve any local work.
+- Reconcile the legacy apps overlay's obsolete Clerk variables with the
+  intended Supabase server-side session and operator role boundary.
+- The legacy webapp port is not restricted to loopback in the checked-in
+  overlay; independently verify the actual bind/firewall and approved
+  access controls. Do not start it as-is on a public host.
+- Ensure each broker API enforces authorization even when direct ingress
+  reaches the app, and does not fall back to synthetic success on production
+  failure. The current assistant routes fail closed while unqualified.
+- Test with synthetic fixtures, verify user/tenant authorization and a
+  no-credential, no-provider build. Only then perform an explicitly
+  approved, reversible deployment to the existing protected host.
 
-## 2. Optional: Deploy via Wrangler CLI
+## Development verification
 
-If you prefer to deploy from CI (Gitea Actions) or from WSL, you can use `wrangler pages`:
+From the repository root, with the pinned lockfile:
 
-1. Ensure Wrangler is available (already a dev dependency in the monorepo root or install via pnpm):
-   ```bash
-   cd ~/project-nyra/apps/web/mortgage-assistant
-   pnpm install
-   pnpm dlx wrangler@latest --version
-   ```
-2. Create a Pages project in Cloudflare (one-time, via dashboard or CLI) named e.g. `mortgage-assistant`.
-3. Add a deploy script to `package.json` (optional, shown here for reference):
-   ```jsonc
-   {
-     "scripts": {
-       "build:cf": "next build",
-       "deploy:cf": "pnpm run build:cf && npx wrangler pages deploy .next --project-name=mortgage-assistant --branch=main",
-     },
-   }
-   ```
-4. In Cloudflare, create a Pages project with:
-   - **Build command**: `npm run build:cf`
-   - **Output directory**: `.next` (or use the Pages Next.js preset)
+```bash
+pnpm install --frozen-lockfile
+pnpm -C apps/projectnyra exec jest --runInBand tests/broker-route-compat.test.tsx tests/assistant-guard.test.tsx tests/site-header.test.tsx
+pnpm -C apps/projectnyra typecheck
+pnpm -C apps/projectnyra build
+```
 
-### Required secrets (you must set these manually)
-
-- `CLOUDFLARE_API_TOKEN` with `Cloudflare Pages` / `Workers Scripts` permissions if you use Wrangler from CI.
-- `CLOUDFLARE_ACCOUNT_ID` for your account.
-
-> **You will need to create and store these secrets manually in Cloudflare and/or your CI (Gitea Actions). This repo only provides the scripts and configuration; it does not store any credentials.**
+Passing these tests validates the source and standalone build, not live host
+deployment, CRM authorization, or privacy qualification. Keep the Access
+boundary intact. Do not put real borrower data into the preview.
