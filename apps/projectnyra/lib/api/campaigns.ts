@@ -1,5 +1,4 @@
 import { createClient } from "./base";
-import { serviceConfig } from "./config";
 
 export interface CampaignTemplate {
   id: string;
@@ -32,12 +31,8 @@ export interface ExecutionStatus {
 /**
  * Campaign Engine API Client
  */
-const CAMPAIGN_ENGINE_URL =
-  typeof window === "undefined" ? serviceConfig.campaignEngineUrl || "http://localhost:8020" : "";
-
-const client = createClient({
-  baseUrl: CAMPAIGN_ENGINE_URL,
-});
+// Never bypass the app route and its authorization/write policy.
+const client = createClient({ baseUrl: "" });
 
 export const campaignApi = {
   /**
