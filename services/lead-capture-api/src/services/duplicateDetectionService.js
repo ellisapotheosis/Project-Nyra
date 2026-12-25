@@ -85,16 +85,12 @@ class DuplicateDetectionService {
       }
 
       logger.info('Duplicate detection completed', {
-        lead_id: lead.id,
         duplicates_found: uniqueDuplicates.length,
       });
 
       return uniqueDuplicates;
     } catch (error) {
-      logger.error('Duplicate detection failed', {
-        lead_id: lead.id,
-        error: error.message,
-      });
+      logger.error('Duplicate detection failed');
       throw error;
     }
   }
@@ -197,7 +193,7 @@ class DuplicateDetectionService {
         ]);
       }
     } catch (error) {
-      logger.error('Failed to store duplicates', { error: error.message });
+      logger.error('Failed to store duplicates');
     }
   }
 

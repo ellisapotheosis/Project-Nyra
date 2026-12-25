@@ -6,8 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "jest --coverage",
-    "test:watch": "jest --watch",
+    "test": "node --test tests/*.node.cjs",
+    "test:watch": "node --test --watch tests/*.node.cjs",
     "test:integration": "jest --testPathPattern=integration",
     "lint": "eslint src tests --no-config-lookup --no-error-on-unmatched-pattern",
     "migrate": "node src/utils/migrate.js",

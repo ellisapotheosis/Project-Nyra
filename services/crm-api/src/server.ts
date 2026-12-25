@@ -1,4 +1,5 @@
 import express from "express";
+import { createHash, timingSafeEqual } from "node:crypto";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
@@ -23,6 +24,8 @@ const {
 
 if (!TWENTY_CRM_URL) throw new Error("TWENTY_CRM_URL is required");
 if (!TWENTY_CRM_API_KEY) throw new Error("TWENTY_CRM_API_KEY is required");
+if (!CRM_API_KEY?.trim()) throw new Error("CRM_API_KEY is required");
+const configuredApiKey = createHash("sha256").update(CRM_API_KEY).digest();
 
 const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || "info",
@@ -57,8 +60,17 @@ const authenticate = (
   res: express.Response,
   next: express.NextFunction
 ) => {
-  const apiKey = req.headers["x-api-key"];
-  if (CRM_API_KEY && apiKey !== CRM_API_KEY) {
+  // Existing broker clients send x-crm-api-key. Both header names use the
+  // same credential; supplying both is permitted only when both match.
+  const suppliedKeys = [
+    req.headers["x-api-key"],
+    req.headers["x-crm-api-key"],
+  ].filter((value) => value !== undefined);
+  if (suppliedKeys.length === 0 || !suppliedKeys.every((apiKey) =>
+    typeof apiKey === "string" && timingSafeEqual(
+      createHash("sha256").update(apiKey).digest(), configuredApiKey
+    )
+  )) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
@@ -76,7 +88,7 @@ app.get("/api/leads", authenticate, async (_req, res) => {
     const leads = await twentyClient.searchMortgageLeads();
     res.json(leads);
   } catch (error) {
-    logger.error("Failed to fetch leads", { error });
+    logger.error("Failed to fetch leads");
     res.status(500).json({ error: "Failed to fetch leads from CRM" });
   }
 });
@@ -88,14 +100,13 @@ app.post("/api/leads", authenticate, async (req, res) => {
 
     logger.info("Lead created", {
       action: "LEAD_CREATE",
-      entityId: result.id,
       entityType: "LEAD",
       performer: "SYSTEM_API",
     });
 
     res.json(result);
   } catch (error) {
-    logger.error("Failed to create lead", { error });
+    logger.error("Failed to create lead");
     res.status(500).json({ error: "Failed to create lead in CRM" });
   }
 });
@@ -107,7 +118,7 @@ app.post("/api/quotes/generate", authenticate, async (req, res) => {
     const quote = await fetchQuoteEngine(input);
     res.json(quote);
   } catch (error) {
-    logger.error("Quote generation failed", { error });
+    logger.error("Quote generation failed");
     res.status(502).json({
       error: "Quote engine unavailable",
       detail:
