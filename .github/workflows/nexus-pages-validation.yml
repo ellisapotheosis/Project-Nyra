@@ -37,7 +37,7 @@ jobs:
       - name: Verify actual loopback Pages preview
         working-directory: apps/nexusUI
         run: |
-          pnpm exec wrangler pages dev .open-next/pages --ip 127.0.0.1 --port 3019 > "$RUNNER_TEMP/nexus-pages-preview.log" 2>&1 &
+          pnpm exec wrangler pages dev .open-next --ip 127.0.0.1 --port 3019 > "$RUNNER_TEMP/nexus-pages-preview.log" 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           if ! node scripts/verify-pages-preview.mjs; then

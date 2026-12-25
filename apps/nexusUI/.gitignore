@@ -1,6 +1,2 @@
-.next
-node_modules
-.env.local
-.env.*.local
-*.log
-config/nexus-ui.settings.json
+# Generated local Wrangler state and raw OpenNext build archives
+.wrangler/

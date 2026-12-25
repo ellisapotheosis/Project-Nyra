@@ -1,10 +1,11 @@
 # Nyra LiteLLM Control Plane UI
 
-The Pages candidate builds OpenNext into a dedicated `.open-next/pages`
-artifact. Only hashed client assets are public; the Worker modules are under
-`_worker.js/`. The existing Pages dashboard output directory must be matched
-and verified before any production publish. OpenNext officially targets Workers;
-this Pages compatibility candidate requires local/CI runtime validation.
+The Pages candidate preserves the existing `.open-next` deployment path.
+The raw OpenNext adapter tree is moved to a Git-ignored `.wrangler/` build
+archive after validation; only the verified static assets and isolated
+`_worker.js/` directory remain in the deployable root. OpenNext officially
+targets Workers; this Pages compatibility artifact is covered by the local/CI
+preview checks and must be verified before any production publish.
 
 Operator console for the Project Nyra control plane.
 

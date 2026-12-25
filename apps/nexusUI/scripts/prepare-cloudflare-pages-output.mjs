@@ -1,5 +1,5 @@
-import { cp, lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const workerModules = [
@@ -85,7 +85,29 @@ export default {
   return output;
 }
 
+export async function promotePagesOutput(openNextDir) {
+  const root = await realpath(openNextDir);
+  await preparePagesOutput(root);
+  // Preserve the existing dashboard output directory (.open-next). Move
+  // the generated raw adapter tree out of that public root before promotion.
+  const archiveRoot = join(dirname(root), ".wrangler");
+  await mkdir(archiveRoot, { recursive: true });
+  if ((await lstat(archiveRoot)).isSymbolicLink()) throw new Error("Archive path is a symlink");
+  const archive = await mkdtemp(join(archiveRoot, "nyra-open-next-build-"));
+  const raw = join(archive, "source");
+  await rename(root, raw);
+  try {
+    await rename(join(raw, "pages"), root);
+  } catch (error) {
+    // Restore the generated source path on a failed promotion; never leave
+    // partly populated output or quietly report a deployable build.
+    await rename(raw, root);
+    throw error;
+  }
+  return root;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const output = await preparePagesOutput(resolve(".open-next"));
+  const output = await promotePagesOutput(resolve(".open-next"));
   console.log("Prepared Nexus Pages artifact with compiled public assets and isolated Worker modules:", output);
 }

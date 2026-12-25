@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import { preparePagesOutput } from "./prepare-cloudflare-pages-output.mjs";
+import { preparePagesOutput, promotePagesOutput } from "./prepare-cloudflare-pages-output.mjs";
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "nyra-nexus-pages-"));
@@ -56,4 +56,20 @@ test("rejects a worker symlink pointing outside its private module tree", async 
   const root = await fixture(t);
   await symlink(join(root, "assets/BUILD_ID"), join(root, "server-functions/unsafe"));
   await assert.rejects(preparePagesOutput(root), /leaves its private module tree/);
+});
+
+test("the unchanged dashboard deploy path contains only the verified Pages artifact", async (t) => {
+  const container = await mkdtemp(join(tmpdir(), "nyra-nexus-promote-"));
+  t.after(() => rm(container, { recursive: true, force: true }));
+  const source = await fixture(t);
+  const { rename } = await import("node:fs/promises");
+  const root = join(container, ".open-next");
+  await rename(source, root);
+  const promoted = await promotePagesOutput(root);
+  assert.equal(promoted, root);
+  assert.deepEqual((await readdir(root)).sort(), ["BUILD_ID", "_next", "_routes.json", "_worker.js"]);
+  assert.match(await readFile(join(root, "_next/static/css/app.css"), "utf8"), /rounded-xl/);
+  const archives = await readdir(join(container, ".wrangler"));
+  assert.equal(archives.length, 1);
+  assert.ok((await readdir(join(container, ".wrangler", archives[0], "source"))).includes("server-functions"));
 });
