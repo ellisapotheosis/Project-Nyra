@@ -6,12 +6,14 @@ on:
       - '.github/workflows/ci-main-enhanced.yml'
       - '.github/workflows/nightly-test-dispatch.yml'
       - 'scripts/ci/run-enhanced-workspace-test.sh'
+      - 'services/security-service/**'
   push:
     branches: [main]
     paths:
       - '.github/workflows/ci-main-enhanced.yml'
       - '.github/workflows/nightly-test-dispatch.yml'
       - 'scripts/ci/run-enhanced-workspace-test.sh'
+      - 'services/security-service/**'
 
 permissions:
   contents: read
@@ -40,3 +42,6 @@ jobs:
       - name: Run offline synthetic gateway tests
         timeout-minutes: 5
         run: bash scripts/ci/run-enhanced-workspace-test.sh @project-nyra/litellm-proxy
+      - name: Run filesystem-boundary regression tests
+        timeout-minutes: 5
+        run: bash scripts/ci/run-enhanced-workspace-test.sh @nyra/security-service
