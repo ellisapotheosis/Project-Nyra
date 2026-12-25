@@ -1,0 +1,58 @@
+name: Validate broker app and responsive public landings
+
+on:
+  pull_request:
+    paths:
+      - 'apps/projectnyra/**'
+      - 'apps/projectnyra-landing/**'
+      - 'apps/ratehunter-3d/**'
+      - 'packages/ui/**'
+      - 'packages/websocket-client/**'
+      - 'pnpm-lock.yaml'
+      - 'tests/landing/browser-smoke.mjs'
+      - '.github/workflows/app-ui-verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  broker:
+    name: Broker synthetic routes and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @project-nyra/websocket-client build
+      - run: pnpm -C apps/projectnyra exec jest --runInBand tests/broker-route-compat.test.tsx
+      - run: pnpm -C apps/projectnyra typecheck
+      - run: pnpm -C apps/projectnyra build
+
+  public-landings:
+    name: Responsive public landing browser smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C apps/projectnyra-landing build:cf
+      - run: node --test apps/projectnyra-landing/scripts/landing-ux.test.mjs apps/projectnyra-landing/scripts/verify-static-export.test.mjs apps/ratehunter/scripts/verify-spatial-ux.test.mjs
+      - name: Install the pinned Playwright headless Chromium
+        run: pnpm exec playwright install --with-deps chromium --only-shell
+      - name: Verify rendered layouts and keyboard/motion interactions
+        run: node tests/landing/browser-smoke.mjs
