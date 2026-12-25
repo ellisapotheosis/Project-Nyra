@@ -41,11 +41,14 @@ export function verifyExport(root, { spatial = false } = {}) {
     const file = join("characters", `cs${index}.png`);
     const stat = lstatSync(join(root, file), { throwIfNoEntry: false });
     if (!stat?.isFile() || stat.size === 0) throw new Error(`Missing spatial portrait: ${file}`);
-    const imageTag = [...spatialHtml.matchAll(/<img\b[^>]*>/gi)]
-      .map(([tag]) => tag)
-      .find((tag) => tag.includes(`src="/characters/cs${index}.png"`));
+    // Parse attributes as tokens, including quoted values. Data attributes or
+    // text inside another attribute cannot satisfy the real src/loading check.
+    const attributes = [...spatialHtml.matchAll(/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)]
+      .map(([tag]) => new Map([...tag.matchAll(/\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)]
+        .map(([, name, double, single, bare]) => [name.toLowerCase(), double ?? single ?? bare ?? ""])))
+      .find((attrs) => attrs.get("src") === `/characters/cs${index}.png`);
     const loading = index <= 2 ? "eager" : "lazy";
-    if (!imageTag || !imageTag.includes(`loading="${loading}"`)) {
+    if (!attributes || attributes.get("loading") !== loading) {
       throw new Error(`Unexpected spatial portrait loading for cs${index}.png; expected ${loading}`);
     }
   }
