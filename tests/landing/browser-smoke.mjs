@@ -178,6 +178,18 @@ try {
       await noOverflow(page);
       expect(errors).toEqual([]);
       console.log("RateHunter spatial: actual software WebGL, shared motion pause/resume and reduced-motion fallback verified.");
+      const simulatedLoss = await scene.locator("canvas").evaluate(canvas=>{
+        const gl=canvas.getContext("webgl");
+        const extension=gl?.getExtension("WEBGL_lose_context");
+        if (!extension) return false;
+        extension.loseContext();
+        return true;
+      });
+      if (simulatedLoss) {
+        await expect(scene).toHaveAttribute("data-renderer","fallback");
+        await expect(page.getByRole("link",{name:"Call Ellis"}).first()).toBeVisible();
+        console.log("RateHunter spatial: simulated context loss restored the illustration.");
+      }
     } finally { await rateGpu.close(); }
     const rateFallback=await contextFor(spatialGpu,ratehunter.origin,320,"no-preference");
     try {
