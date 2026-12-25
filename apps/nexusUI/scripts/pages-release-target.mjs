@@ -101,11 +101,31 @@ export function validateAccessApplication(response) {
   return app.id;
 }
 
+function isNarrowIdentity(rule) {
+  if (!rule || typeof rule !== "object" || Object.keys(rule).length !== 1) return false;
+  const email = rule.email?.email;
+  if (typeof email === "string" &&
+      /^[a-zA-Z0-9.!#$%&'+/=?^_{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email)) return true;
+  // Only the project's known owned domains, not a public email provider or
+  // an unresolved group/identity provider that may contain everyone.
+  return ["projectnyra.com", "ratehunter.net"].includes(rule.email_domain?.domain?.toLowerCase());
+}
+
+function restrictedAllow(policy) {
+  if (!Array.isArray(policy.include) || policy.include.length === 0) return false;
+  if (policy.require != null && !Array.isArray(policy.require)) return false;
+  // Include rules are OR; every branch must constrain identity, unless an
+  // explicit narrow Require rule (AND) restricts every included principal.
+  return policy.include.every(isNarrowIdentity) ||
+    (policy.require ?? []).some(isNarrowIdentity);
+}
+
 export function validateAccessPolicies(response) {
   const policies = exactSinglePage(response);
   requireMatch(policies.length > 0 && policies.some(p => p?.decision === "allow") &&
-    policies.every(p => p?.decision === "allow" || p?.decision === "deny"),
-  "Access policies do not establish the expected authenticated boundary.");
+    policies.every(p => p?.decision === "deny" ||
+      (p?.decision === "allow" && restrictedAllow(p))),
+  "Access allow policies do not establish a reviewed restricted identity boundary.");
 }
 
 async function readAccessProof(fetchImpl, account, token) {

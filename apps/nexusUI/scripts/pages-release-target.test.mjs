@@ -57,12 +57,16 @@ test("Access check accepts HTTPS Cloudflare Access login redirects only", () => 
 
 const appId = "11111111-2222-3333-4444-555555555555";
 const page = result => ({success:true, result_info:{total_pages:1,total_count:result.length},result});
+const allowEmail = {decision:"allow",include:[{email:{email:"operator@example.invalid"}}]};
 const app = () => ({id:appId,type:"self_hosted",domain,
   destinations:[{type:"public",uri:domain,overrides:[]}]});
 test("restricted Access metadata proof accepts exact self-hosted application and authenticated policies", () => {
   assert.equal(validateAccessApplication(page([app()])), appId);
   assert.equal(validateAccessApplication(page([{id:appId,type:"self_hosted",domain}])), appId);
-  validateAccessPolicies(page([{decision:"allow"},{decision:"deny"}]));
+  validateAccessPolicies(page([allowEmail,{decision:"deny"}]));
+  validateAccessPolicies(page([{decision:"allow",include:[{everyone:{}}],
+    require:[{email:{email:"operator@example.invalid"}}]}]));
+  validateAccessPolicies(page([{decision:"allow",include:[{email_domain:{domain:"projectnyra.com"}}]}]));
 });
 test("rejects unrelated, ambiguous, public override, incomplete or bypass Access metadata", () => {
   for (const change of [
@@ -79,8 +83,13 @@ test("rejects unrelated, ambiguous, public override, incomplete or bypass Access
     const response=page([app()]); change(response);
     assert.throws(()=>validateAccessApplication(response));
   }
-  for (const result of [[], [{decision:"deny"}], [{decision:"allow"},{decision:"bypass"}],
-    [{decision:"allow"},{decision:"non_identity"}], [{decision:"allow"},{}]]) {
+  for (const result of [[], [{decision:"deny"}], [{decision:"allow"}], [allowEmail,{decision:"bypass"}],
+    [allowEmail,{decision:"non_identity"}], [allowEmail,{}],
+    [{decision:"allow",include:[{everyone:{}}]}],
+    [{decision:"allow",include:[{email:{email:"*@example.invalid"}}]}],
+    [{decision:"allow",include:[{email_domain:{domain:"gmail.com"}}]}],
+    [{...allowEmail,include:[...allowEmail.include,{everyone:{}}]}],
+    [allowEmail,{decision:"allow",include:[{group:{id:"unreviewed"}}]}]]) {
     assert.throws(()=>validateAccessPolicies(page(result)));
   }
 });
@@ -98,7 +107,7 @@ test("only an HTTP 403 invokes exact read-only Access proof and never sends auth
     if(url===base+"?domain=nexus.projectnyra.com&exact=true&page=1&per_page=25")
       return Response.json(page([app()]));
     if(url===base+"/"+appId+"/policies?page=1&per_page=25")
-      return Response.json(page([{decision:"allow"}]));
+      return Response.json(page([allowEmail]));
     throw new Error("Unexpected request");
   };
   assert.match(await verifyAccessGate({fetchImpl,account:"a".repeat(32),token:"test-token"}),/403 and exact Access/);
