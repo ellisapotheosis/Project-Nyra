@@ -81,3 +81,19 @@ unreachable/authenticated upstream, or a redirect, the console reports unknown.
 A healthy response is only gateway readiness, not proof that any model or tool
 is working. Do not publish an admin key or make LiteLLM management endpoints
 public to make the status indicator green.
+
+### Private readiness authorization
+
+The Pages alias may serve static desired-state inventory without signing in,
+so its API must not rely on the hostname or an unverified identity header.
+A live readiness request requires a Cloudflare Access token with a valid
+RS256 signature, exact configured issuer and application audience, subject
+and expiration. The server retrieves rotating public verification keys from
+the configured Cloudflare Access team domain; an absent, malformed, expired
+or wrong-audience assertion yields only unknown and no gateway request.
+Configure `NYRA_CF_ACCESS_TEAM_DOMAIN` (the exact HTTPS issuer) and
+`NYRA_CF_ACCESS_AUDIENCE` (the application AUD tag) server-side together with
+the approved private readiness origin. Do not change actual Access policies
+or expose gateway admin credentials; test the operator session and private
+network on the intended host before enabling live status. See Cloudflare's
+[Access JWT validation documentation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/).

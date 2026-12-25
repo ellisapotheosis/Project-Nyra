@@ -15,6 +15,12 @@ test('probes only fixed readiness, blocks redirects, and reports a coarse state'
     return response;
   });
   assert.equal(await run(Response.json({ status: 'healthy' })), 'healthy');
+  assert.equal(await run(new Response('not-json', { headers: { 'content-type': 'application/json' } })), 'unknown');
+  assert.equal(await run(Response.json(null)), 'unknown');
+  assert.equal(await run(Response.json([])), 'unknown');
+  assert.equal(await run(Response.json({ status: 'error' })), 'unknown');
+  assert.equal(await run(Response.json({ status: 'healthy', db: 'disconnected' })), 'degraded');
+  assert.equal(await run(Response.json({ status: 'healthy', oversized: 'x'.repeat(17000) })), 'unknown');
   assert.equal(await run(new Response('<html>login</html>', { headers: { 'content-type': 'text/html' } })), 'unknown');
   assert.equal(await run(new Response(null, { status: 302, headers: { location: 'https://login.example.test' } })), 'unknown');
   assert.equal(await run(new Response(null, { status: 403 })), 'unknown');

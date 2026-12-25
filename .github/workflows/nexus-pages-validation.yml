@@ -31,7 +31,7 @@ jobs:
           node-version: "24"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node --test apps/nexusUI/scripts/prepare-cloudflare-pages-output.test.mjs apps/nexusUI/scripts/gateway-display.test.mjs
+      - run: node --test apps/nexusUI/scripts/prepare-cloudflare-pages-output.test.mjs apps/nexusUI/scripts/gateway-display.test.mjs apps/nexusUI/scripts/access-readiness.test.mjs tests/landing/litellm-readiness.test.mjs
       - run: pnpm -C apps/nexusUI lint
       - run: pnpm -C apps/nexusUI build:cf
       - name: Verify actual loopback Pages preview
