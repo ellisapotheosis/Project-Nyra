@@ -6,12 +6,14 @@ on:
       - main
     paths:
       - "apps/ratehunter/**"
+      - "scripts/infra/compile-pages-worker.mjs"
       - ".github/workflows/deploy-cloudflare-pages.yml"
   pull_request:
     branches:
       - main
     paths:
       - "apps/ratehunter/**"
+      - "scripts/infra/compile-pages-worker.mjs"
   workflow_dispatch:
     inputs:
       environment:
@@ -336,7 +338,8 @@ jobs:
 
           # Try to use opennextjs-cloudflare build first (preferred for CF Pages)
           pnpm run build:cf
-          test -f .open-next/_worker.js/index.js
+          test -f .open-next/_worker.js
+          test "$(wc -c < .open-next/_worker.js)" -lt 25165824
           test -f .open-next/_routes.json
           test ! -e .open-next/worker.js
           test ! -e .open-next/server-functions
@@ -368,7 +371,7 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
           NYRA_LEAD_INTAKE_ENABLED: "false"
         run: |
-          pnpm exec wrangler pages dev .open-next --ip 127.0.0.1 --port 3021 > "$RUNNER_TEMP/ratehunter-pages-preview.log" 2>&1 &
+          pnpm exec wrangler pages dev .open-next --no-bundle --ip 127.0.0.1 --port 3021 > "$RUNNER_TEMP/ratehunter-pages-preview.log" 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           if ! node scripts/verify-pages-assets.mjs --local; then
@@ -562,7 +565,7 @@ jobs:
             exit 1
           fi
 
-          if ! jq -e '.success == true and .result.production_branch == "main" and .result.subdomain == "ratehunter-live.pages.dev" and (.result.domains | type == "array") and (.result.domains | index("ratehunter.net") != null) and (.result.domains | all(. == "ratehunter.net" or . == "www.ratehunter.net" or . == "ratehunter-live.pages.dev"))' "$RESPONSE_FILE" >/dev/null; then
+          if ! jq -e '.success == true and .result.production_branch == "main" and .result.subdomain == "ratehunter-live.pages.dev" and .result.deployment_configs.production.compatibility_date == "2026-03-06" and .result.deployment_configs.production.compatibility_flags == ["nodejs_compat"] and (.result.domains | type == "array") and (.result.domains | index("ratehunter.net") != null) and (.result.domains | all(. == "ratehunter.net" or . == "www.ratehunter.net" or . == "ratehunter-live.pages.dev"))' "$RESPONSE_FILE" >/dev/null; then
             echo "::error::RateHunter project identity or domain inventory differs from the existing intended production target."
             exit 1
           fi
@@ -591,8 +594,12 @@ jobs:
           if [ "$CF_BRANCH" = main ]; then
             test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" || { echo "Main moved; publish only the current build."; exit 1; }
           fi
+          test -f "$CF_DIRECTORY/_worker.js"
+          test "$(wc -c < "$CF_DIRECTORY/_worker.js")" -lt 25165824
           DEPLOY_LOG="$(mktemp)"
-          npx --yes wrangler@4.177.0 pages deploy "$CF_DIRECTORY" \
+          release_dir="$(mktemp -d "$RUNNER_TEMP/ratehunter-pages-release.XXXXXXXX")"
+          cd "$release_dir"
+          npx --yes wrangler@4.177.0 pages deploy "$GITHUB_WORKSPACE/$CF_DIRECTORY" --no-bundle \
             --project-name "$CF_PROJECT_NAME" \
             --branch "$CF_BRANCH" --commit-hash "$GITHUB_SHA" \
             2>&1 | tee "$DEPLOY_LOG"

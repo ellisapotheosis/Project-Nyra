@@ -245,7 +245,7 @@ This is a business-critical landing page. All changes should:
 The raw OpenNext output contains both private worker code and client assets.
 The build now promotes only the reviewed public file tree (hashed Next assets,
 the two RateHunter logos, three existing Carrd images, manifest, and public security files) plus
-the isolated advanced-mode `_worker.js/` directory. Generated raw code stays
+the isolated, prebundled advanced-mode `_worker.js` file. Generated raw code stays
 in the Git-ignored `.wrangler/` archive, not the deployed root. Preserve
 `.open-next` as the existing deployment output.
 
@@ -261,3 +261,14 @@ never be uploaded as CI artifacts. If the scoped pair is unavailable, the
 production release stops safely. Existing domain and account bindings are
 not changed by this build. A pull request runs tests and builds only; an
 explicit manual preview selects the preview branch, never main.
+
+### Function size guard
+
+Cloudflare Pages rejected the previous raw module directory with error
+8000101 (25 MiB uncompressed). The shared build helper uses the installed
+Wrangler to compile the single advanced-mode entry and its actual import graph,
+then requires exactly one self-contained Worker under a conservative 24 MiB
+uncompressed release budget. Raw generated modules stay in the ignored
+archive, never in the public upload. Both loopback verification and production
+publish use the already compiled Worker without rebundling. No paid plan,
+new project, or dashboard configuration change is needed.

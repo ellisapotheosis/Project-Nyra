@@ -45,9 +45,12 @@ test("rejects wrong project, branch, repository, extra/inactive domain, missing 
 });
 test("Access check accepts HTTPS Cloudflare Access login redirects only", () => {
   const response = (status, location) => ({status, headers: new Headers({location})});
-  assert.equal(isAccessRedirect(response(302, "https://nyra.cloudflareaccess.com/cdn-cgi/access/login/nexus")), true);
-  assert.equal(isAccessRedirect(response(200, "https://nyra.cloudflareaccess.com/cdn-cgi/access/login/nexus")), false);
+  assert.equal(isAccessRedirect(response(302, "https://projectnyra.cloudflareaccess.com/cdn-cgi/access/login/nexus.projectnyra.com")), true);
+  assert.equal(isAccessRedirect(response(200, "https://projectnyra.cloudflareaccess.com/cdn-cgi/access/login/nexus.projectnyra.com")), false);
   assert.equal(isAccessRedirect(response(302, "https://cloudflareaccess.com.evil.example/cdn-cgi/access/login/nexus")), false);
-  assert.equal(isAccessRedirect(response(302, "http://nyra.cloudflareaccess.com/cdn-cgi/access/login/nexus")), false);
-  assert.equal(isAccessRedirect(response(302, "https://nyra.cloudflareaccess.com/other")), false);
+  assert.equal(isAccessRedirect(response(302, "http://projectnyra.cloudflareaccess.com/cdn-cgi/access/login/nexus.projectnyra.com")), false);
+  assert.equal(isAccessRedirect(response(302, "https://projectnyra.cloudflareaccess.com/other")), false);
+  assert.equal(isAccessRedirect(response(302, "https://other.cloudflareaccess.com/cdn-cgi/access/login/nexus.projectnyra.com")), false);
+  assert.equal(isAccessRedirect(response(302, "https://projectnyra.cloudflareaccess.com/cdn-cgi/access/login/app.projectnyra.com")), false);
+  assert.equal(isAccessRedirect(response(403, "https://projectnyra.cloudflareaccess.com/cdn-cgi/access/login/nexus.projectnyra.com")), false);
 });
