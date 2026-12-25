@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { parseGatewayStatus } from "@/lib/gateway-display";
 import {
   Activity,
   ArrowUpRight,
@@ -36,10 +37,6 @@ type ProbeRecord = {
   status: ProbeStatus;
 };
 
-type StatusResponse = {
-  checkedAt: string;
-  probes: ProbeRecord[];
-};
 
 const sections = [
   { id: "overview", label: "Overview", icon: Gauge },
@@ -97,13 +94,14 @@ export function NexusConsole() {
         throw new Error(`Status check failed with ${response.status}`);
       }
 
-      const json = (await response.json()) as StatusResponse;
+      const json = parseGatewayStatus(await response.json());
+      if (!json) throw new Error("Invalid readiness response");
       setProbes(json.probes);
       setCheckedAt(json.checkedAt);
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to load status"
-      );
+    } catch {
+      setProbes([]);
+      setCheckedAt(null);
+      setError("Gateway readiness could not be verified. No live status is shown.");
     } finally {
       setLoading(false);
     }
@@ -115,9 +113,7 @@ export function NexusConsole() {
     });
   }, []);
 
-  const healthyCount = probes.filter(
-    (probe) => probe.status === "healthy"
-  ).length;
+  const gatewayStatus = findProbe(probes, "litellm")?.status ?? "unknown";
   const accessCount = serviceProbes.filter(
     (probe) => probe.access === "access-gated"
   ).length;
@@ -165,22 +161,24 @@ export function NexusConsole() {
               <button
                 className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:border-cyan-400/40 hover:bg-cyan-400/10"
                 onClick={() => refresh().catch(() => undefined)}
+                disabled={loading}
+                aria-busy={loading}
                 type="button"
               >
                 <RefreshCcw className="size-4" />
                 Refresh
               </button>
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-100">
+              <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-4 py-2 text-sm text-muted-foreground">
                 <ShieldCheck className="size-4" />
-                Access-gated
+                Read-only inventory
               </span>
             </div>
           </div>
 
           <div className="grid gap-3 md:grid-cols-4">
             <MetricCard
-              title="Live probes"
-              value={`${healthyCount}/${summary.probes}`}
+              title="Gateway readiness"
+              value={gatewayStatus}
               icon={Activity}
             />
             <MetricCard
@@ -189,12 +187,12 @@ export function NexusConsole() {
               icon={Layers3}
             />
             <MetricCard
-              title="Private services"
+              title="Private service design"
               value={`${privateCount}`}
               icon={LockKeyhole}
             />
             <MetricCard
-              title="Access-gated routes"
+              title="Intended access-gated"
               value={`${accessCount}`}
               icon={Cloud}
             />
@@ -210,6 +208,7 @@ export function NexusConsole() {
                   key={section.id}
                   type="button"
                   onClick={() => setActiveSection(section.id)}
+                  aria-pressed={active}
                   className={[
                     "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition",
                     active
@@ -232,7 +231,7 @@ export function NexusConsole() {
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="rounded-full border border-border/60 bg-card px-3 py-1">
-              Last checked {checkedAt ?? "not yet"}
+              Last readiness attempt {checkedAt ?? "unverified"}
             </span>
             {loading ? (
               <span className="rounded-full border border-border/60 bg-card px-3 py-1">
@@ -301,7 +300,7 @@ export function NexusConsole() {
                 />
                 <PillLine
                   title="Workers"
-                  value="RTX 5090, 3090 Ti, and 3060 remain private over Tailscale"
+                  value="RTX 5090 laptop is the intended compute lane; previous workers are not assumed available"
                 />
               </div>
             </Card>
@@ -309,7 +308,7 @@ export function NexusConsole() {
             <Card
               title="Service inventory"
               icon={Server}
-              description="Current probes and operational status for the stack."
+              description="Desired service inventory. Only LiteLLM readiness is probed here; other services remain unknown."
             >
               <div className="grid gap-3 md:grid-cols-2">
                 {serviceProbes.map((probe) => {
@@ -394,7 +393,7 @@ export function NexusConsole() {
                 />
                 <ControlRow
                   label="Fallback chain"
-                  value="Local GPU → OmniRoute → OpenRouter free"
+                  value="Private workloads: local only; unavailable → pause. Sanitized public tasks: approved zero-cost routes only."
                 />
                 <ControlRow
                   label="MCP endpoint"

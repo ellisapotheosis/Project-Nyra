@@ -1,0 +1,46 @@
+name: Validate Nexus Pages artifact
+
+on:
+  pull_request:
+    paths:
+      - "apps/nexusUI/**"
+      - ".github/workflows/nexus-pages-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/nexusUI/**"
+      - ".github/workflows/nexus-pages-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-preview:
+    name: Build and test the no-provider Pages artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      NYRA_LITELLM_STATUS_ORIGIN: ""
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node --test apps/nexusUI/scripts/prepare-cloudflare-pages-output.test.mjs apps/nexusUI/scripts/gateway-display.test.mjs
+      - run: pnpm -C apps/nexusUI lint
+      - run: pnpm -C apps/nexusUI build:cf
+      - name: Verify actual loopback Pages preview
+        working-directory: apps/nexusUI
+        run: |
+          pnpm exec wrangler pages dev .open-next/pages --ip 127.0.0.1 --port 3019 > "$RUNNER_TEMP/nexus-pages-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          if ! node scripts/verify-pages-preview.mjs; then
+            tail -n 80 "$RUNNER_TEMP/nexus-pages-preview.log"
+            exit 1
+          fi

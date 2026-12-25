@@ -1,6 +1,10 @@
 # Nyra LiteLLM Control Plane UI
 
-The Pages project builds this directory as an OpenNext advanced-mode worker.
+The Pages candidate builds OpenNext into a dedicated `.open-next/pages`
+artifact. Only hashed client assets are public; the Worker modules are under
+`_worker.js/`. The existing Pages dashboard output directory must be matched
+and verified before any production publish. OpenNext officially targets Workers;
+this Pages compatibility candidate requires local/CI runtime validation.
 
 Operator console for the Project Nyra control plane.
 
@@ -27,7 +31,7 @@ The hostname does not need to change when the access path changes.
 
 ```bash
 pnpm install
-pnpm --filter @nyra/nexus-ui dev
+pnpm --filter @nyra/projectnyra-nexus dev
 ```
 
 Default local URL:
@@ -39,8 +43,8 @@ http://localhost:3016
 ## Build
 
 ```bash
-pnpm --filter @nyra/nexus-ui typecheck
-pnpm --filter @nyra/nexus-ui build
+pnpm --filter @nyra/projectnyra-nexus typecheck
+pnpm --filter @nyra/projectnyra-nexus build
 ```
 
 ## Environment
