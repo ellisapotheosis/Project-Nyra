@@ -41,6 +41,13 @@ export function verifyExport(root, { spatial = false } = {}) {
     const file = join("characters", `cs${index}.png`);
     const stat = lstatSync(join(root, file), { throwIfNoEntry: false });
     if (!stat?.isFile() || stat.size === 0) throw new Error(`Missing spatial portrait: ${file}`);
+    const imageTag = [...spatialHtml.matchAll(/<img\b[^>]*>/gi)]
+      .map(([tag]) => tag)
+      .find((tag) => tag.includes(`src="/characters/cs${index}.png"`));
+    const loading = index <= 2 ? "eager" : "lazy";
+    if (!imageTag || !imageTag.includes(`loading="${loading}"`)) {
+      throw new Error(`Unexpected spatial portrait loading for cs${index}.png; expected ${loading}`);
+    }
   }
   const cssDir = join(staticDir, "css");
   const compiledCss = lstatSync(cssDir, { throwIfNoEntry: false })?.isDirectory()
