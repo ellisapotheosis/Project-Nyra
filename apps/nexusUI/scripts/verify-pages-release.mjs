@@ -38,5 +38,10 @@ for (let attempt = 0; attempt < 8; attempt++) {
   catch { await delay(8000); } // Wait for Pages propagation, without logging responses.
 }
 assert.ok(success, "Nexus production public artifact or existing Access gate could not be verified; review the prior deployment before further changes.");
-const accessProof = await verifyAccessGate();
-console.log(`Verified the actual Nexus homepage and exact packaged CSS/JS bytes; unchanged custom-host boundary: ${accessProof}.`);
+try {
+  const accessProof = await verifyAccessGate();
+  console.log(`Verified the actual Nexus homepage and exact packaged CSS/JS bytes; unchanged custom-host boundary: ${accessProof}.`);
+} catch {
+  console.error("Nexus Access postflight could not verify the expected boundary; release verification failed. Inspect the last known deployment and coordinate with the Access administrator.");
+  process.exitCode = 1;
+}

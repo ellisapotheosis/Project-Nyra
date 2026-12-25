@@ -57,7 +57,7 @@ test("Access check accepts HTTPS Cloudflare Access login redirects only", () => 
 
 const appId = "11111111-2222-3333-4444-555555555555";
 const page = result => ({success:true, result_info:{total_pages:1,total_count:result.length},result});
-const allowEmail = {decision:"allow",include:[{email:{email:"operator@example.invalid"}}]};
+const allowEmail = {decision:"allow",include:[{email:{email:"operator@projectnyra.com"}}]};
 const app = () => ({id:appId,type:"self_hosted",domain,
   destinations:[{type:"public",uri:domain,overrides:[]}]});
 test("restricted Access metadata proof accepts exact self-hosted application and authenticated policies", () => {
@@ -65,7 +65,7 @@ test("restricted Access metadata proof accepts exact self-hosted application and
   assert.equal(validateAccessApplication(page([{id:appId,type:"self_hosted",domain}])), appId);
   validateAccessPolicies(page([allowEmail,{decision:"deny"}]));
   validateAccessPolicies(page([{decision:"allow",include:[{everyone:{}}],
-    require:[{email:{email:"operator@example.invalid"}}]}]));
+    require:[{email:{email:"operator@projectnyra.com"}}]}]));
   validateAccessPolicies(page([{decision:"allow",include:[{email_domain:{domain:"projectnyra.com"}}]}]));
 });
 test("rejects unrelated, ambiguous, public override, incomplete or bypass Access metadata", () => {
@@ -88,6 +88,7 @@ test("rejects unrelated, ambiguous, public override, incomplete or bypass Access
     [{decision:"allow",include:[{everyone:{}}]}],
     [{decision:"allow",include:[{email:{email:"*@example.invalid"}}]}],
     [{decision:"allow",include:[{email_domain:{domain:"gmail.com"}}]}],
+    [{decision:"allow",include:[{email:{email:"someone@external.invalid"}}]}],
     [{...allowEmail,include:[...allowEmail.include,{everyone:{}}]}],
     [allowEmail,{decision:"allow",include:[{group:{id:"unreviewed"}}]}]]) {
     assert.throws(()=>validateAccessPolicies(page(result)));
@@ -98,10 +99,10 @@ test("only an HTTP 403 invokes exact read-only Access proof and never sends auth
   const fetchImpl=async (url, init)=>{
     calls.push([url,init]);
     if(url==="https://nexus.projectnyra.com/") {
-      assert.equal(init.headers.Authorization,undefined);
+      assert.equal(new Headers(init.headers).get("authorization"), null);
       return new Response(null,{status:403});
     }
-    assert.equal(init.headers.Authorization,"Bearer test-token");
+    assert.equal(new Headers(init.headers).get("authorization"),"Bearer test-token");
     const account="a".repeat(32);
     const base=`https://api.cloudflare.com/client/v4/accounts/${account}/access/apps`;
     if(url===base+"?domain=nexus.projectnyra.com&exact=true&page=1&per_page=25")
@@ -120,4 +121,11 @@ test("only an HTTP 403 invokes exact read-only Access proof and never sends auth
     assert.equal(count,1);
   }
   await assert.rejects(verifyAccessGate({fetchImpl:async()=>new Response(null,{status:403}),account:"a".repeat(32),token:"test-token"}),/could not be read/);
+});
+
+test("Access control-plane malformed JSON never escapes in error output", async () => {
+  await assert.rejects(verifyAccessGate({
+    account:"a".repeat(32),token:"test-token",
+    fetchImpl:async url=>url.includes("api.cloudflare.com") ? new Response("fixture-private-marker", {status:200}) : new Response(null,{status:403})
+  }), error => error.message === "Existing Access metadata could not be verified; stop." && !error.message.includes("fixture-private-marker"));
 });

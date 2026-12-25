@@ -104,11 +104,13 @@ export function validateAccessApplication(response) {
 function isNarrowIdentity(rule) {
   if (!rule || typeof rule !== "object" || Object.keys(rule).length !== 1) return false;
   const email = rule.email?.email;
+  const ownedDomains = ["projectnyra.com", "ratehunter.net"];
   if (typeof email === "string" &&
-      /^[a-zA-Z0-9.!#$%&'+/=?^_{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email)) return true;
+      /^[a-zA-Z0-9.!#$%&'+/=?^_{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email))
+    return ownedDomains.includes(email.split("@")[1].toLowerCase());
   // Only the project's known owned domains, not a public email provider or
   // an unresolved group/identity provider that may contain everyone.
-  return ["projectnyra.com", "ratehunter.net"].includes(rule.email_domain?.domain?.toLowerCase());
+  return typeof rule.email_domain?.domain === "string" && ownedDomains.includes(rule.email_domain.domain.toLowerCase());
 }
 
 function restrictedAllow(policy) {
@@ -160,7 +162,12 @@ export async function verifyAccessGate({
   // HTTP 403 alone is insufficient. Read-only Access proof is required, and
   // only for this specific denied hostname. Do not retry against another route.
   if (status === 403) {
-    await readAccessProof(fetchImpl, account, token);
+    try {
+      await readAccessProof(fetchImpl, account, token);
+    } catch (error) {
+      if (error instanceof TargetMismatch) throw error;
+      throw new TargetMismatch("Existing Access metadata could not be verified; stop.");
+    }
     return "unauthenticated HTTP 403 and exact Access app/policy proof";
   }
   requireMatch(false,
