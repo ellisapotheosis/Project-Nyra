@@ -269,6 +269,7 @@ Cloudflare Pages rejected the previous raw module directory with error
 Wrangler to compile the single advanced-mode entry and its actual import graph,
 then requires exactly one self-contained Worker under a conservative 24 MiB
 uncompressed release budget. Raw generated modules stay in the ignored
-archive, never in the public upload. Both loopback verification and production
-publish use the already compiled Worker without rebundling. No paid plan,
+archive, never in the public upload. Both loopback verification and production publish use the same compact input
+with Wrangler’s standard module bundling. We verified the second bundling pass
+stays within the budget; the raw dependency tree is never uploaded. No paid plan,
 new project, or dashboard configuration change is needed.

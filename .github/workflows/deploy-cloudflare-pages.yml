@@ -371,7 +371,7 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
           NYRA_LEAD_INTAKE_ENABLED: "false"
         run: |
-          pnpm exec wrangler pages dev .open-next --no-bundle --ip 127.0.0.1 --port 3021 > "$RUNNER_TEMP/ratehunter-pages-preview.log" 2>&1 &
+          pnpm exec wrangler pages dev .open-next --ip 127.0.0.1 --port 3021 > "$RUNNER_TEMP/ratehunter-pages-preview.log" 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           if ! node scripts/verify-pages-assets.mjs --local; then
@@ -599,7 +599,7 @@ jobs:
           DEPLOY_LOG="$(mktemp)"
           release_dir="$(mktemp -d "$RUNNER_TEMP/ratehunter-pages-release.XXXXXXXX")"
           cd "$release_dir"
-          npx --yes wrangler@4.177.0 pages deploy "$GITHUB_WORKSPACE/$CF_DIRECTORY" --no-bundle \
+          npx --yes wrangler@4.177.0 pages deploy "$GITHUB_WORKSPACE/$CF_DIRECTORY" \
             --project-name "$CF_PROJECT_NAME" \
             --branch "$CF_BRANCH" --commit-hash "$GITHUB_SHA" \
             2>&1 | tee "$DEPLOY_LOG"

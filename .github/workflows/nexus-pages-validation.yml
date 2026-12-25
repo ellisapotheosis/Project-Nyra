@@ -45,7 +45,7 @@ jobs:
       - name: Verify actual loopback Pages preview
         working-directory: apps/nexusUI
         run: |
-          pnpm exec wrangler pages dev .open-next --no-bundle --ip 127.0.0.1 --port 3019 > "$RUNNER_TEMP/nexus-pages-preview.log" 2>&1 &
+          pnpm exec wrangler pages dev .open-next --ip 127.0.0.1 --port 3019 > "$RUNNER_TEMP/nexus-pages-preview.log" 2>&1 &
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           if ! node scripts/verify-pages-preview.mjs; then
@@ -67,7 +67,7 @@ jobs:
           node apps/nexusUI/scripts/pages-release-target.mjs
           release_dir="$(mktemp -d "$RUNNER_TEMP/nexus-pages-release.XXXXXXXX")"
           cd "$release_dir"
-          "$GITHUB_WORKSPACE/apps/nexusUI/node_modules/.bin/wrangler" pages deploy "$GITHUB_WORKSPACE/apps/nexusUI/.open-next" --project-name projectnyra-nexus --no-bundle --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=false
+          "$GITHUB_WORKSPACE/apps/nexusUI/node_modules/.bin/wrangler" pages deploy "$GITHUB_WORKSPACE/apps/nexusUI/.open-next" --project-name projectnyra-nexus --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=false
       - name: Verify actual public artifact and preserved Access gate
         if: github.repository == 'ellisapotheosis/Project-Nyra' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: node apps/nexusUI/scripts/verify-pages-release.mjs
