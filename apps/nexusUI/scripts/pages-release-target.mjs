@@ -6,8 +6,10 @@ const alias = `${projectName}.pages.dev`;
 const customDomain = "nexus.projectnyra.com";
 const repository = "ellisapotheosis/project-nyra";
 
+class TargetMismatch extends Error {}
+
 function requireMatch(ok, message) {
-  if (!ok) throw new Error(message);
+  if (!ok) throw new TargetMismatch(message);
 }
 
 export function validateTarget(projectResponse, domainResponse) {
@@ -89,8 +91,11 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Avoid printing fetch errors with account identifiers, URLs, or API bodies.
-  main().catch(() => {
-    console.error("Nexus target preflight failed; no deployment permitted. Check the existing project, main branch, domains, credentials and Access gate.");
+  main().catch((error) => {
+    // Only our static allowlisted mismatch messages, never raw network or API errors.
+    console.error(error instanceof TargetMismatch
+      ? `Nexus target preflight failed: ${error.message} No deployment permitted.`
+      : "Nexus target preflight failed while reading existing settings or Access state; no deployment permitted.");
     process.exitCode = 1;
   });
 }
