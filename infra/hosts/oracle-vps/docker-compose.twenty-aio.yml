@@ -1,0 +1,88 @@
+# Optional, independent Oracle VPS CRM project. Not included in the core AIO canary.
+name: nyra-aio-twenty
+x-twenty-env: &twenty-env
+  PG_DATABASE_URL: postgres://twenty:${NYRA_TWENTY_DB_PASSWORD:?Set a URL-safe password}@twenty-db:5432/twenty
+  SERVER_URL: ${NYRA_TWENTY_SERVER_URL:?Set the approved private origin}
+  REDIS_URL: redis://twenty-redis:6379
+  STORAGE_TYPE: local
+  ENCRYPTION_KEY: ${NYRA_TWENTY_ENCRYPTION_KEY:?Set a protected encryption key}
+x-runtime: &runtime
+  restart: "no"
+  security_opt: [no-new-privileges:true]
+  networks: [crm-private]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+services:
+  twenty-db:
+    <<: *runtime
+    image: docker.io/library/postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    environment:
+      POSTGRES_USER: twenty
+      POSTGRES_DB: twenty
+      POSTGRES_PASSWORD: ${NYRA_TWENTY_DB_PASSWORD:?Set a URL-safe password}
+    volumes: [crm-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "twenty", "-d", "twenty", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 2g
+    cpus: 0.75
+  twenty-redis:
+    <<: *runtime
+    image: docker.io/library/redis:8@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes: [crm-queue:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 768m
+    cpus: 0.25
+  twenty:
+    <<: *runtime
+    image: docker.io/twentycrm/twenty:v2.75.0@sha256:9f3ee89cc9c002ac83a2d71e08dd7b2574b26ca5fed6fe197a02e665c4180653
+    stop_grace_period: 120s
+    ports: ["127.0.0.1:13000:3000"]
+    environment:
+      <<: *twenty-env
+      NODE_PORT: "3000"
+      DISABLE_DB_MIGRATIONS: ${NYRA_TWENTY_DISABLE_DB_MIGRATIONS:?Explicit migration decision required}
+      DISABLE_CRON_JOBS_REGISTRATION: ${NYRA_TWENTY_DISABLE_CRON_JOBS_REGISTRATION:?Explicit cron registration decision required}
+    volumes: [crm-files:/app/packages/twenty-server/.local-storage]
+    depends_on:
+      twenty-db: {condition: service_healthy}
+      twenty-redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:3000/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    mem_limit: 4g
+    cpus: 1.5
+  twenty-worker:
+    <<: *runtime
+    image: docker.io/twentycrm/twenty:v2.75.0@sha256:9f3ee89cc9c002ac83a2d71e08dd7b2574b26ca5fed6fe197a02e665c4180653
+    command: ["yarn", "worker:prod"]
+    stop_grace_period: 120s
+    environment:
+      <<: *twenty-env
+      DISABLE_DB_MIGRATIONS: "true"
+      DISABLE_CRON_JOBS_REGISTRATION: "true"
+    volumes: [crm-files:/app/packages/twenty-server/.local-storage]
+    depends_on:
+      twenty-db: {condition: service_healthy}
+      twenty-redis: {condition: service_healthy}
+      twenty: {condition: service_healthy}
+    mem_limit: 3g
+    cpus: 1
+networks:
+  crm-private:
+    internal: true
+volumes:
+  crm-db:
+  crm-queue:
+  crm-files:
