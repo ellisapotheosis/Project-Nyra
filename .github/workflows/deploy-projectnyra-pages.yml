@@ -7,15 +7,20 @@ on:
       - "apps/projectnyra-landing/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/deploy-projectnyra-pages.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/projectnyra-landing/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/deploy-projectnyra-pages.yml"
   workflow_dispatch:
 
 concurrency:
-  group: projectnyra-landing-pages
-  cancel-in-progress: true
+  group: projectnyra-landing-pages-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  deployments: write
 
 env:
   NODE_VERSION: "24"
@@ -23,7 +28,7 @@ env:
   PROJECT_NAME: projectnyra-landing
 
 jobs:
-  deploy:
+  static-pages:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -39,19 +44,17 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Build OpenNext Pages artifact
+      - name: Test the static export guard
+        run: node --test apps/projectnyra-landing/scripts/verify-static-export.test.mjs
+
+      - name: Build and verify static Pages export
         working-directory: apps/projectnyra-landing
         run: pnpm run build:cf
 
-      - name: Verify OpenNext Pages artifact
-        working-directory: apps/projectnyra-landing
-        run: |
-          test -f .open-next/worker.js
-          test -f .open-next/_worker.js
-
-      - name: Deploy Pages artifact with Wrangler
+      - name: Deploy static Pages artifact with Wrangler
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         working-directory: apps/projectnyra-landing
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec wrangler pages deploy .open-next --project-name "$PROJECT_NAME" --branch main
+        run: pnpm exec wrangler pages deploy out --project-name "$PROJECT_NAME" --branch main

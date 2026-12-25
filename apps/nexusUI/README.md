@@ -64,3 +64,15 @@ The app is designed to be usable with Cloudflare Access, Cloudflared tunneling, 
 ## Notes
 
 This UI only renders desired state and live probes. It should not be used to store raw tokens or secret values.
+
+## Gateway transition
+
+Nexus is a read-only status and inventory view. Use LiteLLM's separate private
+Admin UI for model routing, virtual keys, MCP tool permissions, and Skills Hub.
+
+Set `NYRA_LITELLM_STATUS_ORIGIN` only in the Nexus server runtime, to the
+reviewed internal HTTP(S) origin without a path or credentials. With no origin,
+unreachable/authenticated upstream, or a redirect, the console reports unknown.
+A healthy response is only gateway readiness, not proof that any model or tool
+is working. Do not publish an admin key or make LiteLLM management endpoints
+public to make the status indicator green.

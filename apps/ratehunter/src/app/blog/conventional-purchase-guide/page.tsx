@@ -194,12 +194,10 @@ export default function ConventionalGuidePage() {
                 We shop 500+ lenders to find your best conventional mortgage rate.
               </p>
               <Link
-                href="https://calendly.com/ellis_andersen?background_color=0f1f3d&text_color=f5f0e8&primary_color=c9a84c"
-                target="_blank"
+                href="/#quote"
+                className="inline-flex items-center justify-center rounded-lg bg-[#c9a84c] text-[#0a1628] hover:bg-[#f0d080] px-8 py-3 text-lg font-semibold"
               >
-                <Button className="bg-[#c9a84c] text-[#0a1628] hover:bg-[#f0d080] px-8 py-3 text-lg font-semibold">
-                  Schedule Consultation
-                </Button>
+                Contact Ellis
               </Link>
             </div>
           </div>

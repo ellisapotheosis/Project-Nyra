@@ -5,7 +5,7 @@ import { NyraEffects } from "../components/NyraEffects";
 export const metadata: Metadata = {
   title: "Project Nyra — AI-Powered Mortgage Operations",
   description:
-    "Project Nyra is an AI-native mortgage operations platform. Intelligent lead routing, automated compliance, and real-time pipeline intelligence.",
+    "Explore Project Nyra, an AI-assisted mortgage operations workspace in development.",
   openGraph: {
     title: "Project Nyra",
     description: "AI-native mortgage operations platform.",

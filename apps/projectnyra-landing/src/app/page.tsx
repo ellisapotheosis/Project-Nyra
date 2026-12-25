@@ -1,261 +1,75 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
-import { ArrowRight, Bot, Brain, Shield, Zap, TrendingUp } from "lucide-react";
+import { ArrowRight, Brain, Shield, ClipboardList, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { LandingNavigation } from "../components/LandingNavigation";
 
 const FEATURES = [
-  {
-    icon: Brain,
-    title: "AI Lead Intelligence",
-    desc: "Every inbound lead is scored, profiled, and routed before your team picks up the phone.",
-  },
-  {
-    icon: Zap,
-    title: "Automated Compliance",
-    desc: "TCPA, DNC, RESPA, and TILA guardrails enforced at the infrastructure layer.",
-  },
-  {
-    icon: TrendingUp,
-    title: "Pipeline Intelligence",
-    desc: "Real-time dashboards tracking every deal from first contact to funded.",
-  },
-  {
-    icon: Shield,
-    title: "Enterprise Security",
-    desc: "End-to-end encrypted operations. Your borrower data never leaves your infrastructure.",
-  },
+  { icon: Brain, title: "Lead intelligence", desc: "Organize inbound inquiries and prioritize broker follow-up." },
+  { icon: ClipboardList, title: "Compliance review", desc: "Keep consent and review checkpoints visible, with a broker making the decisions." },
+  { icon: TrendingUp, title: "Pipeline visibility", desc: "Plan and manage the steps from first conversation to closing." },
+  { icon: Shield, title: "Privacy-conscious design", desc: "Designed around access-controlled workflows and private routing for sensitive operations." },
 ];
-
-const STATS = [
-  { label: "Active Deals Tracked", value: "$24.5M" },
-  { label: "Avg Response Time", value: "< 2 min" },
-  { label: "Compliance Score", value: "98.5%" },
-  { label: "AI Tools Ready", value: "9 active" },
-];
-
-function GlowOrb({ x, y, color }: { x: string; y: string; color: string }) {
-  return (
-    <div
-      className="pointer-events-none absolute rounded-full blur-[120px] opacity-20"
-      style={{
-        left: x,
-        top: y,
-        width: 600,
-        height: 600,
-        background: color,
-        transform: "translate(-50%, -50%)",
-      }}
-    />
-  );
-}
-
-function GridBackground() {
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      <div
-        className="absolute inset-0 opacity-[0.035]"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(99,102,241,0.8) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,0.8) 1px, transparent 1px)",
-          backgroundSize: "64px 64px",
-        }}
-      />
-    </div>
-  );
-}
 
 export default function LandingPage() {
-  const heroRef = useRef<HTMLElement>(null);
-  const { scrollY } = useScroll();
-  const heroOpacity = useTransform(scrollY, [0, 400], [1, 0]);
-  const heroY = useTransform(scrollY, [0, 400], [0, -80]);
-
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
   return (
-    <main className="relative min-h-screen text-white overflow-hidden">
-      <GridBackground />
-      <GlowOrb x="50%" y="0%" color="rgba(99,102,241,1)" />
-      <GlowOrb x="80%" y="60%" color="rgba(20,184,166,1)" />
-
-      {/* Nav */}
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-5">
-        <div className="flex items-center gap-3">
-          <div className="h-7 w-7 rounded-lg bg-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/40">
-            <Bot size={14} className="text-white" />
+    <div className="min-h-screen bg-[#090812] text-[#f4f2fc]">
+      <LandingNavigation view="classic" />
+      <main id="main-content" tabIndex={-1} className="relative overflow-hidden">
+        <section className="hero-grid relative px-5 py-20 sm:px-8 sm:py-28 lg:py-36">
+          <div className="relative mx-auto max-w-5xl">
+            <p className="inline-flex rounded-full border border-indigo-300/25 bg-indigo-500/10 px-4 py-2 text-xs font-bold tracking-widest text-indigo-200 uppercase">Mortgage operations · Project Nyra</p>
+            <h1 className="mt-7 max-w-4xl text-[clamp(2.75rem,7.5vw,6.5rem)] font-black leading-[1.02] tracking-[-.055em]">
+              The neural <span className="bg-linear-to-r from-indigo-300 via-violet-300 to-teal-200 bg-clip-text text-transparent">command deck</span> for modern brokers.
+            </h1>
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[#c9c3dc] sm:text-xl">
+              Project Nyra is being built as an AI-assisted mortgage operations workspace, from lead intake to closing, with the broker in control.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="https://app.projectnyra.com" className="landing-button app-link">Enter command deck <ArrowRight size={18} aria-hidden="true" /></a>
+              <Link href="/3d" className="landing-button secondary-link">Explore spatial view <ArrowRight size={16} aria-hidden="true" /></Link>
+            </div>
+            <p className="mt-4 text-sm leading-relaxed text-[#b9afd0]">Looking for a mortgage? <a href="https://ratehunter.net" className="text-indigo-200 underline underline-offset-4">Visit RateHunter</a>.</p>
           </div>
-          <span className="text-sm font-bold tracking-tight">Project Nyra</span>
-        </div>
-        <div className="flex items-center gap-4">
-          <Link
-            href="https://app.projectnyra.com"
-            className="flex items-center gap-2 rounded-full bg-indigo-500 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-400 transition-colors shadow-lg shadow-indigo-500/30"
-          >
-            Enter App <ArrowRight size={14} />
-          </Link>
-        </div>
-      </nav>
-
-      {/* Hero */}
-      <motion.section
-        ref={heroRef}
-        style={{ opacity: heroOpacity, y: heroY }}
-        className="relative flex min-h-screen flex-col items-center justify-center px-4 text-center pt-20"
-      >
-        <AnimatePresence>
-          {mounted && (
-            <>
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                className="mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-500/20 bg-indigo-500/10 px-4 py-2 text-xs font-semibold text-indigo-300"
-              >
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-indigo-400" />
-                </span>
-                AI-Native Mortgage Operations · Live
-              </motion.div>
-
-              <motion.h1
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.1 }}
-                className="max-w-4xl text-6xl font-black tracking-tighter leading-[0.9] md:text-8xl"
-              >
-                The Neural{" "}
-                <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-teal-400 bg-clip-text text-transparent">
-                  Command Deck
-                </span>{" "}
-                for Modern Brokers
-              </motion.h1>
-
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.25 }}
-                className="mt-8 max-w-xl text-lg text-white/60 leading-relaxed"
-              >
-                Project Nyra gives mortgage brokers an AI-powered operations layer — from lead
-                intake to closing, fully automated and always compliant.
-              </motion.p>
-
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.35 }}
-                className="mt-10 flex flex-wrap items-center justify-center gap-4"
-              >
-                <Link
-                  href="https://app.projectnyra.com"
-                  className="flex items-center gap-2 rounded-full bg-indigo-500 px-8 py-4 text-sm font-bold text-white hover:bg-indigo-400 transition-colors shadow-xl shadow-indigo-500/30"
-                >
-                  Enter Command Deck <ArrowRight size={16} />
-                </Link>
-                <Link
-                  href="https://ratehunter.net"
-                  className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-8 py-4 text-sm font-semibold text-white/80 hover:bg-white/10 transition-colors backdrop-blur-sm"
-                >
-                  Borrower Portal →
-                </Link>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
-      </motion.section>
-
-      {/* Stats bar */}
-      <section className="relative border-y border-white/5 bg-white/[0.02] backdrop-blur-sm py-6">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-8 px-4">
-          {STATS.map((stat, i) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.1 }}
-              className="text-center"
-            >
-              <p className="text-2xl font-black text-white">{stat.value}</p>
-              <p className="mt-1 text-[11px] text-white/40 uppercase tracking-widest">{stat.label}</p>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* Features */}
-      <section className="relative mx-auto max-w-5xl px-4 py-32">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="mb-16 text-center"
-        >
-          <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-400">
-            Platform
-          </p>
-          <h2 className="mt-4 text-4xl font-black tracking-tight md:text-5xl">
-            Built for how brokers actually work
-          </h2>
-        </motion.div>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          {FEATURES.map((f, i) => (
-            <motion.div
-              key={f.title}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.1 }}
-              whileHover={{ y: -4 }}
-              className="group rounded-3xl border border-white/8 bg-white/[0.03] p-8 backdrop-blur-sm transition-colors hover:border-indigo-500/20 hover:bg-indigo-500/5"
-            >
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
-                <f.icon size={20} className="text-indigo-400" />
-              </div>
-              <h3 className="text-xl font-bold tracking-tight">{f.title}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-white/50">{f.desc}</p>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="relative mx-auto max-w-3xl px-4 pb-32 text-center">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          className="rounded-3xl border border-indigo-500/20 bg-indigo-500/5 p-16"
-        >
-          <h2 className="text-4xl font-black tracking-tight">Ready to operate at a different level?</h2>
-          <p className="mt-4 text-white/50">Ellis Andersen · West Capital Lending · NMLS 1912260</p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href="https://app.projectnyra.com"
-              className="rounded-full bg-indigo-500 px-10 py-4 text-sm font-bold text-white hover:bg-indigo-400 transition-colors shadow-xl shadow-indigo-500/30"
-            >
-              Enter Command Deck
-            </Link>
-            <Link
-              href="https://ratehunter.net"
-              className="rounded-full border border-white/10 px-10 py-4 text-sm font-semibold text-white/70 hover:text-white hover:border-white/20 transition-colors"
-            >
-              Borrower Portal
-            </Link>
+        </section>
+        <section aria-labelledby="workflow-heading" className="border-y border-white/10 bg-white/[.025] px-5 py-10 sm:px-8">
+          <div className="mx-auto max-w-5xl">
+            <h2 id="workflow-heading" className="text-sm font-bold uppercase tracking-[.18em] text-indigo-200">One connected workflow</h2>
+            <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {["Lead intake", "Broker pipeline", "Compliance review", "Closing"].map((label, i) => (
+                <li key={label} className="flex items-center gap-3 border-l border-indigo-300/35 pl-4">
+                  <span className="font-mono text-sm text-indigo-300">0{i + 1}</span>
+                  <span className="font-semibold">{label}</span>
+                </li>
+              ))}
+            </ol>
           </div>
-        </motion.div>
-      </section>
-
-      <footer className="border-t border-white/5 py-8 text-center">
-        <p className="text-[11px] text-white/25">
-          © 2026 Project Nyra · Ellis Andersen · West Capital Lending · NMLS 1912260 · DRE 02196940
-        </p>
+        </section>
+        <section aria-labelledby="features-heading" className="mx-auto max-w-5xl px-5 py-20 sm:px-8 sm:py-24">
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-indigo-300">Design goals</p>
+          <h2 id="features-heading" className="mt-3 max-w-2xl text-3xl font-black tracking-tight sm:text-5xl">Built around how brokers work.</h2>
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            {FEATURES.map(({ icon: Icon, title, desc }) => (
+              <article key={title} className="rounded-2xl border border-indigo-300/15 bg-[#151224] p-6 sm:p-8">
+                <Icon size={24} className="mb-4 text-indigo-300" aria-hidden="true" />
+                <h3 className="text-xl font-bold">{title}</h3>
+                <p className="mt-3 leading-relaxed text-[#c9c3dc]">{desc}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="mx-auto max-w-5xl px-5 pb-20 sm:px-8" aria-labelledby="next-heading">
+          <div className="rounded-3xl border border-indigo-300/25 bg-[#151224] p-8 sm:p-12">
+            <h2 id="next-heading" className="text-3xl font-black tracking-tight sm:text-4xl">Explore the Nyra workspace.</h2>
+            <p className="mt-3 max-w-xl text-[#c9c3dc]">Choose the broker workspace or take an illustrated tour of the intended workflow.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href="https://app.projectnyra.com" className="landing-button app-link">Broker workspace <ArrowRight size={16} aria-hidden="true" /></a>
+              <Link href="/3d" className="landing-button secondary-link">Spatial tour</Link>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer className="border-t border-white/10 px-5 py-8 text-center text-xs leading-relaxed text-[#b9afd0]">
+        © 2026 Project Nyra · Ellis Andersen · West Capital Lending · NMLS 1912260 · DRE 02196940
       </footer>
-    </main>
+    </div>
   );
 }
