@@ -1,16 +1,22 @@
-name: Validate Nexus Pages artifact
+name: Validate and publish Nexus Pages artifact
 
 on:
   pull_request:
     paths:
       - "apps/nexusUI/**"
+      - "pnpm-lock.yaml"
       - ".github/workflows/nexus-pages-validation.yml"
   push:
     branches: [main]
     paths:
       - "apps/nexusUI/**"
+      - "pnpm-lock.yaml"
       - ".github/workflows/nexus-pages-validation.yml"
   workflow_dispatch:
+
+concurrency:
+  group: nexus-pages-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -31,7 +37,7 @@ jobs:
           node-version: "24"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node --test apps/nexusUI/scripts/prepare-cloudflare-pages-output.test.mjs apps/nexusUI/scripts/gateway-display.test.mjs apps/nexusUI/scripts/access-readiness.test.mjs tests/landing/litellm-readiness.test.mjs
+      - run: node --test apps/nexusUI/scripts/prepare-cloudflare-pages-output.test.mjs apps/nexusUI/scripts/gateway-display.test.mjs apps/nexusUI/scripts/access-readiness.test.mjs apps/nexusUI/scripts/pages-release-target.test.mjs tests/landing/litellm-readiness.test.mjs
       - run: pnpm -C apps/nexusUI lint
       - run: pnpm -C apps/nexusUI build:cf
       - name: Verify actual loopback Pages preview
@@ -44,3 +50,22 @@ jobs:
             tail -n 80 "$RUNNER_TEMP/nexus-pages-preview.log"
             exit 1
           fi
+
+      # The existing Pages project only, never a preview branch or another domain.
+      # Deploy outside the checkout to avoid applying local Wrangler configuration
+      # to live dashboard bindings. The preflight verifies runtime compatibility.
+      - name: Publish verified artifact to the existing Nexus project
+        if: github.repository == 'ellisapotheosis/Project-Nyra' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CI: "true"
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" || { echo "Main moved; publish only the current build."; exit 1; }
+          node apps/nexusUI/scripts/pages-release-target.mjs
+          release_dir="$(mktemp -d "$RUNNER_TEMP/nexus-pages-release.XXXXXXXX")"
+          cd "$release_dir"
+          "$GITHUB_WORKSPACE/apps/nexusUI/node_modules/.bin/wrangler" pages deploy "$GITHUB_WORKSPACE/apps/nexusUI/.open-next" --project-name projectnyra-nexus --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=false
+      - name: Verify actual public artifact and preserved Access gate
+        if: github.repository == 'ellisapotheosis/Project-Nyra' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: node apps/nexusUI/scripts/verify-pages-release.mjs

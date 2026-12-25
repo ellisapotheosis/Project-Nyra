@@ -97,3 +97,28 @@ the approved private readiness origin. Do not change actual Access policies
 or expose gateway admin credentials; test the operator session and private
 network on the intended host before enabling live status. See Cloudflare's
 [Access JWT validation documentation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/).
+
+### Production Pages release
+
+The Nexus Pages CI validates the no-provider local preview, then allows a
+production upload only from the current main commit of this repository to
+the existing `projectnyra-nexus` project. It uses the existing Cloudflare
+Pages credential pair only for that job. It verifies the project identity,
+production branch, Git source (if connected), tested Node compatibility
+settings, custom-domain inventory, previous production deployment, and
+existing Access login redirect. Unexpected settings stop the release,
+rather than creating a project or editing domain/Access policies.
+
+The upload runs from an isolated temporary working directory without the
+repository's Wrangler config, using the already validated artifact; this
+preserves the current dashboard-managed bindings and runtime settings.
+See [Cloudflare Pages configuration](https://developers.cloudflare.com/pages/functions/wrangler-configuration/)
+and [the Pages project API](https://developers.cloudflare.com/api/pages/methods/get/).
+The final check compares the actual served public CSS/JS bytes to the
+verified build and checks that the custom host still redirects to Access.
+It does not query private gateway status or configure any gateway origin.
+If publishing fails after the upload, use the previous production deployment
+identifier printed by preflight to inspect and, with operator approval,
+[roll back](https://developers.cloudflare.com/pages/configuration/rollbacks/)
+in the existing Pages project. Do not change DNS, credentials, bindings or
+Access policy to bypass a failed preflight.
