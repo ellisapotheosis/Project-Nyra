@@ -13,7 +13,6 @@ import {
   Phone,
   Shield,
   Sparkles,
-  Star,
   TrendingUp,
   ChevronRight,
   DollarSign,
@@ -21,17 +20,14 @@ import {
   Users,
 } from "lucide-react";
 
-import { AnimatedGradientText } from "@/components/ui/animated-gradient-text";
 import { BlurFade } from "@/components/ui/blur-fade";
-import { Marquee } from "@/components/ui/marquee";
 import { MovingBorder } from "@/components/ui/moving-border";
-import { NumberTicker } from "@/components/ui/number-ticker";
 import { ScrollProgress } from "@/components/ui/scroll-progress";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import { TypingAnimation } from "@/components/ui/typing-animation";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { HolographicShowcase } from "@/components/HolographicShowcase";
@@ -99,41 +95,6 @@ function AuroraBackground() {
         }
       `}</style>
     </div>
-  );
-}
-
-/** Encrypted matrix-style text reveal */
-function EncryptedText({ text }: { text: string }) {
-  const [displayText, setDisplayText] = useState("");
-  const chars = "Ω∆≈≠∑∏√∫©®™";
-
-  useEffect(() => {
-    let index = 0;
-    let revealed = "";
-
-    const interval = setInterval(() => {
-      if (index < text.length) {
-        let current = "";
-        for (let i = 0; i < text.length; i++) {
-          if (i < index) {
-            current += text[i];
-          } else {
-            current += chars[Math.floor(Math.random() * chars.length)];
-          }
-        }
-        setDisplayText(current);
-        index++;
-      } else {
-        setDisplayText(text);
-        clearInterval(interval);
-      }
-    }, 50);
-
-    return () => clearInterval(interval);
-  }, [text]);
-
-  return (
-    <span className="font-mono font-bold tracking-wider">{displayText}</span>
   );
 }
 
@@ -384,10 +345,10 @@ const actionLinks = [
   },
 ];
 
-const stats = [
-  { label: "Lenders Shopped", value: 500, suffix: "+" },
-  { label: "Average Savings", value: 2400, prefix: "$", suffix: "/year" },
-  { label: "Days to Close", value: 21, suffix: " avg" },
+const conversationTopics = [
+  { title: "Explore", description: "Start with your financing goal." },
+  { title: "Compare", description: "Review available loan options and tradeoffs." },
+  { title: "Plan", description: "Discuss the documents and next steps for your situation." },
 ];
 
 // Placeholder icon for loan type
@@ -419,35 +380,14 @@ const loanTypes = [
     label: "Construction",
     description: "New builds & renovations",
   },
-  { icon: Clock, label: "Fast Close", description: "15-21 day standard" },
+  { icon: Clock, label: "Timing", description: "Discuss your preferred closing timeline" },
 ];
 
-const testimonials = [
-  {
-    quote:
-      "Ellis got us a rate 0.75% lower than we qualified for anywhere else.",
-    author: "Sarah M.",
-    role: "First-time homebuyer",
-    rating: 5,
-  },
-  {
-    quote: "The process was so smooth. Ellis and his team handled everything.",
-    author: "David K.",
-    role: "Refinance client",
-    rating: 5,
-  },
-  {
-    quote: "Best broker we've worked with in 20 years. Highly recommend.",
-    author: "Jennifer L.",
-    role: "Investment property",
-    rating: 5,
-  },
-  {
-    quote: "They found a loan program nobody else knew about. Saved us $8k.",
-    author: "Michael R.",
-    role: "Cash-out refi",
-    rating: 5,
-  },
+const firstCallChecklist = [
+  { title: "Your goal", description: "Purchase, refinance, or home equity." },
+  { title: "Property location", description: "The state and county, if you know them." },
+  { title: "Approximate amount", description: "A rough purchase price or current property value." },
+  { title: "Your timing", description: "When you would like to move forward." },
 ];
 
 // ============================================================================
@@ -532,11 +472,9 @@ export default function Home() {
           <LightRays />
 
           <div className="relative z-20 mx-auto max-w-4xl px-4 text-center md:px-6 lg:px-8">
-            <BlurFade delay={0.2}>
-              <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6 font-[family-name:var(--font-display)]">
-                <EncryptedText text="HUNT THE BEST RATE" />
-              </h1>
-            </BlurFade>
+            <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold tracking-tight mb-6 font-[family-name:var(--font-display)]">
+              HUNT FOR THE RIGHT LOAN
+            </h1>
 
             <BlurFade delay={0.4}>
               <div className="text-lg md:text-2xl text-[#c9a84c] mb-8 font-mono tracking-wide">
@@ -548,33 +486,24 @@ export default function Home() {
               </div>
             </BlurFade>
 
-            <BlurFade delay={0.6}>
-              <AnimatedGradientText className="mb-12">
-                500+ lenders shopped. One trusted broker.
-              </AnimatedGradientText>
-            </BlurFade>
+            <p className="mb-12 text-lg md:text-xl text-[#f5f0e8]">
+              Explore mortgage options with your goals in mind.
+            </p>
 
-            <BlurFade delay={0.8}>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
+            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
                 <a
                   href="#quote"
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-[#c9a84c] px-6 py-3 font-semibold text-[#0a1628] hover:bg-[#f0d080] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a84c]"
                 >
                   Discuss Your Loan <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </a>
-                <Button
-                  variant="outline"
-                  className="border-[#c9a84c]/30 hover:bg-[#c9a84c]/5"
-                  onClick={() =>
-                    document
-                      .getElementById("services")
-                      ?.scrollIntoView({ behavior: "smooth" })
-                  }
+                <a
+                  href="#services"
+                  className={cn(buttonVariants({ variant: "outline" }), "border-[#c9a84c]/30 hover:bg-[#c9a84c]/5")}
                 >
                   Learn More
-                </Button>
-              </div>
-            </BlurFade>
+                </a>
+            </div>
 
             {/* Quick action badges */}
             <BlurFade delay={1}>
@@ -612,11 +541,11 @@ export default function Home() {
         </section>
 
         {/* ─────────────────────────────────────────────────────────── */}
-        {/* STATS STRIP */}
+        {/* CONVERSATION STRIP */}
         {/* ─────────────────────────────────────────────────────────── */}
         <section className="relative py-20 border-t border-b border-[#c9a84c]/10">
           <div className="mx-auto max-w-6xl px-4 grid md:grid-cols-3 gap-8 md:px-6 lg:px-8">
-            {stats.map((stat, i) => (
+            {conversationTopics.map((topic, i) => (
               <BlurFade key={i} delay={0.2 + i * 0.2}>
                 <MovingBorder
                   duration={3000}
@@ -624,12 +553,8 @@ export default function Home() {
                   className="rounded-lg bg-[#0f1f3d]/40 p-6"
                 >
                   <div className="text-center">
-                    <div className="text-4xl md:text-5xl font-bold text-[#c9a84c] mb-2 font-mono">
-                      {stat.prefix}
-                      <NumberTicker value={stat.value} />
-                      {stat.suffix}
-                    </div>
-                    <div className="text-sm text-[#8899aa]">{stat.label}</div>
+                    <h2 className="text-2xl font-bold text-[#c9a84c] mb-2">{topic.title}</h2>
+                    <p className="text-sm text-[#8899aa]">{topic.description}</p>
                   </div>
                 </MovingBorder>
               </BlurFade>
@@ -690,13 +615,13 @@ export default function Home() {
                   label: "Info",
                   description: "Tell us your scenario",
                 },
-                { step: 2, label: "Hunt", description: "We shop 500+ lenders" },
-                { step: 3, label: "Compare", description: "Real rate quotes" },
-                { step: 4, label: "Lock", description: "Best rate & terms" },
+                { step: 2, label: "Hunt", description: "Explore available loan options" },
+                { step: 3, label: "Compare", description: "Review rates, costs and terms" },
+                { step: 4, label: "Lock", description: "Discuss a rate lock, if applicable" },
                 {
                   step: 5,
                   label: "Close",
-                  description: "Fast, seamless closing",
+                  description: "Review closing requirements and timing",
                 },
               ].map((item, i) => (
                 <BlurFade key={i} delay={0.2 + i * 0.1}>
@@ -719,46 +644,33 @@ export default function Home() {
         </section>
 
         {/* ─────────────────────────────────────────────────────────── */}
-        {/* TESTIMONIALS */}
+        {/* FIRST CALL CHECKLIST */}
         {/* ─────────────────────────────────────────────────────────── */}
-        <section className="relative py-24 border-t border-[#c9a84c]/10">
+        <section id="first-call" aria-labelledby="first-call-heading" className="relative py-24 border-t border-[#c9a84c]/10">
           <div className="mx-auto max-w-6xl px-4 md:px-6 lg:px-8">
-            <BlurFade delay={0.2}>
-              <h2 className="text-4xl md:text-5xl font-bold mb-16 text-center">
-                Client Reviews
+            <div className="mx-auto max-w-2xl text-center mb-10">
+              <h2 id="first-call-heading" className="text-3xl md:text-5xl font-bold mb-4">
+                What to have ready for a first call
               </h2>
-            </BlurFade>
-
-            <Marquee className="[--duration:20s]">
-              {testimonials.map((t, i) => (
-                <Card
-                  key={i}
-                  className="mx-4 w-[400px] bg-[#0f1f3d]/40 border-[#c9a84c]/10"
-                >
-                  <CardHeader>
-                    <div className="flex gap-1 mb-2">
-                      {Array(t.rating)
-                        .fill(0)
-                        .map((_, j) => (
-                          <Star
-                            key={j}
-                            className="w-4 h-4 fill-[#c9a84c] text-[#c9a84c]"
-                          />
-                        ))}
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm mb-3">"{t.quote}"</p>
-                    <div className="text-xs">
-                      <div className="font-semibold text-[#f5f0e8]">
-                        {t.author}
-                      </div>
-                      <div className="text-[#8899aa]">{t.role}</div>
-                    </div>
-                  </CardContent>
-                </Card>
+              <p className="text-[#8899aa]">
+                A few rough details can help guide the conversation. No application or documents are needed for an initial discussion.
+              </p>
+            </div>
+            <ul className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {firstCallChecklist.map((item) => (
+                <li key={item.title} className="rounded-xl border border-[#c9a84c]/20 bg-[#0f1f3d]/40 p-5">
+                  <CheckCircle2 className="w-5 h-5 text-[#c9a84c] mb-3" aria-hidden="true" />
+                  <h3 className="font-semibold mb-2">{item.title}</h3>
+                  <p className="text-sm text-[#8899aa]">{item.description}</p>
+                </li>
               ))}
-            </Marquee>
+            </ul>
+            <div className="mt-8 text-center">
+              <a href={contact.phoneHref} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#c9a84c] px-5 py-3 font-semibold text-[#0a1628] hover:bg-[#f0d080] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a84c]">
+                <Phone className="h-4 w-4" aria-hidden="true" /> Call Ellis
+              </a>
+              <p className="mt-3 text-sm text-[#8899aa]">Loan availability, terms and timing vary by situation and lender requirements.</p>
+            </div>
           </div>
         </section>
 
@@ -770,18 +682,15 @@ export default function Home() {
           className="relative scroll-mt-20 py-24 border-t border-[#c9a84c]/10"
         >
           <div className="mx-auto max-w-2xl px-4 md:px-6 lg:px-8">
-            <BlurFade delay={0.2}>
-              <div className="text-center mb-12">
+            <div className="text-center mb-12">
                 <h2 className="text-4xl md:text-5xl font-bold mb-4">
                   Discuss Your Mortgage Options
                 </h2>
                 <p className="text-[#8899aa]">
                   Talk with Ellis about your purchase, refinance, or HELOC options.
                 </p>
-              </div>
-            </BlurFade>
+            </div>
 
-            <BlurFade delay={0.4}>
               <MovingBorder
                 duration={3000}
                 borderRadius="1rem"
@@ -809,7 +718,6 @@ export default function Home() {
                   </p>
                 </div>
               </MovingBorder>
-            </BlurFade>
           </div>
         </section>
 
@@ -834,8 +742,7 @@ export default function Home() {
                     RATE<span className="text-[#c9a84c]">HUNTER</span>
                   </p>
                   <p className="text-xs text-[#8899aa]">
-                    Connecting borrowers with the best mortgage rates since
-                    2018.
+                    Explore mortgage options for purchase, refinance, and home equity.
                   </p>
                 </div>
               </BlurFade>
