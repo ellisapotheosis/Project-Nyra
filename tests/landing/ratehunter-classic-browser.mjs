@@ -51,7 +51,7 @@ try {
         const errors = [];
         page.on("pageerror", error => errors.push(error.message));
         const failedAssets = [];
-        const localAsset = request => request.url().startsWith(origin + "/_next/static/") && ["script", "stylesheet"].includes(request.resourceType());
+        const localAsset = request => request.url().startsWith(origin + "/_next/static/") && (request.resourceType() === "stylesheet" || (javaScriptEnabled && request.resourceType() === "script"));
         page.on("requestfailed", request => { if (localAsset(request)) failedAssets.push(request.url()); });
         page.on("response", response => { if (localAsset(response.request()) && response.status() >= 400) failedAssets.push(response.url()); });
         await context.route("**/*", route => route.request().url().startsWith(origin + "/") ? route.continue() : route.abort());
