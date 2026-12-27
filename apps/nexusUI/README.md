@@ -165,3 +165,11 @@ previous known deployment for rollback, without changing Access.
 See [Cloudflare Access application metadata](https://developers.cloudflare.com/api/zero-trust/access/applications/methods/list/),
 [application policies](https://developers.cloudflare.com/api/zero-trust/access/applications/policies/methods/list/),
 and [service-token authentication](https://developers.cloudflare.com/cloudflare-one/access-controls/authenticate-agents/).
+
+## Native LiteLLM dashboard workspace (optional)
+
+The existing Pages console remains the default. For a separately hosted private
+Nexus instance, LiteLLM's native plugin selector can display the same console
+with owner-only scoped claim verification and an operations-first view.
+No API credentials or Cloudflare changes are required in the public build.
+Follow [the Oracle Nexus plugin canary runbook](../../infra/hosts/oracle-vps/NEXUS-PLUGIN.md).

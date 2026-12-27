@@ -24,3 +24,6 @@ test("UI states intended access and privacy policy without claiming six live pro
   assert.doesNotMatch(source, /title="Live probes"|RTX 5090, 3090 Ti, and 3060/);
   assert.match(source, /setProbes\(\[\]\)/);
 });
+
+// Existing Nexus CI test entry point also exercises the native plugin contract.
+import "./plugin-contract.test.mjs";
