@@ -70,4 +70,7 @@ jobs:
           "$GITHUB_WORKSPACE/apps/nexusUI/node_modules/.bin/wrangler" pages deploy "$GITHUB_WORKSPACE/apps/nexusUI/.open-next" --project-name projectnyra-nexus --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=false
       - name: Verify actual public artifact and preserved Access gate
         if: github.repository == 'ellisapotheosis/Project-Nyra' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node apps/nexusUI/scripts/verify-pages-release.mjs
