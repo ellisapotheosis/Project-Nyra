@@ -50,11 +50,17 @@ try {
         const page = await context.newPage();
         const errors = [];
         page.on("pageerror", error => errors.push(error.message));
+        const failedAssets = [];
+        const localAsset = request => request.url().startsWith(origin + "/_next/static/") && ["script", "stylesheet"].includes(request.resourceType());
+        page.on("requestfailed", request => { if (localAsset(request)) failedAssets.push(request.url()); });
+        page.on("response", response => { if (localAsset(response.request()) && response.status() >= 400) failedAssets.push(response.url()); });
         await context.route("**/*", route => route.request().url().startsWith(origin + "/") ? route.continue() : route.abort());
         await page.goto(origin + "/", { waitUntil: "networkidle" });
         if (javaScriptEnabled) {
-          await page.waitForFunction(() => performance.getEntriesByType("resource").some(entry => entry.name.includes("/_next/static/") && entry.name.endsWith(".js")));
-          await delay(800);
+          // FlickeringGrid sets canvas backing dimensions in its mounted React effect.
+          // Server HTML alone retains the browser default 300x150 canvas.
+          await expect(page.locator("canvas.fixed.inset-0")).toHaveJSProperty("width", width);
+          await expect(page.locator("canvas.fixed.inset-0")).toHaveJSProperty("height", 900);
         }
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("HUNT FOR THE RIGHT LOAN");
         const firstCall = page.getByRole("region", { name: "What to have ready for a first call" });
@@ -87,6 +93,7 @@ try {
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(origin + "/#services");
         assert.deepEqual(errors, [], "Unexpected browser errors");
+        assert.deepEqual(failedAssets, [], "Failed same-origin script or stylesheet");
         console.log("RateHunter classic " + width + "px, JS " + (javaScriptEnabled ? "on" : "off") + ": trust copy, visible contact, keyboard and layout passed");
       } finally { await context.close(); }
     }
