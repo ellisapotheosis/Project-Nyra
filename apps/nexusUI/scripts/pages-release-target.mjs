@@ -1,5 +1,6 @@
 // Read-only target guard. Never print Cloudflare API responses or credentials.
 import { pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 
 const projectName = "projectnyra-nexus";
 const alias = `${projectName}.pages.dev`;
@@ -101,55 +102,92 @@ export function validateAccessApplication(response) {
   return app.id;
 }
 
-function isNarrowIdentity(rule) {
-  if (!rule || typeof rule !== "object" || Object.keys(rule).length !== 1) return false;
-  const email = rule.email?.email;
-  const ownedDomains = ["projectnyra.com", "ratehunter.net"];
-  if (typeof email === "string" &&
-      /^[a-zA-Z0-9.!#$%&'+/=?^_{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email))
-    return ownedDomains.includes(email.split("@")[1].toLowerCase());
-  // Only the project's known owned domains, not a public email provider or
-  // an unresolved group/identity provider that may contain everyone.
-  return typeof rule.email_domain?.domain === "string" && ownedDomains.includes(rule.email_domain.domain.toLowerCase());
-}
+// Reviewed in the authenticated Cloudflare dashboard on 2026-12-27.
+// Fingerprint commits only the application/policy UUIDs, decisions, and selector
+// types/cardinality; no addresses, private domains, token IDs or credentials.
+// The Cloudflare policy revision timestamps must predate the review, so an edit
+// of a reviewed reusable policy (even a same-shape identity change) fails closed.
+const reviewedBoundary = Object.freeze({
+  reviewedAt: "2026-12-27T03:21:49Z",
+  fingerprint: "a47489e9a7b9ca948b5becb0bb529535be294d5cc50b474842b2ea573e7b6008"
+});
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const emailPattern = /^[a-zA-Z0-9.!#$%&'+/=?^_{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/;
+const domainPattern = /^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/;
+// A shared public email provider is not a restricted organization.
+const publicDomains = new Set(["gmail.com","googlemail.com","outlook.com","hotmail.com","live.com","yahoo.com","icloud.com","aol.com","proton.me","protonmail.com"]);
+const singleton = (value, key) => value != null && typeof value === "object" &&
+  !Array.isArray(value) && Object.keys(value).length === 1 && Object.hasOwn(value, key);
 
-function restrictedAllow(policy) {
-  if (!Array.isArray(policy.include) || policy.include.length === 0) return false;
-  if (policy.require != null && !Array.isArray(policy.require)) return false;
-  // Include rules are OR; every branch must constrain identity, unless an
-  // explicit narrow Require rule (AND) restricts every included principal.
-  return policy.include.every(isNarrowIdentity) ||
-    (policy.require ?? []).some(isNarrowIdentity);
+function specificSelector(rule, decision) {
+  if (decision === "allow") {
+    if (singleton(rule,"email") && singleton(rule.email,"email") &&
+        typeof rule.email.email === "string" && emailPattern.test(rule.email.email))
+      return ["email",rule.email.email.toLowerCase()];
+    if (singleton(rule,"email_domain") && singleton(rule.email_domain,"domain") &&
+        typeof rule.email_domain.domain === "string" && domainPattern.test(rule.email_domain.domain) &&
+        !publicDomains.has(rule.email_domain.domain.toLowerCase()))
+      return ["email_domain",rule.email_domain.domain.toLowerCase()];
+  }
+  if (decision === "non_identity" && singleton(rule,"service_token") &&
+      singleton(rule.service_token,"token_id") && typeof rule.service_token.token_id === "string" &&
+      uuid.test(rule.service_token.token_id))
+    return ["service_token",rule.service_token.token_id.toLowerCase()];
+  return null;
 }
+const validReviewedDate = (value, cutoff) => typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value) &&
+  Number.isFinite(Date.parse(value)) && Date.parse(value) <= cutoff;
 
-export function validateAccessPolicies(response) {
+export function validateAccessPolicies(response, appId, reviewed = reviewedBoundary) {
   const policies = exactSinglePage(response);
-  requireMatch(policies.length > 0 && policies.some(p => p?.decision === "allow") &&
-    policies.every(p => p?.decision === "deny" ||
-      (p?.decision === "allow" && restrictedAllow(p))),
-  "Access allow policies do not establish a reviewed restricted identity boundary.");
+  const cutoff = Date.parse(reviewed?.reviewedAt ?? "");
+  requireMatch(typeof appId === "string" && uuid.test(appId) &&
+    Number.isFinite(cutoff) && /^[a-f0-9]{64}$/.test(reviewed?.fingerprint ?? ""),
+    "Reviewed Access policy boundary is unavailable.");
+  requireMatch(policies.length === 3 && new Set(policies.map(p => p?.id)).size === policies.length &&
+    policies.filter(p => p?.decision === "allow").length === 2 &&
+    policies.filter(p => p?.decision === "non_identity").length === 1,
+    "Access policy inventory differs from the reviewed restricted boundary.");
+  const shape = policies.map(policy => {
+    requireMatch(typeof policy?.id === "string" && uuid.test(policy.id) &&
+      validReviewedDate(policy.updated_at, cutoff) &&
+      Array.isArray(policy.include) && policy.include.length > 0 &&
+      (policy.require == null || (Array.isArray(policy.require) && policy.require.length === 0)) &&
+      (policy.exclude == null || (Array.isArray(policy.exclude) && policy.exclude.length === 0)),
+      "An Access policy has changed since review or has unverified rules.");
+    const selectors = policy.include.map(rule => specificSelector(rule,policy.decision));
+    requireMatch(selectors.every(Boolean) &&
+      new Set(selectors.map(selector => JSON.stringify(selector))).size === selectors.length,
+      "Access policy contains a broad, duplicate or unknown identity selector.");
+    return [policy.id.toLowerCase(),policy.decision,selectors.map(([kind]) => kind).sort()];
+  }).sort((a,b) => a[0].localeCompare(b[0]));
+  const fingerprint = createHash("sha256").update(JSON.stringify([appId.toLowerCase(),shape])).digest("hex");
+  requireMatch(fingerprint === reviewed.fingerprint,
+    "Access application or attached policy configuration differs from the reviewed boundary.");
 }
 
-async function readAccessProof(fetchImpl, account, token) {
+async function readAccessProof(fetchImpl, account, token, reviewed) {
   requireMatch(/^[a-f0-9]{32}$/i.test(account ?? "") && !!token,
-    "Access login was denied and an existing read credential was not available.");
+    "Existing Access read credential was not available.");
   const api = `https://api.cloudflare.com/client/v4/accounts/${account}/access/apps`;
   const get = async url => {
     const response = await fetchImpl(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       redirect: "error", signal: AbortSignal.timeout(12000)
     });
     requireMatch(response.ok, "Existing Access app/policies could not be read with the scoped credential; stop.");
     return response.json();
   };
-  const app = validateAccessApplication(await get(api +
-    "?domain=" + encodeURIComponent(customDomain) + "&exact=true&page=1&per_page=25"));
-  validateAccessPolicies(await get(api + "/" + app + "/policies?page=1&per_page=25"));
+  const appResponse = await get(api +
+    "?domain=" + encodeURIComponent(customDomain) + "&exact=true&page=1&per_page=25");
+  const app = validateAccessApplication(appResponse);
+  validateAccessPolicies(await get(api + "/" + app + "/policies?page=1&per_page=25"),app,reviewed);
 }
 
 export async function verifyAccessGate({
   fetchImpl = fetch, account = process.env.CLOUDFLARE_ACCOUNT_ID,
-  token = process.env.CLOUDFLARE_API_TOKEN
+  token = process.env.CLOUDFLARE_API_TOKEN, reviewed = reviewedBoundary
 } = {}) {
   const response = await fetchImpl(`https://${customDomain}/`, {
     headers: { Accept: "text/html" },
@@ -158,20 +196,18 @@ export async function verifyAccessGate({
   const verified = isAccessRedirect(response);
   const status = response.status;
   await response.body?.cancel();
-  if (verified) return "exact Access login redirect";
-  // HTTP 403 alone is insufficient. Read-only Access proof is required, and
-  // only for this specific denied hostname. Do not retry against another route.
-  if (status === 403) {
-    try {
-      await readAccessProof(fetchImpl, account, token);
-    } catch (error) {
-      if (error instanceof TargetMismatch) throw error;
-      throw new TargetMismatch("Existing Access metadata could not be verified; stop.");
-    }
-    return "unauthenticated HTTP 403 and exact Access app/policy proof";
-  }
-  requireMatch(false,
+  requireMatch(verified || status === 403,
     `Existing Nexus hostname did not return expected Access denial (HTTP ${status}); stop.`);
+  // A generic denial or login redirect alone cannot prove that the identity
+  // boundary has not broadened. Both require the reviewed control-plane proof.
+  try {
+    await readAccessProof(fetchImpl, account, token, reviewed);
+  } catch (error) {
+    if (error instanceof TargetMismatch) throw error;
+    throw new TargetMismatch("Existing Access metadata could not be verified; stop.");
+  }
+  return verified ? "exact Access login redirect and exact Access app/policy proof"
+    : "unauthenticated HTTP 403 and exact Access app/policy proof";
 }
 
 async function main() {
@@ -190,6 +226,7 @@ async function main() {
   }
   const [project, domains] = await Promise.all([get(""), get("/domains?page=1&per_page=25")]);
   const result = validateTarget(project, domains);
+  requireMatch(result.attached, "Existing Nexus custom hostname is not active on the intended Pages project.");
   const accessProof = await verifyAccessGate();
   console.log(`Existing Nexus project verified; ${accessProof}; custom-domain binding: ${result.attached ? "active" : "not attached"}; previous deployment: ${result.previous}. No settings were modified.`);
 }
