@@ -134,3 +134,34 @@ archive, never in the public upload. Both loopback verification and production p
 with Wrangler’s standard module bundling. We verified the second bundling pass
 stays within the budget; the raw dependency tree is never uploaded. No paid plan,
 new project, or dashboard configuration change is needed.
+
+### Restricted CI requests to the existing Access hostname
+
+The Nexus release guard expects an exact Cloudflare Access login redirect or
+a denial (HTTP 403) from the existing protected hostname, **and** requires a
+separate read-only proof of the exact self-hosted Access application and the
+reviewed identity boundary before deployment and again after public-artifact
+verification. A redirect or generic 403 alone is not sufficient proof.
+
+The reviewed account has two identity-restricted Allow policies and one Service
+Auth policy with three individually named service tokens. The guard records only
+a SHA-256 fingerprint of the application and policy IDs, decisions and selector
+types/cardinality, and a UTC review cutoff. It accepts exact email addresses,
+the reviewed private email-domain selector and explicit service-token UUIDs;
+it rejects public-provider email domains, wildcard/broad selectors, any-token
+selectors, bypass policies, unknown policy IDs, duplicate selectors, incomplete
+metadata and policy revisions after review. No personal email addresses, private
+domains or service token IDs are committed or printed. Cloudflare's policy
+revision timestamps must be available; a subsequent edit requires a fresh
+authorized review and fingerprint update.
+
+The existing CI credential pair must allow the scoped read. It is sent only to
+the Cloudflare API, never to the custom hostname. Missing scope or a mismatch
+stops the release. No Cloudflare policy, token permission, domain, identity
+provider, or other account setting is changed. Coordinate Access policy changes
+with releases; if the postflight fails, stop further releases and review the
+previous known deployment for rollback, without changing Access.
+
+See [Cloudflare Access application metadata](https://developers.cloudflare.com/api/zero-trust/access/applications/methods/list/),
+[application policies](https://developers.cloudflare.com/api/zero-trust/access/applications/policies/methods/list/),
+and [service-token authentication](https://developers.cloudflare.com/cloudflare-one/access-controls/authenticate-agents/).
