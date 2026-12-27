@@ -25,3 +25,11 @@ test("first-call checklist keeps contact phone-first and does not collect docume
   assert.match(source, /do not send[\s\S]*?sensitive[\s\S]*?information by ordinary email/);
   assert.doesNotMatch(source, /<form\b|<input\b|<textarea\b/);
 });
+
+test("classic landing renders essential sections without decorative canvas or motion gates", () => {
+  assert.doesNotMatch(source, /FlickeringGrid|HolographicShowcase|FloatingDock|<BlurFade\b/);
+  assert.doesNotMatch(source, /https:\/\/3d\.ratehunter\.net/);
+  assert.match(source, /ratehunter-footer-logo\.png/);
+  assert.match(source, /aria-label="Main navigation"/);
+  assert.match(source, /href="#main-content"/);
+});

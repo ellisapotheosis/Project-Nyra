@@ -56,11 +56,18 @@ try {
         page.on("response", response => { if (localAsset(response.request()) && response.status() >= 400) failedAssets.push(response.url()); });
         await context.route("**/*", route => route.request().url().startsWith(origin + "/") ? route.continue() : route.abort());
         await page.goto(origin + "/", { waitUntil: "networkidle" });
-        if (javaScriptEnabled) {
-          // FlickeringGrid sets canvas backing dimensions in its mounted React effect.
-          // Server HTML alone retains the browser default 300x150 canvas.
-          await expect(page.locator("canvas.fixed.inset-0")).toHaveJSProperty("width", width);
-          await expect(page.locator("canvas.fixed.inset-0")).toHaveJSProperty("height", 900);
+        await expect(page.locator("canvas")).toHaveCount(0);
+        await expect(page.locator(".nyra-dot-grid")).toHaveCount(0);
+        await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+        const logo = page.locator(".rh-footer-brand img");
+        await expect(page.locator(".rh-brand")).toHaveText("RATEHUNTER");
+        const portrait = page.locator(".rh-portrait img");
+        await expect(logo).toHaveJSProperty("complete", true);
+        await expect(portrait).toHaveJSProperty("complete", true);
+        assert.ok(await logo.evaluate(el => el.naturalWidth > 0), "Logo did not decode");
+        assert.ok(await portrait.evaluate(el => el.naturalWidth > 0), "Portrait did not decode");
+        for (const number of await page.locator(".rh-index").all()) {
+          assert.equal(await number.evaluate(el => getComputedStyle(el).whiteSpace), "nowrap", "Conversation number may wrap");
         }
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("HUNT FOR THE RIGHT LOAN");
         const firstCall = page.getByRole("region", { name: "What to have ready for a first call" });
@@ -73,7 +80,12 @@ try {
         await expect(page.locator("#quote").getByRole("link", { name: "Email Ellis" })).toHaveAttribute("href", "mailto:Ellisandersen@ratehunter.net");
         const privacy = page.locator("#quote").getByText(/do not send loan documents/);
         await expect(privacy).toBeVisible();
-        const keyContent = [page.getByRole("heading", { level: 1 }), firstCall, privacy];
+        const keyContent = [
+          page.getByRole("heading", { level: 1 }), firstCall, privacy,
+          ...await page.locator(".rh-topics h2, .rh-topics p, .rh-services h3, .rh-services p, .rh-steps h3, .rh-steps p, .rh-checklist h3, .rh-checklist p, .rh-footer a").all(),
+          page.getByRole("heading", { name: "Mortgage Solutions" }),
+          page.getByRole("heading", { name: "The RateHunter Process" }),
+        ];
         for (const element of keyContent) {
           assert.equal(await element.evaluate(el => {
             for (let node = el; node; node = node.parentElement) {
@@ -92,8 +104,16 @@ try {
         await expect(learnMore).toBeFocused();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(origin + "/#services");
+        if (javaScriptEnabled) {
+          await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Services" })).toHaveAttribute("aria-current", "location");
+        }
+        await expect(page.getByRole("heading", { name: "Mortgage Solutions" })).toBeVisible();
         assert.deepEqual(errors, [], "Unexpected browser errors");
         assert.deepEqual(failedAssets, [], "Failed same-origin script or stylesheet");
+        if (process.env.NYRA_SMOKE_SCREENSHOTS) {
+          await page.goto(origin + "/", { waitUntil: "networkidle" });
+          await page.screenshot({ path: resolve(process.env.NYRA_SMOKE_SCREENSHOTS, "ratehunter-" + width + "-" + (javaScriptEnabled ? "js" : "static") + ".png"), fullPage: true });
+        }
         console.log("RateHunter classic " + width + "px, JS " + (javaScriptEnabled ? "on" : "off") + ": trust copy, visible contact, keyboard and layout passed");
       } finally { await context.close(); }
     }
