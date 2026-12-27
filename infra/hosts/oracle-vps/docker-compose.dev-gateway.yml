@@ -1,0 +1,62 @@
+# Independent, opt-in Oracle DEV canary. No active AIO or CRM volumes/networks.
+# Render with tools/dev_gateway.py before the first approved fresh DB start.
+name: nyra-aio-dev-gateway
+x-runtime: &runtime
+  restart: "no"
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+services:
+  gateway-db:
+    <<: *runtime
+    image: docker.io/library/postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    environment:
+      POSTGRES_USER: nyra_gateway
+      POSTGRES_DB: nyra_gateway
+      POSTGRES_PASSWORD: ${NYRA_DEV_DB_PASSWORD:?Run private init and check}
+    networks: [gateway-db-private]
+    volumes: [gateway-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nyra_gateway", "-d", "nyra_gateway", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+    cpus: 0.5
+  model-gateway:
+    <<: *runtime
+    image: ghcr.io/berriai/litellm@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
+    command: ["--config", "/app/nyra-dev-litellm.yaml", "--host", "0.0.0.0", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${NYRA_DEV_MASTER_KEY:?Run private init and check}
+      LITELLM_SALT_KEY: ${NYRA_DEV_SALT_KEY:?Run private init and check}
+      DATABASE_URL: postgresql://nyra_gateway:${NYRA_DEV_DB_PASSWORD:?Run private init and check}@gateway-db:5432/nyra_gateway
+      NYRA_AIO_WORKER_API_BASE: ${NYRA_AIO_WORKER_API_BASE:?Set verified worker HTTPS tailnet endpoint}
+      NYRA_AIO_EDGE_TOKEN: ${NYRA_AIO_EDGE_TOKEN:?Set existing worker token privately}
+      OPENROUTER_API_KEY: ${NYRA_DEV_OR_FREE_KEY:-}
+      LITELLM_TELEMETRY: "False"
+      STORE_MODEL_IN_DB: "False"
+    ports: ["127.0.0.1:14001:4000"]
+    volumes:
+      - type: bind
+        source: ./.env.dev-gateway-config.local
+        target: /app/nyra-dev-litellm.yaml
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [gateway-db-private, gateway-egress]
+    depends_on:
+      gateway-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import Request, urlopen; import os; req=Request('http://127.0.0.1:4000/health/liveliness', headers={'Authorization': 'Bearer '+os.environ['LITELLM_MASTER_KEY']}); urlopen(req, timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    mem_limit: 4g
+    cpus: 1.5
+networks:
+  gateway-db-private: {internal: true}
+  gateway-egress: {}
+volumes:
+  gateway-db: {}

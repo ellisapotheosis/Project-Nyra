@@ -1,0 +1,26 @@
+# Copy only after approval into a NEW operator-owned CODEX_HOME profile.
+# Login with native Codex in that home; never copy/read its auth.json.
+model_provider = "litellm_subscription"
+approval_policy = "on-request"
+sandbox_mode = "read-only"
+web_search = "disabled"
+
+[model_providers.litellm_subscription]
+name = "Nyra dev canary (owner's ChatGPT subscription)"
+base_url = "http://127.0.0.1:14001/backend-api/codex"
+wire_api = "responses"
+supports_websockets = false
+requires_openai_auth = true
+env_http_headers = { "x-litellm-api-key" = "LITELLM_API_KEY" }
+
+[shell_environment_policy]
+inherit = "none"
+
+[features]
+apps = false
+plugins = false
+computer_use = false
+
+[agents]
+max_concurrent_threads_per_session = 2
+max_depth = 1

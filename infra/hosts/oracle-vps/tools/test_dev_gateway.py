@@ -1,0 +1,122 @@
+"""Synthetic offline tests for the isolated gateway candidate."""
+
+import json
+import unittest
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
+import os
+import stat
+
+from dev_gateway import build_config, parse_env, validate_env, create_new, read_env
+
+ROOT = Path(__file__).resolve().parents[1]
+SYNTHETIC = {
+    "NYRA_DEV_MODE": "local",
+    "NYRA_DEV_MASTER_KEY": "sk-" + "a" * 64,
+    "NYRA_DEV_SALT_KEY": "b" * 64,
+    "NYRA_DEV_DB_PASSWORD": "c" * 64,
+    "NYRA_AIO_WORKER_FQDN": "worker-rtx5090.example.ts.net",
+    "NYRA_AIO_WORKER_API_BASE": "https://worker-rtx5090.example.ts.net/v1",
+    "NYRA_AIO_WORKER_MODEL": "openai/qwen3.8:27b",
+    "NYRA_AIO_EDGE_TOKEN": "d" * 64,
+    "NYRA_DEV_OR_FREE_MODEL": "",
+    "NYRA_DEV_OR_FREE_KEY": "",
+    "NYRA_DEV_OR_FREE_ACCOUNT_ATTESTATION": "",
+}
+
+
+class DevGatewayTests(unittest.TestCase):
+    def test_local_only_default(self):
+        config = build_config(SYNTHETIC)
+        self.assertEqual([m["model_name"] for m in config["model_list"]], ["nyra-local"])
+        self.assertEqual(config["router_settings"]["num_retries"], 0)
+        self.assertEqual(config["router_settings"]["fallbacks"], [])
+        self.assertFalse(config["general_settings"]["allow_client_side_credentials"])
+        self.assertFalse(config["general_settings"]["allow_requests_on_db_unavailable"])
+        self.assertFalse(config["general_settings"]["store_prompts_in_spend_logs"])
+        self.assertTrue(config["general_settings"]["require_key_mcp_access_defined"])
+        self.assertEqual(config["mcp_servers"], {})
+        output = json.dumps(config)
+        for field in ("NYRA_DEV_MASTER_KEY", "NYRA_DEV_SALT_KEY", "NYRA_DEV_DB_PASSWORD", "NYRA_AIO_EDGE_TOKEN"):
+            self.assertNotIn(SYNTHETIC[field], output)
+
+    def test_subscription_native_catalog(self):
+        config = build_config({**SYNTHETIC, "NYRA_DEV_MODE": "subscription"})
+        self.assertEqual([m["model_name"] for m in config["model_list"]], [
+            "nyra-local", "chatgpt/gpt-*", "chatgpt/codex-*",
+        ])
+        for m in config["model_list"][1:]:
+            self.assertEqual(m["model_name"], m["litellm_params"]["model"])
+            self.assertEqual(m["model_info"]["mode"], "responses")
+            self.assertNotIn("api_key", m["litellm_params"])
+
+    def test_free_lane_is_explicit_and_only_free(self):
+        env = {**SYNTHETIC, "NYRA_DEV_MODE":"subscription-free",
+               "NYRA_DEV_OR_FREE_MODEL":"example/example-model:free",
+               "NYRA_DEV_OR_FREE_KEY":"sk-or-v1-" + "e" * 64,
+               "NYRA_DEV_OR_FREE_ACCOUNT_ATTESTATION":"free-only-no-credit-no-autotopup-no-byok"}
+        config = build_config(env)
+        self.assertEqual(config["model_list"][-1]["model_name"], "nyra-free")
+        self.assertEqual(config["model_list"][-1]["litellm_params"]["model"], "openrouter/example/example-model:free")
+        self.assertEqual(config["model_list"][-1]["litellm_params"]["api_key"], "os.environ/OPENROUTER_API_KEY")
+        self.assertNotIn(env["NYRA_DEV_OR_FREE_KEY"], json.dumps(config))
+        self.assertEqual(config["router_settings"]["fallbacks"], [])
+        for invalid in ("openrouter/auto", "openrouter/free", "example/example-model", "example/model:free:floor", "example/*:free", "http://example/model:free"):
+            with self.subTest(model=invalid), self.assertRaises(ValueError):
+                build_config({**env, "NYRA_DEV_OR_FREE_MODEL":invalid})
+        for field in ("NYRA_DEV_OR_FREE_KEY", "NYRA_DEV_OR_FREE_ACCOUNT_ATTESTATION"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                build_config({**env, field:""})
+        with self.assertRaises(ValueError):
+            build_config({**env, "NYRA_DEV_MODE":"local"})
+
+    def test_worker_requires_exact_https_tailnet_endpoint(self):
+        for url in ("http://worker-rtx5090.example.ts.net/v1", "https://openrouter.ai/v1",
+                    "https://worker-rtx5090.example.ts.net@evil.example/v1",
+                    "https://worker-rtx5090.example.ts.net/v1?query=1",
+                    "https://worker-rtx5090.example.ts.net:444/v1",
+                    "https://worker-rtx5090.example.ts.net/v1/"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                build_config({**SYNTHETIC, "NYRA_AIO_WORKER_API_BASE":url})
+        for model in ("openai/gpt-*", "openrouter/auto", "openai/http://example", "openai/qwen.."):
+            with self.subTest(model=model), self.assertRaises(ValueError):
+                build_config({**SYNTHETIC, "NYRA_AIO_WORKER_MODEL":model})
+
+    def test_bad_mode_placeholder_duplicate_credentials_rejected(self):
+        for name,value in (("NYRA_DEV_MODE","production"), ("NYRA_DEV_MASTER_KEY","sk-change-me"),
+                           ("NYRA_DEV_DB_PASSWORD","bad:password"), ("NYRA_DEV_SALT_KEY","c"*64),
+                           ("NYRA_AIO_EDGE_TOKEN","")):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                validate_env({**SYNTHETIC,name:value})
+        with self.assertRaises(ValueError):
+            validate_env({**SYNTHETIC,"OPENAI_API_KEY":"not-allowed"})
+
+    def test_private_files_refuse_overwrite_symlink_and_world_read(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("dev_gateway.ensure_ignored"):
+            dest = Path(tmp) / "candidate"
+            content = "\n".join(f"{k}={v}" for k, v in SYNTHETIC.items())
+            create_new(dest, content, 0o600)
+            self.assertEqual(stat.S_IMODE(dest.stat().st_mode), 0o600)
+            self.assertEqual(read_env(dest), SYNTHETIC)
+            with self.assertRaises(FileExistsError):
+                create_new(dest, "not overwritten", 0o600)
+            wrong = Path(tmp) / "link"
+            wrong.symlink_to(dest)
+            with self.assertRaises(OSError):
+                read_env(wrong)
+            with self.assertRaises(FileExistsError):
+                create_new(wrong, "not overwritten", 0o600)
+            os.chmod(dest, 0o644)
+            with self.assertRaises(ValueError):
+                read_env(dest)
+
+    def test_parse_env_no_shell_exec_or_duplicate(self):
+        self.assertEqual(parse_env("# synthetic\n" + "\n".join(k+"="+v for k,v in SYNTHETIC.items())), SYNTHETIC)
+        for bad in ("x=$(echo bad)", "NYRA_DEV_MODE=local\nNYRA_DEV_MODE=local",
+                    "NYRA_DEV_MODE='local'", "export NYRA_DEV_MODE=local"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                parse_env(bad)
+
+if __name__ == "__main__":
+    unittest.main()
