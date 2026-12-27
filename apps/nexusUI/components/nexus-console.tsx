@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { parseGatewayStatus } from "@/lib/gateway-display";
+import { operationsPlan } from "@/lib/operations-plan";
 import {
   Activity,
   ArrowUpRight,
@@ -41,6 +42,7 @@ type ProbeRecord = {
 const sections = [
   { id: "overview", label: "Overview", icon: Gauge },
   { id: "router", label: "Router", icon: Network },
+  { id: "operations", label: "Agent operations", icon: Bot },
   { id: "observability", label: "Observability", icon: Activity },
   { id: "workers", label: "Workers", icon: MonitorSmartphone },
   { id: "integrations", label: "Integrations", icon: Database },
@@ -447,6 +449,55 @@ export function NexusConsole() {
                   </div>
                 ))}
               </div>
+            </Card>
+          </section>
+        ) : null}
+
+        {activeSection === "operations" ? (
+          <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+            <Card
+              title="Agent operations"
+              icon={Bot}
+              description="Not a live agent dashboard. Intended two-host operating plan; no agent or host is marked connected until independently verified."
+            >
+              <div className="grid gap-3 md:grid-cols-2">
+                {operationsPlan.map((item) => (
+                  <article key={item.id} className="min-w-0 rounded-xl border border-border/60 bg-background/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-base font-semibold">{item.name}</h3>
+                      <span className={`rounded-full border px-3 py-1 text-xs ${badgeClass(item.state)}`}>
+                        {item.state}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm font-medium text-cyan-100">{item.role}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{item.placement}</p>
+                    <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.boundary}</p>
+                    <p className="mt-4 border-t border-border/50 pt-3 text-xs leading-5 text-muted-foreground">
+                      <span className="font-medium text-foreground">Acceptance gate: </span>{item.acceptance}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </Card>
+            <Card title="Activation sequence" icon={ShieldCheck} description="Use each tool's authenticated private interface for real controls. This view cannot issue commands or change policies.">
+              <ol className="space-y-3 text-sm text-muted-foreground">
+                {[
+                  "Read-only host and GPU preflight.",
+                  "Local inference and worker restart/offline behavior.",
+                  "Isolated gateway with scoped credentials and denied paid/private fallback tests.",
+                  "Codex delegation and Orca supervision with synthetic tasks.",
+                  "OpenClaw pairing and explicit tool approval tests.",
+                  "Local Nyra asset pipeline and mobile GLB acceptance.",
+                ].map((step, index) => (
+                  <li key={step} className="flex gap-3 rounded-lg border border-border/60 bg-background/60 p-3">
+                    <span className="font-mono text-cyan-200">{String(index + 1).padStart(2, "0")}</span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-5 rounded-lg border border-amber-400/30 bg-amber-400/10 p-4 text-sm leading-6 text-amber-100">
+                Private workloads pause when the worker disconnects. Sanitized public workloads require a verified zero-cost route.
+              </p>
             </Card>
           </section>
         ) : null}
