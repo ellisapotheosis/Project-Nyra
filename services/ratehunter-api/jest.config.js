@@ -1,16 +1,12 @@
 module.exports = {
-  preset: 'ts-jest',
+  // TypeScript 7 emits CommonJS via tsc; ts-jest expects the TS 5 compiler API.
   testEnvironment: 'node',
-  roots: ['<rootDir>/tests', '<rootDir>/src'],
-  testMatch: ['**/__tests__/**/*.ts', '**/?(*.)+(spec|test).ts'],
-  transform: {
-    '^.+\\.ts$': 'ts-jest',
-  },
+  roots: ['<rootDir>/.test-build/tests', '<rootDir>/.test-build/src'],
+  testMatch: ['**/__tests__/**/*.js', '**/?(*.)+(spec|test).js'],
   collectCoverageFrom: [
-    'src/**/*.ts',
-    '!src/**/*.d.ts',
-    '!src/types/**',
-    '!src/server.ts',
+    '.test-build/src/**/*.js',
+    '!.test-build/src/types/**',
+    '!.test-build/src/server.js',
   ],
   coverageThreshold: {
     global: {
@@ -22,8 +18,8 @@ module.exports = {
   },
   coverageDirectory: 'coverage',
   verbose: true,
-  setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
+  setupFilesAfterEnv: ['<rootDir>/.test-build/tests/setup.js'],
   moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/src/$1',
+    '^@/(.*)$': '<rootDir>/.test-build/src/$1',
   },
 };

@@ -77,6 +77,23 @@ describe('DocxCampaignParser', () => {
       expect(campaign.steps[2].day).toBe(3);
     });
 
+    it('preserves day-prefixed message text without inheriting a previous channel', () => {
+      const campaign = parser.parseText(`Campaign Day 1-3
+Day 1
+SMS Time: instant
+Day 1 message
+Day 2:
+This is not an SMS step
+Day 3
+Email Time: 10 mins
+Day 3 message`);
+      expect(campaign.id).toBe('campaign_day_1_3');
+      expect(campaign.steps.map(({ day, channel, body }) => ({ day, channel, body }))).toEqual([
+        { day: 1, channel: 'sms', body: 'Day 1 message' },
+        { day: 3, channel: 'email', body: 'Day 3 message' }
+      ]);
+    });
+
     it('should handle voicemail channel', () => {
       const text = `
         Day 1
@@ -100,7 +117,7 @@ describe('DocxCampaignParser', () => {
   describe('extractCampaignName', () => {
     it('should extract campaign names', () => {
       const lines = ['Campaign Day 1-5', 'Content'];
-      expect(parser.extractCampaignName(lines)).toBe('Campaign Day 1 5');
+      expect(parser.extractCampaignName(lines)).toBe('Campaign Day 1-5');
 
       const lines2 = ['Day 1-5', 'Content'];
       expect(parser.extractCampaignName(lines2)).toContain('Campaign Day 1-5');
