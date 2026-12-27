@@ -14,7 +14,8 @@
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
     "framer-motion": "^10.18.0",
-    "lucide-react": "^0.469.0"
+    "lucide-react": "^0.469.0",
+    "three": "0.185.1"
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "1.21.2",
@@ -26,6 +27,7 @@
     "@tailwindcss/postcss": "^4.0.0",
     "eslint": "^9",
     "eslint-config-next": "^15.0.0",
-    "wrangler": "4.177.0"
+    "wrangler": "4.177.0",
+    "@types/three": "0.185.1"
   }
 }
