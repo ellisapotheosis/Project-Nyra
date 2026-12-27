@@ -1,14 +1,21 @@
-# Campaign Engine (FastAPI)
+# Campaign Engine (retained FastAPI service)
 
-Loads Campaign DSL JSON and provides:
-- listing campaigns
-- rendering message templates with variables
-- producing n8n payloads for execution
+**Status: historical implementation; not included in the canonical two-host AIO stack. Do not expose this service or start it as a production borrower-facing endpoint.**
 
-This service intentionally does NOT send SMS/email directly — it delegates to n8n so you keep deterministic workflows and easy integration.
+The current Python service registers campaign trigger/pause/resume, status, template and message-send routes. Contrary to the old README, its implementation can also call Twilio and SendGrid directly. Authentication, tenant isolation, affirmative consent, quiet hours, duplicate/retry behavior and data handling must be independently verified before any real campaign or outreach. The repository's newer broker and lead-intake paths intentionally remain disabled until their private backend is qualified.
 
-## Run
+Use the [canonical AIO runbook](../../infra/hosts/worker-rtx5090-aio/APOTHEOSIS.md) for deployment. No provider credentials or production communications are needed for these dependency checks.
+
+## Offline compatibility checks
+
+In an isolated Python environment:
+
 ```bash
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 9020
+python -m pip install --only-binary=:all: -r requirements.txt
+python -m pip check
+python -m pytest -q tests
 ```
+
+The tests examine route registration without starting the application, connecting to databases, sending messages, or calling providers. They are not an authentication or campaign acceptance test.
+
+The unused python-jose dependency was removed because [GHSA-3qf3-8w2g-rqmx](https://github.com/advisories/GHSA-3qf3-8w2g-rqmx) has no patched release. The earlier documentation, dependency manifest and obsolete test are preserved in `docs/archive/repo-history/20261225-retained-python-services`.

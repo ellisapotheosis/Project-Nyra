@@ -1,31 +1,13 @@
-# Compose Source Of Truth
+# Compose source of truth
 
-All live Docker Compose stacks for Project Nyra must live under:
+The active temporary host definitions are under `infra/hosts/oracle-vps/` and
+`infra/hosts/worker-rtx5090/`. Use each host's `docker-compose.aio.yml`.
+`infra/hosts/worker-rtx5090-aio/` includes those files without duplicating
+services. All other host definitions are under `infra/hosts/_archive/`, whose
+Compose files are retained for reference, never selected by AIO. Shared
+templates are not independently runnable stacks.
 
-```text
-infra/hosts/<host-name>/
-```
-
-Examples:
-
-```text
-infra/hosts/oracle-vps/docker-compose.yml
-infra/hosts/orchestrator/docker-compose.yml
-infra/hosts/worker-rtx5090/docker-compose.yml
-```
-
-Do not use `infra/deploy`, `infra/compose`, `infra/stacks`, `infra/workers`, `infra/homeassistant`, `infra/cleanup_archive`, or `infra/ingest` as live Compose sources. Historical files in those folders must not retain `.yml` or `.yaml` Compose filenames.
-
-Run this check before touching infrastructure:
-
-```bash
-bash scripts/infra/assert-compose-source-of-truth.sh
-```
-
-Current Nexus/LiteLLM placement:
-
-```text
-infra/hosts/oracle-vps/docker-compose.yml
-```
-
-The orchestrator may run `docker-compose.bitnet.yml` for CPU BitNet testing, but that does not make orchestrator the canonical Nexus or LiteLLM host.
+See the [two-host runbook](hosts/README.md). For an offline check run
+`bash scripts/ci/validate-infra.sh` with Docker Compose available. Compose
+files outside a host subdirectory of `infra/hosts/` remain a source-boundary
+violation. A passing render does not start or verify actual hosts.

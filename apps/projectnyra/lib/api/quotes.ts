@@ -1,5 +1,4 @@
 import { createClient } from "./base";
-import { serviceConfig } from "./config";
 
 export type LoanType = "conventional" | "fha" | "va" | "usda";
 
@@ -94,16 +93,10 @@ export interface CanonicalQuoteResponse {
 /**
  * Quote API Client (Deterministic Mortgage Math - Python/FastAPI)
  */
-const QUOTE_API_URL =
-  typeof window === "undefined" ? serviceConfig.quoteApiUrl || "http://localhost:7070" : "";
-const QUOTE_API_SECRET = typeof window === "undefined" ? serviceConfig.quoteApiSecret : "";
-const isBrowser = typeof window !== "undefined";
-const quotePath = (path: string) => (isBrowser ? `/api${path}` : path);
-
-const client = createClient({
-  baseUrl: QUOTE_API_URL,
-  apiKey: QUOTE_API_SECRET,
-});
+// Browser and server rendering use only the app route contract. No
+// service endpoint or secret is read by this shared UI adapter.
+const quotePath = (path: string) => `/api${path}`;
+const client = createClient({ baseUrl: "" });
 
 export const quoteApi = {
   /**

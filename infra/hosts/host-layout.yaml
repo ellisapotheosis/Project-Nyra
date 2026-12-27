@@ -1,91 +1,27 @@
-version: 3
-purpose: Canonical host split for Project Nyra orchestration
-infra_structure_doc: infra/CLAUDE.md
-
-bootstrap_order:
-  - oracle-vps
-  - orchestrator
-  - worker-hosts
-
-# Canonical infra/ categories (do not create top-level dirs outside these):
-#   hosts/      — docker-compose files per host
-#   images/     — Dockerfiles and build contexts
-#   configs/    — service runtime configs
-#   scripts/    — operational scripts
-#   env/        — environment / secret files
-#   docs/       — infrastructure documentation
-#   cloudflare/ — Cloudflare IaC
-
-host_constraints:
-  orchestrator:
-    resources:
-      ram_gb: 16
-    policy:
-      - Keep latency-sensitive UI/API routing local (gateway, router, Open WebUI/OpenClaw UI).
-      - Keep write-heavy orchestration control loops local.
-  oracle-vps:
-    resources:
-      ocpu: 4
-      ram_gb: 24
-      storage_gb: 200
-    policy:
-      - Prefer internet-facing and durable/stateful services (CRM, database replicas, backups, async automations).
-      - Avoid GPU-bound and ultra-low-latency interactive control loops.
-
-hosts:
-  orchestrator:
-    owner: control-plane
-    compose_files:
-      - infra/hosts/orchestrator/docker-compose.yml
-      - infra/hosts/orchestrator/docker-compose.cloudflared.yml
-      - infra/hosts/orchestrator/docker-compose.observability.yml
-      - infra/hosts/orchestrator/docker-compose.clawteam.yml
-      - infra/hosts/orchestrator/docker-compose.bitnet.yml
-      - infra/hosts/orchestrator/portainer-mesh/docker-compose.portainer.orchestrator.yml
-    env_files:
-      - .env
-
-  worker-hosts:
-    owner: gpu-workers
-    nodes:
-      worker-rtx5090:
-        vram_gb: 32
-        role: primary-vllm
-        compose_files:
-          - infra/hosts/worker-rtx5090/docker-compose.yml
-          - infra/hosts/worker-rtx5090/docker-compose.worker-5090.yml
-          - infra/hosts/worker-rtx5090/docker-compose.gpu.yml
-          - infra/hosts/worker-rtx5090/docker-compose.clawteam.yml
-          - infra/hosts/worker-rtx5090/docker-compose.nerve.yml
-      worker-rtx3090ti:
-        vram_gb: 24
-        role: secondary-vllm
-        compose_files:
-          - infra/hosts/worker-rtx3090ti/docker-compose.yml
-          - infra/hosts/worker-rtx3090ti/docker-compose.worker-3090.yml
-          - infra/hosts/worker-rtx3090ti/docker-compose.gpu.yml
-          - infra/hosts/worker-rtx3090ti/docker-compose.clawteam.yml
-          - infra/hosts/worker-rtx3090ti/docker-compose.nerve.yml
-      worker-rtx3060:
-        vram_gb: 12
-        role: ollama-inference
-        compose_files:
-          - infra/hosts/worker-rtx3060/docker-compose.yml
-          - infra/hosts/worker-rtx3060/docker-compose.worker-3060.yml
-          - infra/hosts/worker-rtx3060/docker-compose.gpu.yml
-          - infra/hosts/worker-rtx3060/docker-compose.clawteam.yml
-
-  oracle-vps:
-    owner: cloud
-    compose_files:
-      - infra/hosts/oracle-vps/docker-compose.yml
-      - infra/hosts/oracle-vps/docker-compose.oracle.yml
-      - infra/hosts/oracle-vps/docker-compose.memory.yml
-      - infra/hosts/oracle-vps/docker-compose.apps.yml
-      - infra/hosts/oracle-vps/docker-compose.forgejo.yml
-      - infra/hosts/oracle-vps/docker-compose.letta-mcp.yml
-      - infra/hosts/oracle-vps/docker-compose.clawteam.yml
-      - infra/hosts/oracle-vps/docker-compose.activepieces-mcp.yml
-    optional_overlays:
-      - infra/hosts/oracle-vps/docker-compose.memory-extra.yml
-      - infra/hosts/oracle-vps/docker-compose.restoration.yml
+{
+  "version": 4,
+  "purpose": "Staged temporary AIO split, not a live inventory",
+  "bootstrap_order": ["worker-rtx5090", "oracle-vps"],
+  "hosts": {
+    "worker-rtx5090": {
+      "owner": "compute",
+      "project": "nyra-aio-worker",
+      "vram_gib_reported": 24,
+      "compose_files": ["infra/hosts/worker-rtx5090/docker-compose.aio.yml"],
+      "compatibility_file": "infra/hosts/worker-rtx5090-aio/docker-compose.worker.yml"
+    },
+    "oracle-vps": {
+      "owner": "control-plane",
+      "project": "nyra-aio-oracle",
+      "ocpu_reported": 4,
+      "ram_gib_reported": 24,
+      "compose_files": ["infra/hosts/oracle-vps/docker-compose.aio.yml"],
+      "compatibility_file": "infra/hosts/worker-rtx5090-aio/docker-compose.oracle-vps.yml"
+    }
+  },
+  "archive": {
+    "path": "infra/hosts/_archive",
+    "archived": ["orchestrator", "worker-rtx3090ti"],
+    "already_absent": ["worker-rtx3060"]
+  }
+}

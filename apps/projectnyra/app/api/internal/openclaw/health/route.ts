@@ -1,27 +1,9 @@
 import { NextResponse } from "next/server";
 
-const OPENCLAW_BASE_URL =
-  process.env.OPENCLAW_PUBLIC_BASE_URL || "http://localhost:3401";
-
+// This is a feature-readiness response, not an upstream network health probe.
 export async function GET() {
-  try {
-    const response = await fetch(`${OPENCLAW_BASE_URL}/health`, {
-      cache: "no-store",
-    });
-    const body = await response.text();
-
-    return NextResponse.json({
-      body,
-      ok: response.ok,
-      status: response.status,
-    });
-  } catch (error) {
-    return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : "Health probe failed",
-        ok: false,
-      },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json(
+    { ok: false, status: "not_verified", code: "PRIVATE_ASSISTANT_UNAVAILABLE" },
+    { status: 503, headers: { "Cache-Control": "no-store" } },
+  );
 }

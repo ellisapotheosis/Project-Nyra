@@ -26,6 +26,9 @@ updates:
     directory: "/"
     exclude-paths:
       - "apps/twenty-crm/**"
+      - "docs/archive/**"
+      - "infra/hosts/_archive/**"
+      - "scripts/ingestion/**"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -41,6 +44,25 @@ updates:
       include: "scope"
     groups:
       npm-root:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # npm - Standalone ingestion (separate locked package; not a workspace importer)
+  - package-ecosystem: "npm"
+    directory: "/scripts/ingestion"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "npm"
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    groups:
+      ingestion:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
@@ -143,6 +165,9 @@ updates:
   # Docker images
   - package-ecosystem: "docker"
     directory: "/"
+    exclude-paths:
+      - "docs/archive/**"
+      - "infra/hosts/_archive/**"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -164,6 +189,9 @@ updates:
   # Python dependencies
   - package-ecosystem: "pip"
     directory: "/"
+    exclude-paths:
+      - "docs/archive/**"
+      - "infra/hosts/_archive/**"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -185,6 +213,9 @@ updates:
   # Go modules (if present)
   - package-ecosystem: "gomod"
     directory: "/"
+    exclude-paths:
+      - "docs/archive/**"
+      - "infra/hosts/_archive/**"
     schedule:
       interval: "weekly"
       day: "monday"

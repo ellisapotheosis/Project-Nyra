@@ -20,6 +20,7 @@ interface QuoteComparisonGridProps {
   data: ComparisonResponse;
   onApprove: (loanType: LoanType) => void;
   isApproving?: boolean;
+  approvalAvailable?: boolean;
 }
 
 function currency(value: number) {
@@ -34,6 +35,7 @@ export function QuoteComparisonGrid({
   data,
   onApprove,
   isApproving,
+  approvalAvailable = false,
 }: QuoteComparisonGridProps) {
   const loanTypes: LoanType[] = ["conventional", "fha", "va", "usda"];
 
@@ -85,7 +87,7 @@ export function QuoteComparisonGrid({
                     : "N/A"}
                 </CardTitle>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                  Monthly PITI
+                  Illustrative monthly P&I
                 </p>
               </CardHeader>
 
@@ -93,10 +95,10 @@ export function QuoteComparisonGrid({
                 {!result.available ? (
                   <div className="py-8 text-center space-y-2">
                     <p className="text-xs font-bold text-red-600 uppercase">
-                      Ineligible
+                      Outside sample assumptions
                     </p>
                     <p className="text-[10px] text-slate-500 italic px-4 leading-relaxed">
-                      {result.error || "Does not meet program guidelines"}
+                      {result.error || "Outside illustrative assumptions"}
                     </p>
                   </div>
                 ) : (
@@ -155,14 +157,14 @@ export function QuoteComparisonGrid({
                       <Button
                         onClick={() => onApprove(type)}
                         className="w-full bg-blue-600 hover:bg-blue-700 h-11 rounded-xl font-bold shadow-lg shadow-blue-100"
-                        disabled={isApproving}
+                        disabled={!approvalAvailable || isApproving}
                       >
                         {isApproving ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <Send className="mr-2 h-4 w-4" />
                         )}
-                        Approve & Send
+                        {approvalAvailable ? "Approve & Send" : "Approval unavailable"}
                       </Button>
                     </div>
                   </>
@@ -217,7 +219,7 @@ export function QuoteComparisonGrid({
                   isBoolean
                 />
                 <LedgerRow
-                  label="Monthly PITI"
+                  label="Illustrative monthly P&I"
                   data={data}
                   field="monthly_payment"
                   isCurrency

@@ -21,9 +21,7 @@ manifest() {
   cat <<'EOF'
 /hosts/oracle-vps|infra/hosts/oracle-vps/.env.agent-vault
 /hosts/oracle-vps|infra/hosts/oracle-vps/.env.oracle
-/hosts/orchestrator|infra/hosts/orchestrator/.env
 /hosts/worker-rtx5090|infra/hosts/worker-rtx5090/.env
-/hosts/worker-rtx3090ti|infra/hosts/worker-rtx3090ti/.env
 /apps/projectnyra|apps/projectnyra/.env.local
 /apps/projectnyra|apps/projectnyra/.env.production
 /apps/projectnyra|apps/projectnyra/.env.example

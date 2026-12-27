@@ -1,3 +1,5 @@
+import { brokerOwnerAuthorization } from "@/lib/broker-browser-session";
+
 /**
  * Base API client for Project Nyra services.
  * Handles headers, error management, and typed responses.
@@ -34,7 +36,7 @@ export async function request<T>(
 
   const headers = new Headers(init?.headers);
 
-  if (options.apiKey) {
+  if (options.apiKey && typeof window === "undefined") {
     headers.set(options.apiKeyHeader ?? "x-api-key", options.apiKey);
   }
 
@@ -42,9 +44,14 @@ export async function request<T>(
     headers.set("Content-Type", "application/json");
   }
 
+  const ownerAuthorization = typeof window !== "undefined"
+    ? await brokerOwnerAuthorization(url, init?.method ?? "GET")
+    : null;
+  if (ownerAuthorization) headers.set("Authorization",ownerAuthorization);
   const response = await fetch(url, {
     ...init,
     headers,
+    ...(ownerAuthorization ? {redirect:"error",cache:"no-store"} as const : {}),
   });
 
   if (!response.ok) {

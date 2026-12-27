@@ -1,0 +1,40 @@
+name: Validate optional LiteLLM Python compatibility
+
+on:
+  pull_request:
+    paths:
+      - 'services/litellm-proxy/requirements.txt'
+      - 'services/litellm-proxy/scripts/audit-resolution.py'
+      - '.github/workflows/litellm-python-compatibility.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/litellm-proxy/requirements.txt'
+      - 'services/litellm-proxy/scripts/audit-resolution.py'
+      - '.github/workflows/litellm-python-compatibility.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Resolve public wheels without installing or running the proxy
+        env:
+          PIP_CONFIG_FILE: /dev/null
+        run: |
+          python -m pip install --dry-run --ignore-installed --only-binary=:all: \
+            --index-url https://pypi.org/simple --disable-pip-version-check \
+            -r services/litellm-proxy/requirements.txt \
+            --report "$RUNNER_TEMP/nyra-litellm-resolution.json"
+      - name: Check exact resolved package versions against OSV
+        run: python services/litellm-proxy/scripts/audit-resolution.py "$RUNNER_TEMP/nyra-litellm-resolution.json"

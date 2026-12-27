@@ -28,12 +28,15 @@ export default function QuotesPage() {
   const approveApi = useApi(crmApi.approveQuote);
 
   useEffect(() => {
-    loanTypesApi.execute();
+    void loanTypesApi.execute().catch(() => {});
   }, []);
 
   const handleRunComparison = (data: any) => {
     setNotice(null);
-    comparisonApi.execute(data);
+    // Only arithmetic inputs belong in the isolated synthetic preview request.
+    const { property_value, loan_amount, annual_interest_rate, term_years, credit_score } = data;
+    void comparisonApi.execute({ property_value, loan_amount, annual_interest_rate, term_years, credit_score })
+      .catch(() => setNotice({ type: "error", message: "Preview comparison unavailable. No quote was generated." }));
   };
 
   const handleApprove = async (loanType: LoanType) => {
@@ -63,12 +66,12 @@ export default function QuotesPage() {
             Quote Desk
           </h1>
           <p className="mt-2 text-slate-500">
-            Deterministic Rate Comparison Engine
+            Synthetic mortgage scenario preview
           </p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-700 font-medium">
           <WifiOff className="size-4" />
-          Offline Mode: Using base program parameters
+          Illustrative arithmetic only; not an executable quote
         </div>
       </div>
       {notice && (
@@ -110,13 +113,13 @@ export default function QuotesPage() {
           <Card className="shadow-sm border-slate-200">
             <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
               <CardTitle className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                Available Programs
+                Illustrative programs
               </CardTitle>
               <Badge
                 variant="outline"
                 className="bg-slate-50 text-slate-500 border-slate-200 text-[10px]"
               >
-                REAL-TIME
+                SAMPLE ONLY
               </Badge>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -140,10 +143,10 @@ export default function QuotesPage() {
                             {product.name}
                           </p>
                           <p className="text-[10px] text-slate-500">
-                            Max {product.max_ltv}% LTV
+                            Sample {product.max_ltv}% LTV
                           </p>
                         </div>
-                        <div className="h-2 w-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]" />
+                        <div className="h-2 w-2 rounded-full bg-amber-500" aria-label="Illustrative program" />
                       </div>
                     ))}
                   </div>
@@ -195,6 +198,7 @@ export default function QuotesPage() {
               data={comparisonApi.data}
               onApprove={handleApprove}
               isApproving={approveApi.isLoading}
+              approvalAvailable={false}
             />
           )}
         </div>

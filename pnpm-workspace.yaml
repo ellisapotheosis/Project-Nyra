@@ -49,3 +49,7 @@ onlyBuiltDependencies:
   - sharp
   - tesseract.js
   - unrs-resolver
+
+# Keep supported Axios 1.x clients on the security-reviewed release.
+overrides:
+  axios: 1.23.0

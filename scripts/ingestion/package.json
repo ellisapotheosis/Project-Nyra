@@ -1,32 +1,28 @@
 {
   "name": "@nyra/ingestion",
   "version": "1.0.0",
+  "engines": {
+    "node": ">=24"
+  },
   "description": "Content ingestion pipeline for Nyra webapp",
   "type": "module",
   "main": "ingest-content.ts",
-  "bin": {
-    "ingest-content": "./ingest-content.ts"
-  },
   "scripts": {
-    "ingest": "node --loader ts-node/esm ingest-content.ts",
-    "ingest:dry-run": "node --loader ts-node/esm ingest-content.ts --dry-run",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "ingest": "node --import tsx ingest-content.ts",
+    "ingest:dry-run": "node --import tsx ingest-content.ts --dry-run",
+    "test": "npm run test:scan && vitest run --config ./vitest.config.mjs",
+    "test:scan": "node --test __tests__/utils/safe-scan.node.mjs",
+    "test:watch": "vitest --config ./vitest.config.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "commander": "^11.1.0",
-    "glob": "^10.3.10"
+    "commander": "^11.1.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
-    "ts-node": "^10.9.2",
     "typescript": "^5.3.3",
-    "vitest": "^4.1.9"
-  },
-  "optionalDependencies": {
-    "sharp": "^0.33.0",
-    "pdf-parse": "^1.1.1"
+    "vitest": "^4.1.9",
+    "tsx": "4.23.16"
   },
   "keywords": [
     "content",

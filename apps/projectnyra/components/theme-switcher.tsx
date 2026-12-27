@@ -60,7 +60,7 @@ export function ThemeSwitcher() {
 
   if (!mounted) {
     return (
-      <Button variant="outline" size="sm" className="w-[9rem]" aria-hidden>
+      <Button variant="outline" size="sm" className="size-9 shrink-0 p-0 sm:h-9 sm:w-[9rem]" aria-hidden disabled>
         <span className="sr-only">Loading theme</span>
       </Button>
     );
@@ -74,13 +74,14 @@ export function ThemeSwitcher() {
         <Button
           variant="outline"
           size="sm"
-          className="max-w-[10rem] gap-2 overflow-hidden"
+          aria-label={`Change theme, current theme: ${currentTheme.label}`}
+          className="size-9 shrink-0 gap-0 p-0 sm:h-9 sm:w-auto sm:max-w-[10rem] sm:gap-2 sm:px-3"
         >
           <span
             className="size-3 shrink-0 rounded-full"
             style={{ backgroundColor: currentTheme.color }}
           />
-          <span className="truncate font-mono text-xs">
+          <span className="hidden truncate font-mono text-xs sm:inline">
             {currentTheme.label}
           </span>
         </Button>

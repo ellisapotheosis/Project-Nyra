@@ -1,0 +1,44 @@
+{
+  "verified_at": "2026-12-25",
+  "scope": "registry index identity only; not host qualification or signature verification",
+  "images": {
+    "model-gateway": {
+      "release": "1.115.1",
+      "reference": "ghcr.io/berriai/litellm@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110",
+      "source": "https://github.com/BerriAI/litellm/releases/tag/v1.115.1",
+      "platforms": {
+        "amd64": "sha256:be859705e1b49f799f86802aa8a0408cbe1c559b9d6c91dc2ddcf48a93ba0cc9",
+        "arm64": "sha256:3b1cc78f5ddb949f25690ee0144ce07edf17505e285604890f288139c9e722e3"
+      }
+    },
+    "ollama": {
+      "release": "0.40.26",
+      "reference": "ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5",
+      "source": "https://github.com/ollama/ollama/releases/tag/v0.40.26",
+      "platforms": {
+        "amd64": "sha256:e9bc8a42cd42adeb2b53c7d8d0da89044b8f70e4a77980a6cf8093d0f61a96d0",
+        "arm64": "sha256:ba838de995923de91839eac2209a38dafe5d72e38802e7de948564c3c4344544"
+      }
+    },
+    "inference-edge": {
+      "release": "2.11.9-alpine",
+      "reference": "caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0",
+      "source": "https://github.com/caddyserver/caddy/releases/tag/v2.11.9",
+      "platforms": {
+        "amd64": "sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424",
+        "arm64": "sha256:9ee998103a2bc0d4392bbe9738b4069da1562d6920b3cd8088cfd098a8270120"
+      }
+    }
+  },
+  "optional_not_deployed": {
+    "openclaw": {
+      "release": "2026.12.20",
+      "reference": "ghcr.io/openclaw/openclaw@sha256:d6eae95692e01023b55f08c3e2ef50f3cb57162428fa0bb013a310a98e026284",
+      "source": "https://github.com/openclaw/openclaw/releases/tag/v2026.12.20",
+      "platforms": {
+        "amd64": "sha256:d57979d2b3690922fe3b91e3468f593fb612b046dd4e2994624c7a32594c53e3",
+        "arm64": "sha256:e2bf98fe30cdc88ab0400c9497e8d047720106d87e0b6abda523f325df2d3ad8"
+      }
+    }
+  }
+}

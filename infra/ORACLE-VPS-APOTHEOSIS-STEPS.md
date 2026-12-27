@@ -1,5 +1,7 @@
 # Oracle VPS Setup Guide: NyraGrid Command Center
 
+> **Historical only. Do not use this guide for the temporary AIO deployment.** Its networking and firewall instructions are not approved for a live host. Use the [AIO audit and runbook](hosts/worker-rtx5090-aio/APOTHEOSIS.md).
+
 This guide provides step-by-step instructions for setting up your Oracle Cloud Infrastructure (OCI) VPS as the primary host for the **NyraGrid Memory System (Mem0 + FalkorDB)** and other latency-insensitive services.
 
 ## Phase 1: OCI Console (Before Launch)

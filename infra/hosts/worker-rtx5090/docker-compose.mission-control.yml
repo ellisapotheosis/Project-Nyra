@@ -2,7 +2,7 @@
 services:
   mission-control:
     build:
-      context: ../orchestrator/mission-control
+      context: ./mission-control
       dockerfile: Dockerfile
     container_name: ${COMPOSE_PROJECT_NAME:-worker-5090}-mission-control
     environment:

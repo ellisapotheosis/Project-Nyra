@@ -1,0 +1,4 @@
+# Compatibility entrypoint. Do not edit the service definition here.
+name: nyra-aio-worker
+include:
+  - ../worker-rtx5090/docker-compose.aio.yml

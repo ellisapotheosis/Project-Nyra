@@ -1,29 +1,30 @@
 import { KeyRound, Network, ShieldCheck, ServerCog } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { BrokerSessionPanel } from "@/components/broker-session-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const platformNotes = [
   {
     title: "Auth Direction",
     icon: KeyRound,
-    status: "planned",
+    status: "staged",
     detail:
-      "Final broker auth should use the Oracle VPS Supabase stack. Clerk artifacts are not part of the target platform.",
+      "Operator sign-in is prepared for the self-hosted Supabase Auth origin. Real account, owner authorization, network and CRM verification remain required.",
   },
   {
     title: "CRM Boundary",
     icon: ServerCog,
-    status: "active",
+    status: "unqualified",
     detail:
-      "UI routes should read and mutate mortgage records through the CRM API boundary, not direct Twenty database access.",
+      "Only a staged, owner-verified private CRM list boundary can be enabled after acceptance. Mutations and delivery remain disabled.",
   },
   {
     title: "Assistant Surface",
     icon: Network,
-    status: "active",
+    status: "unqualified",
     detail:
-      "OpenClaw and LiteLLM remain internal broker tools, with the webapp using server-side proxy routes for chat calls.",
+      "OpenClaw and LiteLLM are intended internal tools. Assistant inference remains unavailable until the private route passes qualification.",
   },
   {
     title: "Compliance Guardrails",
@@ -39,13 +40,14 @@ const envGroups = [
   "QUOTE_API_URL / QUOTE_API_SECRET",
   "OPENCLAW_PUBLIC_BASE_URL / OPENCLAW_GATEWAY_TOKEN",
   "NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY",
-  "SUPABASE_SERVICE_ROLE_KEY",
+  "NEXT_PUBLIC_NYRA_BROKER_SESSION_UI_ENABLED",
+  "NYRA_BROKER_READS_ENABLED / NYRA_BROKER_OWNER_USER_ID",
   "NEXT_PUBLIC_LITELLM_URL / NEXT_PUBLIC_LITELLM_MCP_URL",
 ];
 
 export default function SettingsPage() {
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">
@@ -54,6 +56,8 @@ export default function SettingsPage() {
           folder until the live Oracle VPS services are wired end to end.
         </p>
       </div>
+
+      <BrokerSessionPanel />
 
       <div className="grid gap-4 md:grid-cols-2">
         {platformNotes.map(({ title, icon: Icon, status, detail }) => (
@@ -82,7 +86,7 @@ export default function SettingsPage() {
           {envGroups.map((env) => (
             <div
               key={env}
-              className="rounded-lg border border-border/60 bg-background/40 px-4 py-3 font-mono text-xs"
+              className="min-w-0 rounded-lg border border-border/60 bg-background/40 px-4 py-3 font-mono text-xs [overflow-wrap:anywhere]"
             >
               {env}
             </div>

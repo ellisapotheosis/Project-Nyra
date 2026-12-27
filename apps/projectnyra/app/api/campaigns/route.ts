@@ -1,23 +1,5 @@
-import { NextResponse } from "next/server";
-
 import { campaigns } from "@/lib/mock-data";
-
-export function GET() {
-  return NextResponse.json({ campaigns, source: "mock" });
-}
-
-export async function POST(request: Request) {
-  const payload = await request.json();
-
-  return NextResponse.json(
-    {
-      success: true,
-      campaign: {
-        id: `campaign-${Date.now()}`,
-        ...payload,
-      },
-      source: "mock",
-    },
-    { status: 201 }
-  );
-}
+import { demoRead, denyMutation } from "@/lib/server/broker-api-response";
+export const dynamic = "force-dynamic";
+export function GET() { return demoRead(() => ({ campaigns })); }
+export async function POST(_request: Request) { return denyMutation(); }

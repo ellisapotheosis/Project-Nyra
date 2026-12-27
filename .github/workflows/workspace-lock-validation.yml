@@ -6,6 +6,7 @@ on:
       - "**/package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+      - "services/campaign-engine/tests/dependency-smoke.node.mjs"
       - ".github/workflows/workspace-lock-validation.yml"
   workflow_dispatch:
 
@@ -26,3 +27,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm test:contracts
+      - run: node --test services/campaign-engine/tests/dependency-smoke.node.mjs

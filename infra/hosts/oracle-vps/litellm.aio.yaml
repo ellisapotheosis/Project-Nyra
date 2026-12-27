@@ -1,0 +1,14 @@
+{
+  "model_list": [
+    {
+      "model_name": "nyra-local",
+      "litellm_params": {
+        "model": "os.environ/NYRA_AIO_WORKER_MODEL",
+        "api_base": "os.environ/NYRA_AIO_WORKER_API_BASE",
+        "api_key": "os.environ/NYRA_AIO_EDGE_TOKEN"
+      }
+    }
+  ],
+  "general_settings": {"master_key": "os.environ/LITELLM_MASTER_KEY"},
+  "litellm_settings": {"num_retries": 0, "request_timeout": 60, "telemetry": false}
+}

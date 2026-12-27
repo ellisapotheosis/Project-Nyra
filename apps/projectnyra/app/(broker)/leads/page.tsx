@@ -19,7 +19,7 @@ export default function LeadsPage() {
   const leadsApi = useApi(crmApi.getLeads);
 
   useEffect(() => {
-    leadsApi.execute();
+    void leadsApi.execute().catch(() => {});
   }, []);
 
   return (

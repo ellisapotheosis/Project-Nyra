@@ -34,12 +34,19 @@ const primarySurfaces = [
     access: "Internal",
   },
   {
-    title: "LiteLLM Control Plane",
-    href:
-      process.env.NEXT_PUBLIC_LITELLM_URL ?? "https://litellm.projectnyra.com",
-    description: "Protected model, MCP, and agent gateway entrypoint.",
+    title: "Nexus Control Center",
+    href: "https://nexus.projectnyra.com",
+    description: "Gateway inventory and readiness workspace.",
     icon: ChartNetwork,
-    access: "Access gated",
+    access: "Protected entrypoint",
+    external: true,
+  },
+  {
+    title: "LiteLLM Gateway",
+    href: process.env.NEXT_PUBLIC_LITELLM_URL ?? "https://litellm.projectnyra.com",
+    description: "Model and MCP gateway administration; separate from Nexus.",
+    icon: ChartNetwork,
+    access: "Operator entrypoint",
     external: true,
   },
   {
@@ -48,7 +55,7 @@ const primarySurfaces = [
       process.env.NEXT_PUBLIC_TWENTY_URL ?? "https://twenty.projectnyra.com",
     description: "System-of-record contact, company, loan, and activity data.",
     icon: UsersRound,
-    access: "Access gated",
+    access: "Protected entrypoint",
     external: true,
   },
   {
@@ -68,7 +75,7 @@ const primarySurfaces = [
   {
     title: "Assistant",
     href: "/assistant",
-    description: "OpenClaw-backed workspace for lead and campaign support.",
+    description: "Assistant navigation and private-inference readiness. No live inference is verified.",
     icon: Bot,
     access: "App route",
   },
@@ -113,7 +120,7 @@ const productAreas = [
   {
     title: "OpenClaw Tools",
     href: "/tools/openclaw",
-    description: "Internal proxy testing for the assistant integration.",
+    description: "OpenClaw readiness and qualification requirements.",
     icon: MessageSquareText,
   },
 ];
@@ -162,31 +169,29 @@ const platformLinks = [
 ];
 
 const kpis = [
-  { label: "Active leads", value: `${leads.length}` },
-  { label: "Live campaigns", value: `${campaigns.length}` },
-  { label: "Applications", value: `${applications.length}` },
-  { label: "Pipeline value", value: crmOverview.pipelineValue },
+  { label: "Sample leads", value: `${leads.length}` },
+  { label: "Sample campaigns", value: `${campaigns.length}` },
+  { label: "Sample applications", value: `${applications.length}` },
+  { label: "Sample pipeline value", value: crmOverview.pipelineValue },
 ];
 
 export default function HomePage() {
   return (
-    <div className="space-y-10">
-      <section className="grid min-h-[520px] gap-8 py-4 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:py-8">
-        <div className="space-y-6">
+    <div className="min-w-0 space-y-10 [overflow-wrap:anywhere]">
+      <section className="grid min-w-0 grid-cols-1 gap-8 py-4 lg:min-h-[520px] lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] lg:items-center lg:py-8">
+        <div className="min-w-0 space-y-6">
           <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
-            projectnyra.com
+            app.projectnyra.com
           </p>
           <div className="space-y-4">
             <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-balance md:text-6xl">
-              Project Nyra is the canonical home for the mortgage automation
-              platform.
+              Your mortgage operations. One workspace.
             </h1>
             <p className="max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-              Use this landing page as the launch point for the broker app,
-              admin console, Nexus router UI, CRM surfaces, campaign builder,
-              assistant workspace, and protected platform tools.{" "}
-              <code>ratehunter.net</code> stays reserved for the personal
-              mortgage brokerage landing page only.
+              Navigate the broker desk, campaign builder, mortgage CRM and
+              controls from one portal. Gateway and CRM connections require
+              independent verification; the overview below uses illustrative
+              data, not live borrower records.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -213,21 +218,24 @@ export default function HomePage() {
               <ExternalLink className="size-4" />
             </Link>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Illustrative workspace preview · not live metrics</p>
+            <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
             {kpis.map((kpi) => (
               <div
                 key={kpi.label}
-                className="rounded-lg border border-border/60 bg-card/70 px-4 py-3 shadow-sm"
+                className="min-w-0 rounded-lg border border-border/60 bg-card/70 px-2.5 py-3 shadow-sm sm:px-4"
               >
                 <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
                   {kpi.label}
                 </p>
-                <p className="mt-2 text-2xl font-semibold">{kpi.value}</p>
+                <p className="mt-2 break-words text-lg font-semibold sm:text-2xl">{kpi.value}</p>
               </div>
             ))}
+            </div>
           </div>
         </div>
-        <div className="relative overflow-hidden rounded-lg border border-border/70 bg-card shadow-sm">
+        <div className="relative min-w-0 overflow-hidden rounded-lg border border-border/70 bg-card shadow-sm">
           <Image
             src="/branding/webapp/dashboard-logo.png"
             alt="Project Nyra dashboard preview"
@@ -240,7 +248,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <LockKeyhole className="size-4 text-primary" />
               Protected tools should stay behind Cloudflare Access and use
-              projectnyra.com hostnames.
+              app.projectnyra.com hostnames.
             </div>
           </div>
         </div>
@@ -257,12 +265,12 @@ export default function HomePage() {
             </h2>
           </div>
           <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-            These are the links that should hang off the public Project Nyra
-            landing page. Internal and owner-only tools remain access-gated at
-            Cloudflare, auth, or the service layer.
+            Use the broker portal to reach the operational surfaces.
+            Internal and owner-only tools require verified access controls;
+            a link is not proof that a service is online.
           </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {primarySurfaces.map(
             ({ title, href, description, icon: Icon, access, external }) => (
               <Link
@@ -271,15 +279,15 @@ export default function HomePage() {
                 target={external ? "_blank" : undefined}
                 rel={external ? "noreferrer" : undefined}
               >
-                <Card className="h-full border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+                <Card className="h-full min-w-0 border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
                   <CardHeader>
                     <CardTitle className="flex items-start justify-between gap-3 text-xl">
-                      <span className="flex items-center gap-2">
-                        <Icon className="size-5 text-primary" />
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Icon className="size-5 shrink-0 text-primary" />
                         {title}
                       </span>
                       {external ? (
-                        <ExternalLink className="mt-1 size-4 text-muted-foreground" />
+                        <ExternalLink className="mt-1 size-4 shrink-0 text-muted-foreground" />
                       ) : null}
                     </CardTitle>
                   </CardHeader>
@@ -298,7 +306,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="grid gap-8 lg:grid-cols-[0.75fr_1.25fr]">
+      <section className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
         <div className="space-y-3">
           <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
             Product Routes
@@ -311,13 +319,13 @@ export default function HomePage() {
             from the main app shell and Project Nyra landing page.
           </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
           {productAreas.map(({ title, href, description, icon: Icon }) => (
             <Link key={href} href={href}>
-              <Card className="h-full border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+              <Card className="h-full min-w-0 border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-xl">
-                    <Icon className="size-5 text-primary" />
+                    <Icon className="size-5 shrink-0 text-primary" />
                     {title}
                   </CardTitle>
                 </CardHeader>
@@ -338,20 +346,20 @@ export default function HomePage() {
             Protected Platform
           </p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">
-            projectnyra.com service links
+            app.projectnyra.com service links
           </h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {platformLinks.map(({ title, href, description, icon: Icon }) => (
             <Link key={href} href={href} target="_blank" rel="noreferrer">
-              <Card className="h-full border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+              <Card className="h-full min-w-0 border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
                 <CardHeader>
                   <CardTitle className="flex items-start justify-between gap-3 text-xl">
-                    <span className="flex items-center gap-2">
-                      <Icon className="size-5 text-primary" />
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Icon className="size-5 shrink-0 text-primary" />
                       {title}
                     </span>
-                    <ExternalLink className="mt-1 size-4 text-muted-foreground" />
+                    <ExternalLink className="mt-1 size-4 shrink-0 text-muted-foreground" />
                   </CardTitle>
                 </CardHeader>
                 <CardContent>

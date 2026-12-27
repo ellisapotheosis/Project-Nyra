@@ -1,29 +1,35 @@
 /**
  * Path Traversal Protection
- * Prevents directory traversal attacks
+ * Lexical containment only; filesystem operations must separately enforce
+ * realpath/symlink and race-safe access boundaries.
  */
 
-import { resolve, normalize, relative, sep } from 'path';
+import { resolve, normalize, relative, sep, isAbsolute } from 'path';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('PathValidator');
 
+function isWithin(base: string, path: string): boolean {
+  const rel = relative(base, path);
+  return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
 export class PathValidator {
   private allowedBasePaths: Set<string> = new Set();
   private blockedPatterns: RegExp[] = [
-    /\.\./g, // Parent directory
-    /~\//g, // Home directory
+    /\.\./, // Parent directory
+    /~\//, // Home directory
     /^\/etc/i, // System config
     /^\/proc/i, // Process info
     /^\/sys/i, // System info
     /^\/dev/i, // Devices
     /^\/var\/log/i, // System logs
     /^\/root/i, // Root home
-    /\0/g, // Null bytes
-    /%00/g, // URL-encoded null
-    /%2e%2e/gi, // URL-encoded ..
-    /\.\.\\/g, // Windows-style parent
-    /\.\.\//g, // Unix-style parent
+    /\0/, // Null bytes
+    /%00/, // URL-encoded null
+    /%2e%2e/i, // URL-encoded ..
+    /\.\.\\/, // Windows-style parent
+    /\.\.\//, // Unix-style parent
   ];
 
   constructor(allowedPaths: string[] = []) {
@@ -46,7 +52,7 @@ export class PathValidator {
     // Check for null bytes and malicious patterns
     for (const pattern of this.blockedPatterns) {
       if (pattern.test(inputPath)) {
-        logger.warn('Path contains blocked pattern', { path: inputPath, pattern: pattern.source });
+        logger.warn('Path contains blocked pattern', { pattern: pattern.source });
         return {
           valid: false,
           reason: `Path contains blocked pattern: ${pattern.source}`,
@@ -57,66 +63,37 @@ export class PathValidator {
     // Normalize the path
     const normalized = normalize(inputPath);
 
-    // If basePath provided, ensure path is within it
+    // An explicit base is trusted configuration, not a caller-controlled override.
     if (basePath) {
       const resolvedBase = resolve(basePath);
+      if (this.allowedBasePaths.size > 0 &&
+          !Array.from(this.allowedBasePaths).some((allowedPath) => isWithin(allowedPath, resolvedBase))) {
+        return { valid: false, reason: 'Base path not in allowed directories' };
+      }
       const resolvedPath = resolve(resolvedBase, normalized);
-      const relativePath = relative(resolvedBase, resolvedPath);
-
-      // Check if path escapes base directory
-      if (relativePath.startsWith('..') || resolve(resolvedPath) !== resolvedPath) {
-        logger.warn('Path traversal attempt detected', {
-          input: inputPath,
-          base: basePath,
-          resolved: resolvedPath,
-        });
-        return {
-          valid: false,
-          reason: 'Path traversal attempt detected',
-        };
+      if (!isWithin(resolvedBase, resolvedPath)) {
+        logger.warn('Path traversal attempt detected');
+        return { valid: false, reason: 'Path traversal attempt detected' };
       }
-
-      logger.debug('Path validated against base', { path: inputPath, base: basePath });
-      return {
-        valid: true,
-        safePath: resolvedPath,
-      };
+      return { valid: true, safePath: resolvedPath };
     }
 
-    // If no basePath, check against allowed paths
-    if (this.allowedBasePaths.size > 0) {
-      const resolvedPath = resolve(normalized);
-      const isAllowed = Array.from(this.allowedBasePaths).some((allowedPath) => {
-        const rel = relative(allowedPath, resolvedPath);
-        return !rel.startsWith('..') && !resolve(rel).startsWith(sep);
-      });
-
-      if (!isAllowed) {
-        logger.warn('Path not in allowed paths', { path: inputPath });
-        return {
-          valid: false,
-          reason: 'Path not in allowed directories',
-        };
-      }
-
-      logger.debug('Path validated against allowed paths', { path: inputPath });
-      return {
-        valid: true,
-        safePath: resolvedPath,
-      };
+    // Fail closed when no trusted base or configured allowlist exists.
+    if (this.allowedBasePaths.size === 0) {
+      return { valid: false, reason: 'No trusted base path configured' };
     }
 
-    // No restrictions, just check for obvious attacks
     const resolvedPath = resolve(normalized);
-    logger.debug('Path validated (no restrictions)', { path: inputPath });
-    return {
-      valid: true,
-      safePath: resolvedPath,
-    };
+    const isAllowed = Array.from(this.allowedBasePaths).some((allowedPath) => isWithin(allowedPath, resolvedPath));
+    if (!isAllowed) {
+      logger.warn('Path not in allowed paths');
+      return { valid: false, reason: 'Path not in allowed directories' };
+    }
+    return { valid: true, safePath: resolvedPath };
   }
 
   sanitizePath(inputPath: string): string {
-    // Remove dangerous characters and normalize
+    // Formatting helper only; never use sanitization as authorization.
     return normalize(inputPath)
       .replace(/\0/g, '')
       .replace(/%00/g, '')
@@ -124,7 +101,7 @@ export class PathValidator {
   }
 
   isAbsolutePath(path: string): boolean {
-    return resolve(path) === normalize(path);
+    return isAbsolute(path);
   }
 
   joinSafe(basePath: string, ...segments: string[]): { valid: boolean; path?: string; reason?: string } {
@@ -140,8 +117,8 @@ export class PathValidator {
         valid: true,
         path: validation.safePath,
       };
-    } catch (error) {
-      logger.error('Error joining paths', { basePath, segments, error });
+    } catch {
+      logger.error('Error joining paths');
       return {
         valid: false,
         reason: 'Error joining paths',

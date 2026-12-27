@@ -7,9 +7,9 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage",
+    "test": "node --import tsx --test \"tests/*.test.ts\"",
+    "test:watch": "node --import tsx --test --watch \"tests/*.test.ts\"",
+    "test:coverage": "node --experimental-test-coverage --import tsx --test \"tests/*.test.ts\"",
     "lint": "tsc --noEmit --noCheck",
     "scan:cve": "tsx src/cli/scan-cve.ts",
     "scan:full": "tsx src/cli/scan-full.ts",

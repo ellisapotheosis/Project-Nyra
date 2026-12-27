@@ -1,5 +1,4 @@
 import { createClient } from "./base";
-import { serviceConfig } from "./config";
 
 export interface Lead {
   id: string;
@@ -43,15 +42,9 @@ export interface Campaign {
 /**
  * CRM API Client (REST boundary over Twenty CRM)
  */
-const CRM_API_URL =
-  typeof window === "undefined" ? serviceConfig.crmApiUrl || "http://localhost:4001" : "";
-const CRM_API_KEY = serviceConfig.crmApiKey;
-
-const client = createClient({
-  baseUrl: CRM_API_URL,
-  apiKey: CRM_API_KEY,
-  apiKeyHeader: "x-crm-api-key",
-});
+// The UI may only call the app route boundary. Server renders must not
+// fall back to a privileged service-client URL or inherit a CRM key.
+const client = createClient({ baseUrl: "" });
 
 export const crmApi = {
   /**

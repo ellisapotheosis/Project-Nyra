@@ -1,26 +1,12 @@
-import { NextResponse } from "next/server";
-
 import { leads } from "@/lib/mock-data";
+import { brokerReadAccess, fetchPrivateCrmRead } from "@/lib/server/broker-access-policy";
+import { brokerJson, unavailable } from "@/lib/server/broker-api-response";
 
-const CRM_API_URL = process.env.CRM_API_URL;
-const CRM_API_KEY = process.env.CRM_API_KEY;
-
-export async function GET() {
-  if (CRM_API_URL) {
-    try {
-      const response = await fetch(`${CRM_API_URL}/api/leads`, {
-        headers: {
-          ...(CRM_API_KEY ? { "x-crm-api-key": CRM_API_KEY } : {}),
-        },
-        cache: "no-store",
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        return NextResponse.json(data);
-      }
-    } catch {}
-  }
-
-  return NextResponse.json({ leads, source: "mock" });
+export const dynamic = "force-dynamic";
+export async function GET(request: Request) {
+  const access = await brokerReadAccess(request);
+  if (access.kind === "denied") return unavailable(access.status);
+  if (access.kind === "demo") return brokerJson({ leads, source: "mock" });
+  const result = await fetchPrivateCrmRead(access, "/api/leads");
+  return result.ok ? brokerJson({ ...result.data, source: "crm" }) : unavailable(result.status);
 }
