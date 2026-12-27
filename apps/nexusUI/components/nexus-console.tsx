@@ -77,16 +77,17 @@ function toDisplayStatus(value?: ProbeStatus | string) {
   return value;
 }
 
-export function NexusConsole() {
-  const [activeSection, setActiveSection] = useState(sections[0].id);
+export function NexusConsole({ plugin = false }: { plugin?: boolean }) {
+  const [activeSection, setActiveSection] = useState(plugin ? "operations" : sections[0].id);
   const [probes, setProbes] = useState<ProbeRecord[]>([]);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!plugin);
   const [error, setError] = useState<string | null>(null);
 
   const summary = useMemo(() => counts(), []);
 
   async function refresh() {
+    if (plugin) return;
     setLoading(true);
     setError(null);
 
@@ -110,10 +111,11 @@ export function NexusConsole() {
   }
 
   useEffect(() => {
+    if (plugin) return;
     refresh().catch(() => {
       // handled in refresh
     });
-  }, []);
+  }, [plugin]);
 
   const gatewayStatus = findProbe(probes, "litellm")?.status ?? "unknown";
   const accessCount = serviceProbes.filter(
@@ -138,12 +140,12 @@ export function NexusConsole() {
                     Project Nyra control plane
                   </p>
                   <h1 className="text-3xl font-semibold tracking-tight">
-                    LiteLLM gateway status
+                    {plugin ? "Nyra Nexus • Agent operations" : "LiteLLM gateway status"}
                   </h1>
                 </div>
               </div>
               <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-                Read-only gateway status and deployment inventory. Models, keys, MCP permissions, and Skills Hub are managed in the separate private LiteLLM Admin UI.
+                {plugin ? "Owner-verified, read-only operations inventory. Switch to the AI Gateway workspace to manage models, keys, MCP, Skills Hub and Chat. Live host status is not yet connected." : "Read-only gateway status and deployment inventory. Models, keys, MCP permissions, and Skills Hub are managed in the separate private LiteLLM Admin UI."}
               </p>
             </div>
 
@@ -160,7 +162,7 @@ export function NexusConsole() {
                 <Sparkles className="size-4" />
                 App
               </a>
-              <button
+              {!plugin && <button
                 className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:border-cyan-400/40 hover:bg-cyan-400/10"
                 onClick={() => refresh().catch(() => undefined)}
                 disabled={loading}
@@ -169,7 +171,7 @@ export function NexusConsole() {
               >
                 <RefreshCcw className="size-4" />
                 Refresh
-              </button>
+              </button>}
               <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-4 py-2 text-sm text-muted-foreground">
                 <ShieldCheck className="size-4" />
                 Read-only inventory
@@ -233,7 +235,7 @@ export function NexusConsole() {
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="rounded-full border border-border/60 bg-card px-3 py-1">
-              Last readiness attempt {checkedAt ?? "unverified"}
+              {plugin ? "Plugin mode: readiness not connected" : <>Last readiness attempt {checkedAt ?? "unverified"}</>}
             </span>
             {loading ? (
               <span className="rounded-full border border-border/60 bg-card px-3 py-1">
