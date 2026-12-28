@@ -35,6 +35,17 @@ def expect(actual, required, label):
         raise ValueError(f"{label}: pilot safety contract does not match")
 
 
+def check_native_codex(config):
+    expect(config, {
+        "approval_policy": "on-request",
+        "sandbox_mode": "read-only",
+        "web_search": "disabled",
+        "shell_environment_policy": {"inherit": "none"},
+        "features": {"apps": False, "plugins": False, "computer_use": False},
+        "agents": {"max_concurrent_threads_per_session": 1, "max_depth": 1},
+    }, "codex-native")
+
+
 def check_codex(config):
     expect(config, {
         "model_provider": "litellm_subscription",
@@ -87,10 +98,14 @@ def check_opencode(config, lane):
         "policies": [
             {"action": "provider.use", "resource": "*", "effect": "deny"},
             {"action": "provider.use", "resource": "nyra", "effect": "allow"},
+            {"action": "integration.connect", "resource": "*", "effect": "deny"},
+            {"action": "integration.use", "resource": "*", "effect": "deny"},
+            {"action": "integration.use", "resource": "nyra", "effect": "allow"},
             *[{"action": action, "resource": "*", "effect": "deny"} for action in (
-                "integration.connect", "integration.use", "mcp.use", "skill.use", "plugin.use", "websearch.use"
+                "mcp.use", "skill.use", "plugin.use", "websearch.use"
             )],
             {"action": "tool.use", "resource": "*", "effect": "deny"},
+            {"action": "experimental.server.pair", "resource": "*", "effect": "deny"},
         ],
     }, f"opencode-{lane}")
 
@@ -131,6 +146,7 @@ def check_openclaw(config):
 
 def check_all(root):
     checks = [
+        ("codex-native", "codex.native.config.toml.example", tomllib.loads, check_native_codex),
         ("codex-subscription", "codex.subscription.config.toml.example", tomllib.loads, check_codex),
         ("codex-local-reviewer", "codex.local-reviewer.toml.example", tomllib.loads, check_native_role),
         ("opencode-local", "opencode.local.json.example", json.loads, lambda doc: check_opencode(doc, "local")),

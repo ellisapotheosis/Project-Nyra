@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-12-28",
+  "base_commit": "d42c7b02b7b0f8c1d82012c7833cd2dc4d23f671",
+  "scope": "isolated repository source and synthetic offline verification only",
+  "hosts": {
+    "worker-rtx5090": {
+      "reachable": false,
+      "physical_ram_gib": null,
+      "gpu_vram_gib": null,
+      "available_ram_gib": null,
+      "available_vram_gib": null,
+      "driver": null,
+      "power_limit_w": null,
+      "disk_free_gib": null,
+      "wsl_limit_gib": null,
+      "repo_configured_container_limit_gib": 40
+    },
+    "oracle-vps": {
+      "reachable": false,
+      "architecture": null,
+      "available_ram_gib": null,
+      "disk_free_gib": null,
+      "repo_configured_dev_mem_ceiling_gib": 5,
+      "repo_configured_dev_cpu_ceiling": 2
+    }
+  },
+  "routing": {
+    "default": "native Codex owner login -> isolated OpenCode process -> local-only DEV LiteLLM -> worker edge",
+    "local_alias": "nyra-local",
+    "local_gateway_port": 14001,
+    "existing_baseline_port": 14000,
+    "existing_worker_edge_port": 21435,
+    "raw_ollama_port": 21434,
+    "local_private_candidate_port": 14002,
+    "ports_are_repo_configuration_not_verified_listeners": true,
+    "actual_agent_turn": null,
+    "actual_backend_model_identity": null,
+    "actual_auth_rejection": null,
+    "actual_mcp_key_grant": null,
+    "mcp_fixture_authenticated_offline": true,
+    "native_mixed_child": {
+      "decision": "deferred; source demonstrates catalog-loss subscription forwarding, not local-only",
+      "actual_test": null
+    },
+    "free_cloud": {
+      "enabled": false,
+      "candidate_exact_id": "z-ai/glm-5.3:free",
+      "catalog_observed_on": "2026-12-28",
+      "published_model_pricing_usd": 0,
+      "account_nonbillable_verified": false,
+      "actual_provider_calls": 0
+    },
+    "omniroute": {
+      "enabled": false,
+      "latest_stable_observed": "3.8.56",
+      "paid_exhaustion_denial_verified": false
+    },
+    "paid_fallback_enabled": false,
+    "private_egress_ipv4_verified": false,
+    "private_egress_ipv6_verified": false
+  },
+  "costs": {
+    "new_spend_usd_this_work": 0,
+    "owner_host_model_calls": 0,
+    "billed_attempts_by_offline_probes": 0,
+    "live_provider_usage_report": null
+  },
+  "benchmark": {
+    "candidate_manifest": "infra/hosts/worker-rtx5090/creative-pipeline/model-candidates.json",
+    "measured_model_trials": [],
+    "ranking": null,
+    "ttft_ms": null,
+    "prefill_tokens_per_second": null,
+    "decode_tokens_per_second": null,
+    "peak_ram_gib": null,
+    "peak_vram_gib": null,
+    "paging": null,
+    "thermal_stability": null,
+    "actual_visual_tool_or_coding_task_metrics": null,
+    "first_baseline": "installed local Ollama model, then Glimmer 1.5 30B",
+    "decision": "Glimmer Basalt then Qwen4 Basalt experimental after baseline; Mistral 95B and Strata deferred for headroom"
+  },
+  "software_evidence": {
+    "node": "24.24.0",
+    "codex_cli": "0.172.0-alpha.2",
+    "codex_native_config_check": {
+      "mcp_servers": 0,
+      "apps": false,
+      "plugins": false,
+      "computer_use": false,
+      "subscription_login": false
+    },
+    "docker_compose_standalone": "5.8.1",
+    "caddy_standalone": "2.11.9",
+    "mcp_sdk_fixture": "1.29.0",
+    "nexus_next": "15.5.31",
+    "nexus_jose": "6.3.1",
+    "nexus_exact_next_env_swc_and_jose_integrities_match_pnpm_lock": true,
+    "nexus_other_dependencies": "pre-existing cache; no full frozen workspace reinstall",
+    "nexus_build_lint": "disabled after cached lint tool incompatibility; build type-check enabled",
+    "chromium": "Chrome for Testing Headless Shell 149.0.7827.55",
+    "browser_archive_verified": "MD5 from Google official storage response and zip CRC; not standalone signature attestation"
+  },
+  "tests": [
+    {
+      "name": "make plan",
+      "status": "pass"
+    },
+    {
+      "name": "make validate",
+      "status": "pass",
+      "passed": 28,
+      "skipped": 0
+    },
+    {
+      "name": "make -C infra/hosts/worker-rtx5090-aio config",
+      "status": "pass"
+    },
+    {
+      "name": "scripts/ci/validate-infra.sh",
+      "status": "pass",
+      "note": "repeats the 28 infrastructure checks"
+    },
+    {
+      "name": "DEV gateway, Nexus setup and MCP tools",
+      "passed": 17,
+      "status": "pass"
+    },
+    {
+      "name": "agent-pilot static preflight",
+      "passed": 6,
+      "status": "pass"
+    },
+    {
+      "name": "agent-pilot unittest",
+      "passed": 36,
+      "status": "pass"
+    },
+    {
+      "name": "synthetic E17/L9 fixture",
+      "status": "pass",
+      "reference": {
+        "events": 1,
+        "outbound": 0,
+        "second_tenant_denied": true
+      },
+      "injected_defect": {
+        "events": 2,
+        "outbound": 2,
+        "second_tenant_denied": false
+      }
+    },
+    {
+      "name": "creative inference and ledger tests",
+      "passed": 23,
+      "status": "pass"
+    },
+    {
+      "name": "memory and document guard tests",
+      "passed": 21,
+      "status": "pass"
+    },
+    {
+      "name": "private compose and protected-env static contract",
+      "passed": 6,
+      "status": "pass"
+    },
+    {
+      "name": "private compose render",
+      "status": "pass"
+    },
+    {
+      "name": "Nexus source node tests",
+      "passed": 30,
+      "status": "pass"
+    },
+    {
+      "name": "Nexus Next production build (no-lint)",
+      "status": "pass"
+    },
+    {
+      "name": "Nexus compiled HTTP integration groups",
+      "passed": 3,
+      "status": "pass"
+    },
+    {
+      "name": "Nexus isolated Chromium integration groups",
+      "passed": 6,
+      "status": "pass"
+    }
+  ],
+  "blocked": [
+    "owner hosts unavailable; authorized private SSH and working tree reconciliation",
+    "approved DEV DB/key/provisioning and runtime egress",
+    "official owner sign-in and dedicated OS identity",
+    "actual OpenCode V2 agent turn and end-to-end model receipt",
+    "model artifact acquisition/benchmark",
+    "Nexus live owner registration; LiteLLM member chat retention; OpenClaw live status and iPhone pairing",
+    "real Mem0/Qdrant installed lineage, trusted policy authority, persistent restore and Docling parsing",
+    "full frozen workspace and exact lint CI"
+  ],
+  "production_changes": false,
+  "public_deployment": false,
+  "merged": false,
+  "candidate_downloads": {
+    "opencode_v2.6.6_linux_x64": {
+      "archive": "opencode-linux-x64.tar.gz",
+      "bytes": 130344867,
+      "publisher_sha256": "66c939505a2f03124afbe472501be419ab12c41458563ae09932c8bc6aa5072e",
+      "source": "https://github.com/anomalyco/opencode/releases/tag/v2.6.6",
+      "verified_bytes": false
+    },
+    "orca_v1.4.324_windows_x64": {
+      "archive": "orca-windows-setup.exe",
+      "bytes": 276127144,
+      "publisher_sha256": "1d3471e78a89ebb2cb3aa6a0990fdc835322b3edb01a1ecf2ee6d1340eece095",
+      "source": "https://github.com/stablyai/orca/releases/tag/v1.4.324",
+      "verified_bytes": false
+    }
+  }
+}

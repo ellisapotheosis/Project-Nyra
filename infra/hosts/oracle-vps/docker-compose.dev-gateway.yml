@@ -34,7 +34,6 @@ services:
       DATABASE_URL: postgresql://nyra_gateway:${NYRA_DEV_DB_PASSWORD:?Run private init and check}@gateway-db:5432/nyra_gateway
       NYRA_AIO_WORKER_API_BASE: ${NYRA_AIO_WORKER_API_BASE:?Set verified worker HTTPS tailnet endpoint}
       NYRA_AIO_EDGE_TOKEN: ${NYRA_AIO_EDGE_TOKEN:?Set existing worker token privately}
-      OPENROUTER_API_KEY: ${NYRA_DEV_OR_FREE_KEY:-}
       LITELLM_TELEMETRY: "False"
       STORE_MODEL_IN_DB: "False"
     ports: ["127.0.0.1:14001:4000"]

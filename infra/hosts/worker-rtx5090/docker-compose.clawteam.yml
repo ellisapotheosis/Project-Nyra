@@ -1,46 +1,22 @@
-# Project Nyra - additive ClawTeam worker node for RTX 5090
-#
-# This overlay does not replace the existing Oracle primary. It provides a
-# separately addressable worker node that can be enabled and verified before
-# any primary-placement migration is attempted.
+# Historical compatibility path only. See ../CLAWTEAM-MIGRATION.md.
+# Codex owns the task and Orca supervises; no ClawTeam daemon in the pilot.
+# Original manifest is retained as docker-compose.clawteam.yml.historical.txt.
+# Do not add this overlay to an existing daemon/project, even for config.
 
 services:
   clawteam:
+    profiles: ["legacy-clawteam-disabled"]
     build:
       context: ../../images/clawteam
       dockerfile: Dockerfile
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-worker-5090-clawteam
-    hostname: worker-5090-clawteam
     environment:
-      CLAWTEAM_ROLE: node
-      CLAWTEAM_HOST: worker-rtx5090
-      WORKER_NAME: rtx5090
-      NERVE_UI_ENABLED: "false"
-      # LiteLLM is published by the worker's primary stack, not attached to
-      # this overlay network. Keep an explicit override for alternate
-      # deployments and use Docker Desktop's host gateway by default.
-      LITELLM_API_URL: ${CLAWTEAM_LITELLM_API_URL:-http://host.docker.internal:4000}
-      NEXUS_ROUTER_URL: ${CLAWTEAM_NEXUS_ROUTER_URL:-http://100.64.0.3:7000}
-    ports:
-      - "${CLAWTEAM_PORT:-9001}:8080"
-    volumes:
-      - clawteam_state:/root/.clawteam
-    networks:
-      - worker-network
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-
-volumes:
-  clawteam_state:
-    name: ${COMPOSE_PROJECT_NAME:-nyra}-worker-5090-clawteam-state
-
-networks:
-  worker-network:
-    name: nyra-worker-5090
-    driver: bridge
+      NYRA_LEGACY_CLAWTEAM_ACK: ${NYRA_LEGACY_CLAWTEAM_ACK:?History only; see CLAWTEAM-MIGRATION.md}
+      CLAWTEAM_SKIP_PERMISSIONS: "false"
+    # Explicit service selection bypasses profiles. A stale cached image
+    # must still refuse to start and must not touch host state or the network.
+    entrypoint: ["python", "-c", "raise SystemExit('Legacy ClawTeam disabled; see CLAWTEAM-MIGRATION.md')"]
+    command: []
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    restart: "no"

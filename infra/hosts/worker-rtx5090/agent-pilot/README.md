@@ -5,21 +5,27 @@ It requires the separately reviewed Oracle development gateway candidate on port
 Nothing here is included by Compose, installed automatically, or selected by root Make targets.
 The laptop's working tree and both runtime hosts must be reconciled before any startup.
 
-The existing Oracle AIO gateway on 14000 remains unchanged. It has one local alias and
+The existing Oracle AIO gateway on 14000 remains unchanged. The revised pilot
+keeps the local gateway only; free mode is not available for this trial. It has one local alias and
 a master key; do not give that key to agents, enable the historical multi-host stacks,
 or use the old direct router configuration. This pilot is for synthetic/public development
-context only: the dev gateway may have a free provider. **No mortgage/CRM data, live
+context only: the revised DEV gateway cannot provision a free-cloud provider. **No mortgage/CRM data, live
 customer records, personal desktop images, character art or source secrets** are permitted
 in this shared canary. Private processing requires a separate, exclusively local gateway,
 scoped key, explicit model allowlist and a verified outbound network boundary.
+
+**Current operator entrypoint:** [HANDOFF.md](HANDOFF.md) and the [revised
+operation ledger](../../../../docs/ai-orchestration/REVISED_AGENT_PILOT.md).
+The older experiments below are retained for reference only; do not follow any
+conflicting native-mixed, free-lane, shared-scheduler or PC-control steps.
 
 ## Ownership and topology
 
 | Role | Host | Owns | Must not own |
 |---|---|---|---|
 | LiteLLM | Oracle VPS | Model routing, model/MCP keys, accounting, private admin UI | Job lifecycle; desktop permissions |
-| Codex | worker for coding; optional Oracle for non-GPU tasks | Decomposition, integration, final review, native children | Shared account tokens; unrestricted shell |
-| OpenCode V2 | worker/Oracle, one isolated OS identity per lane | Bounded local or free worker tasks | Additional credentials, public/private context switching, nested orchestration |
+| Codex | worker for coding | Decomposition, integration, final review, native children | Shared account tokens; unrestricted shell |
+| OpenCode V2 | worker/Oracle, one isolated OS identity per lane | Bounded local worker task (free deferred) | Additional credentials, public/private context switching, nested orchestration |
 | OpenHarness | optional worker alternative | One bounded execution process | A second owner of the same OpenCode/Codex job |
 | Orca | worker desktop or Oracle headless, not both on one host | Sessions, worktrees, human supervision | Gateway keys or independent job dispatch |
 | ClawTeam | only an explicit team project | Team-board/task coordination for its own jobs | Native-Codex child lifecycle or GPU queue |
@@ -28,15 +34,15 @@ scoped key, explicit model allowlist and a verified outbound network boundary.
 
 ```mermaid
 flowchart LR
-  owner[Owner / phone] -->|Tailscale + paired device| orca[Orca sessions]
+  owner[Owner / phone pairing pending] -->|Private session| orca[Orca sessions]
   owner -->|SSH port forward + separate admin key| ui[LiteLLM UI]
   orca --> codex[Codex owner session]
-  codex -->|bounded tasks / synthetic context| workers[OpenCode or OpenHarness]
-  codex -->|native own-login forwarding| llm[Oracle dev LiteLLM :14001]
+  codex -->|One bounded synthetic task| workers[Isolated OpenCode]
+  codex -.->|Native mixed experiment deferred| llm[Oracle dev LiteLLM :14001]
   workers -->|lane-scoped virtual key| llm
   ui --> llm
   llm -->|nyra-local| ollama[Worker authenticated model edge]
-  llm -.->|nyra-free optional validated :free| free[Free-only provider]
+  free[Free-only route disabled]
   private[Future independent egress-tested local gateway] --> ollama
   claw[OpenClaw private pilot] -.->|future private key; no fallback| private
   hub[Windows Hub / HCU isolated desktop] -.->|future allowlisted and approved tools| claw
@@ -68,7 +74,13 @@ There is a separate approval gate before installing/upgrading anything, starting
 any host process, forwarding a service or creating real keys. The instructions
 below are the proposed manual acceptance sequence for the actual hosts only.
 
-## 1. Dev gateway and scoped credentials (approval required)
+## Historical candidate procedures (not active)
+
+Use HANDOFF.md for the current implementation. These earlier procedures are
+kept for comparison; the revised source guard refuses subscription-free mode,
+and the native mixed model route fails the local-only catalog-loss gate.
+
+### 1. Dev gateway and scoped credentials (approval required)
 
 Use [the gateway staging runbook](../../oracle-vps/DEV-GATEWAY.md) and verify bind, DB migrations, image digest,
 actual host architecture and worker model readiness first. Confirm that 14001 is
@@ -108,6 +120,11 @@ candidate; do not trust UI filtering as a billing boundary.
 
 ## 2. Codex principal, owner-signed subscription (approval required)
 
+Start with the official native login in the separate `codex.native.config.toml.example` profile,
+not the gateway profile. The first real handoff is a separate OpenCode process.
+Follow [the synthetic handoff runbook](HANDOFF.md); mixed native child trials are
+optional after the separate process succeeds, not a prerequisite.
+
 [Official Codex configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)
 and [LiteLLM subscription setup](https://docs.litellm.ai/docs/tutorials/openai_codex_byok)
 document native subscription routing. The candidate uses the latter's native
@@ -124,7 +141,7 @@ outside the repository and a fresh, owner-only private CODEX_HOME; never copy
 a live home. Review the profile with `preflight.py` before copying. Install or
 upgrade to a supported stable Codex CLI only after separate approval.
 
-Example on Bash/WSL; choose a new, nonexistent pilot path under your private
+Only for the later mixed-model trial, use this example on Bash/WSL; choose a new, nonexistent pilot path under your private
 Linux filesystem (not a Windows shared drive, OneDrive or Git checkout):
 ```bash
 PILOT="$PWD/infra/hosts/worker-rtx5090/agent-pilot"
@@ -168,8 +185,13 @@ write scope. Codex remains final acceptance authority.
 
 ## 3. Model-agnostic workers and narrow handoff (approval required)
 
-Start with OpenCode V2 (at least 2.2.3 for all policy gates; confirm current
-stable release and checksums against [official releases](https://github.com/anomalyco/opencode/releases)).
+Start with the reviewed OpenCode V2 **2.6.6** release candidate (requires separately
+approved installation, actual artifact checksum and security review; see
+[official release](https://github.com/anomalyco/opencode/releases/tag/v2.6.6)).
+Versions before 2.2.6 ignore the web-search deny. A custom provider is itself
+an integration under V2 policy; the exact `nyra` exception is required after
+the default deny. The separate gateway key still allows only its exact alias.
+See [the synthetic handoff runbook](HANDOFF.md).
 The local and free example files are mutually exclusive. They designate the
 only provider, one exact model alias, conservative synthetic context/output
 limits, no tool execution, no external integration and no unreviewed plugin or
@@ -187,8 +209,8 @@ to that user's isolated synthetic project's `opencode.json`; verify no
 broader inherited project/global config. Inject only that lane's virtual key.
 Start OpenCode normally in that disposable project after approving one
 synthetic prompt; confirm actual model and key attribution on LiteLLM, denied
-unlisted model, and refused shell/MCP/other providers. Do not try the free
-lane unless the explicit gateway free policy passed first. No tool access is
+unlisted model, and refused shell/MCP/other providers. The free lane is inactive during this revision: do not execute the retained
+example or mint a key until a separate gateway qualification and approval. No tool access is
 enabled by design; this is a first, read-only inference worker, not a coding
 executor. Later approve a narrower worktree-specific worker permissions file
 and test it independently. Do not replace these locked templates in place.

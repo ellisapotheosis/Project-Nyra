@@ -124,3 +124,11 @@ model based on a single short benchmark.
 Upstream: [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs),
 [context length](https://docs.ollama.com/context-length),
 [local GPU support](https://docs.ollama.com/gpu).
+
+### Revised inference trial
+
+For the December 28 owner revision, use the separate [inference qualification
+runbook](INFERENCE-PILOT.md), [candidate manifest](model-candidates.json),
+`hardware_inventory.py` and `benchmark_suite.py`. The earlier smoke benchmark
+remains available and the cooperative creative ledger is unchanged. No
+production model selection has changed.

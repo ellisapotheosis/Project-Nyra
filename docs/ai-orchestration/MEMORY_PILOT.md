@@ -1,0 +1,133 @@
+# Revised Nyra memory pilot — 2026-12-28
+
+Status: **offline policy contracts only; memory integration is NOT qualified**.
+Reviewed main d42c7b0; no live containers, storage, credentials, or records were
+accessed. No dependency install, network model call, change to an existing
+listener, Mem0 writer, graph, collection or volume. Keep memory tools off in
+the initial text-only OpenClaw and local review pilot.
+
+## Reconciliation and blockers
+
+| Source | Verified repository fact | Required disposition before activation |
+|---|---|---|
+| `docs/security/MEMORY_ACCESS_POLICY.md`, `MEMORY_ARCHITECTURE.md` | The advertised `memory.add_candidate` is a documented interface, not an implemented endpoint in checked source. | Identify the existing authoritative policy service on the actual host, including trusted identity binding. If absent, keep all memory writes off; do not deploy a competing writer. |
+| `services/mem0/main.py` | Add accepts caller-supplied user, agent, run and metadata. Search/list can omit filters; get/delete are direct by ID, and delete-all can omit filters. No request authentication/authorization is implemented. Defaults can select OpenAI models when configuration is absent. | Keep out of agent grants; use policy-controlled access only. Never treat private network placement as tenant authorization. Explicit local model and embedding routes, scoped virtual keys and egress denial mandatory. |
+| `infra/hosts/oracle-vps/docker-compose.memory.yml` | Mem0 gets a master-key environment variable, configured Qdrant collection is fixed to `mem0-nyra`; private data networks are also connected to broader service networks. Qdrant/FalkorDB image tags float. | Preserve current data; inventory actual images/versions and effective networks privately. No blind rebuild. Dedicated pilot backend credentials, no admin keys. |
+| `infra/configs/litellm/config.yaml` | `nyra-embedding` comments describe Nomic v1.5 with 768 dimensions, but actual model routing identifies **Xenova/bge-base-en-v1.5**, also 768-dimensional. Older memory docs name the retired RTX3060 Ollama `nomic-embed-text` path. | **Embedding identity mismatch blocker.** A reported similarity measurement is not sufficient evidence of BGE/Nomic equivalence. Verify model artifact digest, tokenizer/preprocessing digest, pooling, normalization, dimension and collection lineage; compare known synthetic vectors. Do not redirect existing writes or queries. |
+| `services/mem0/main.py` custom graph adapter | Graph adapter defaults enabled, writes a content-bearing graph node after Mem0 write, swallows graph errors; individual and bulk deletions do not establish consistency. | No graph writes in pilot; no direct graph tools. Verify historical graph edges without exposing contents when approved. Preserve existing graph; test isolated migration separately. |
+| `services/mem0/requirements.txt` | Mem0 and dependencies are minimum ranges rather than immutable pins. The actual deployed Mem0 version is unknown. | Record installed compatible SDK/image digest before upgrades. No v3 migration until graph compatibility and restore/reconciliation pass. |
+| `infra/docker/build/services/openmemory-mcp/Dockerfile` and Oracle main Compose | Dockerfile shallow-clones upstream default branch and installs unpinned requirements. OpenMemory config lists OpenAI models and key. | Do not rebuild/use as writer or replace with same-name CLI. Keep existing instance private and inspect only under approved access. |
+| Oracle Caddyfile | Repository includes reverse-proxy rules for memory services; public/Tailscale/Access behavior not verified. | Do not reach these through public routes, do not change Caddy/Access. Verify actual private path and denial separately. |
+| OpenClaw | Worker config selects openclaw-mem0 but marks entry disabled; an image template enables it; existing agent-pilot example uses memory slot none. | Preserve existing slot/config. Pilot stays none until a single policy-scoped local route passes. |
+| `services/nyra-orchestrator/app/main.py` | Contains historical background Letta memory call with borrower-identifying lead context. | Do not run this workflow for the pilot. Business records stay in Twenty and app/auth records stay in Supabase; no automatic borrower memory. |
+
+These are source findings, not runtime findings. The previous architecture's
+claimed live roundtrip and former worker do not prove current availability.
+
+## Ownership
+
+- Twenty: lead/contact status, consent, customer records. Read current
+  authoritative fields for a decision; never substitute a remembered fact.
+- Supabase Local: app identity/auth and app records, separate DB ownership.
+- Repository reviewed Git docs/tests: durable engineering decisions.
+- Current policy authority plus Mem0/Qdrant: only approved low-risk assistant
+  preferences in an independent namespace. Owner approval and current consent
+  required, no transcripts. One existing writer only, no direct agent writes.
+- Lender documents: separately permissioned document corpus with explicit
+  lender/product/jurisdiction, version, effective dates, page/table citation,
+  and provenance. No customer records or personal preferences in this corpus.
+- Cache, graph, Letta, MemOS, Hindsight, LongMemory, OpenMemory, etc. are not
+  authoritative writers for this pilot. Any existing instance remains untouched.
+
+## Executable offline contracts
+
+Run from root:
+
+```sh
+(cd services/mem0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_pilot_policy.py -v)
+(cd services/mem0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_document_pilot.py -v)
+```
+
+`pilot_policy.py` is a pure guard, not a deployed service and not an auth or
+persistence mechanism. It admits two fabricated structured preference fields
+only, binds candidate scope to a trusted synthetic server context, requires a
+trusted owner approval and affirmative consent, uses UTC timestamp provenance,
+post-filters returned records against latest authoritative revisions and
+tombstones, and rejects missing/wrong authority. It checks a sanitized model
+route declaration and independently established embedding identity, not actual
+network reachability. It performs no I/O. Repeating the same synthetic event
+timestamp produces the same revision; real idempotency needs a durable
+server-issued event ID, atomic state change and owner decision journal.
+
+`document_pilot.py` tests a separate synthetic evidence selection boundary:
+two contradictory guide versions, a dated jurisdiction-scoped exception,
+source digest manifest, original page/table citation, missing newer version,
+conflicting certified sources, unapproved injection, and scope denial.
+This is deterministic metadata selection, not actual PDF parsing, vector
+retrieval or financial advice. All fixture values are meaningless A/B/C labels.
+
+## Live resume and approval gate
+
+1. From the Oracle working copy, read the actual Compose project and inspect
+   allowlisted metadata only (no full inspect/env dump). Example if the current
+   Compose project matches the checked file:
+   ```sh
+   docker compose -f infra/hosts/oracle-vps/docker-compose.memory.yml ps
+   docker compose -f infra/hosts/oracle-vps/docker-compose.memory.yml exec -T mem0 \
+     python -c 'import importlib.metadata as m; print(m.version("mem0ai"))'
+   ```
+   Record image digests and existing collection schema/embedding provenance,
+   installed OpenClaw slot and policy service capabilities without printing
+   personal records, raw host identities or secrets. Commands are instructions,
+   **not executed**. Do not call destructive or unscoped memory endpoints.
+2. Require owner approval for any isolated DB/collection creation, software
+   installation, key provisioning and network changes. Snapshot the existing
+   corpus, history, consent ledger, correction/deletion journal and graph
+   separately using compatible installed tools. Verify a restore into fresh
+   isolated storage without changing current data; never let vector snapshots
+   replace newer authoritative consent/deletion state.
+3. Inventory/lock compatible Mem0 version and Qdrant digest. Compare existing
+   embedding inputs/normalization/output and actual artifacts; if identity
+   cannot be established, do not reuse old vectors. Create new isolated
+   collection only upon approval. No default fallback to provider cloud.
+   Test IPv4 and IPv6 egress, denied provider overrides, missing credentials,
+   no remote embedding/inference/telemetry, timeout, and worker offline. Use
+   local loopback/tunnel exclusively with dedicated role-scoped virtual key.
+4. Bind the pure guard contract to the **existing** verified policy
+   authority only. Implement trusted server-side identity and scope from
+   actual authenticated request, current owner consent, durable atomic event
+   dedupe, revision/correction history and tombstone journal outside the
+   vector index. Require write/read/delete checks and retrieval-side positive
+   verified scope. The prototype does not provide this trusted ledger.
+   Run synthetic approval, correction, expiry, opt-out, restart, cross-tenant
+   read/search/delete, graph/cache consistency and stale backup restore tests.
+   Any unauthorized retrieval fails qualification; no automatic replay.
+5. Test Docling only after independently reviewing/pinning package and local
+   model artifacts. Offline mode needs prefetched `artifacts_path` and no
+   egress; prevent remote document/image loading. Preserve source page/table
+   provenance and separate access manifest. Compare parsed metadata to the
+   fabricated guide fixture before adding filtered keyword and vector
+   retrieval. LightRAG requires a measured improvement with identical access
+   checks and faithful citations. No document downloads were performed.
+6. Keep OpenClaw slot none and memory routes disabled until these gates pass.
+   Optional isolated built-in local index may be evaluated for synthetic
+   personal testing only if supported, with no remote embeddings and no
+   cross-writing. If incompatible or any check fails, keep no memory writer
+   enabled in the pilot.
+
+Rollback: disable pilot grants and entry points, revoke pilot-only virtual
+keys, stop only newly approved isolated services, retain pilot snapshots for
+review, and leave all preexisting routes/collections/volumes/daemons unchanged.
+Restoring the old vector snapshot is not permission to resurrect deleted or
+revoked facts; reconcile against the current consent/revision/tombstone
+authority before any read. Do not delete any volume or data.
+
+Upstream references:
+- [Mem0 OSS overview](https://docs.mem0.ai/open-source/overview) documents
+  self-hosting modes and remote default components; current default server stack
+  is not a transparent replacement for Nyra's existing Qdrant integration.
+- [Mem0 retrieval and graph behavior](https://docs.mem0.ai/core-concepts/how-it-works)
+  distinguishes OSS vector-based retrieval from hosted Graph Memory.
+- [Docling offline operation](https://docling-project.github.io/docling/usage/advanced_options/)
+  and [structured document format](https://docling-project.github.io/docling/concepts/docling_document/)
+  describe local artifact provisioning and structured extraction.

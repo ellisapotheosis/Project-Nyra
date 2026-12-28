@@ -1,0 +1,33 @@
+{
+  "model_list": [
+    {"model_name": "nyra-private-pilot", "litellm_params": {
+      "model": "os.environ/NYRA_PRIVATE_MODEL",
+      "api_base": "http://private-ollama:11434/v1",
+      "api_key": "local-only-unused"
+    }}
+  ],
+  "mcp_servers": {},
+  "general_settings": {
+    "master_key": "os.environ/LITELLM_MASTER_KEY",
+    "allow_client_side_credentials": false,
+    "store_model_in_db": false,
+    "store_prompts_in_spend_logs": false,
+    "disable_error_logs": true,
+    "require_key_mcp_access_defined": true,
+    "enable_mcp_registry": false
+  },
+  "litellm_settings": {
+    "request_timeout": 60,
+    "telemetry": false,
+    "turn_off_message_logging": true,
+    "redact_user_api_key_info": true,
+    "redact_messages_in_exceptions": true
+  },
+  "router_settings": {
+    "num_retries": 0,
+    "fallbacks": [],
+    "context_window_fallbacks": [],
+    "content_policy_fallbacks": [],
+    "default_fallbacks": []
+  }
+}

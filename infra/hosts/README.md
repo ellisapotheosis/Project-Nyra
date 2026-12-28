@@ -117,3 +117,11 @@ egress independently. Do not use an unrestricted production key for this check.
 **Registry candidates verified 2026-12-25.** See [the version and image lock](worker-rtx5090-aio/image-lock.aio.json) for immutable OCI indexes and Linux amd64/arm64 child manifests of LiteLLM 1.115.1, Ollama 0.40.26, Caddy 2.11.9 and optional OpenClaw 2026.12.20. Index response bytes matched their reported SHA-256 digests. This is registry identity, not signature verification, security attestation, or host qualification. Before any live install verify official provenance, architecture and actual GPU/runtime compatibility. Check the [LiteLLM security advisories](https://github.com/BerriAI/litellm/security/advisories), including the inconsistent affected-range/patch metadata for GHSA-mpqq-3cc5-fgh2; independently test key-log rejection. See also [Caddy advisories](https://github.com/caddyserver/caddy/security/advisories) and [Ollama local-only configuration](https://docs.ollama.com/faq). No image was pulled or started to create this lock.
 
 The worker limits one resident model, one parallel request, 8K context, four queued requests, no cloud mode and a 40 GiB container memory ceiling (not reservation). The edge has 256 MiB/0.5 CPU and Oracle gateway 4 GiB/1.5 CPU ceilings. Actual Windows/WSL memory limits, GPU and host headroom must be measured before the canary. The Caddy executable fixture validated authenticated method/path allowlisting and removal of the worker token before proxying, using synthetic loopback endpoints. This is not a real host inference benchmark.
+
+## Revised development pilot (December 28)
+
+The [revised operation ledger](../../docs/ai-orchestration/REVISED_AGENT_PILOT.md)
+is the current agent implementation and resume guide. Preserve both AIO
+listeners and data. Native owner Codex plus isolated OpenCode and Orca
+supervision replace any default swarm. The new pilot remains inactive; only
+explicitly approved host qualification can enable private DEV services.
