@@ -59,38 +59,41 @@ app.use((req, res) => {
 /**
  * Start server
  */
-const server = app.listen(config.port, () => {
-  logger.info(`Campaign Engine started`, {
-    port: config.port,
-    env: config.env,
-    nodeVersion: process.version
-  });
-});
-
-/**
- * Graceful shutdown
- */
-process.on('SIGTERM', () => {
-  logger.info('SIGTERM received, shutting down gracefully');
-
-  server.close(() => {
-    logger.info('Server closed');
-    process.exit(0);
+// Importing the Express app in a test must not bind the configured service port.
+if (config.env !== 'test') {
+  const server = app.listen(config.port, () => {
+    logger.info(`Campaign Engine started`, {
+      port: config.port,
+      env: config.env,
+      nodeVersion: process.version
+    });
   });
 
-  setTimeout(() => {
-    logger.error('Forced shutdown after timeout');
-    process.exit(1);
-  }, 30000);
-});
+  /**
+   * Graceful shutdown
+   */
+  process.on('SIGTERM', () => {
+    logger.info('SIGTERM received, shutting down gracefully');
 
-process.on('SIGINT', () => {
-  logger.info('SIGINT received, shutting down gracefully');
+    server.close(() => {
+      logger.info('Server closed');
+      process.exit(0);
+    });
 
-  server.close(() => {
-    logger.info('Server closed');
-    process.exit(0);
+    setTimeout(() => {
+      logger.error('Forced shutdown after timeout');
+      process.exit(1);
+    }, 30000);
   });
-});
+
+  process.on('SIGINT', () => {
+    logger.info('SIGINT received, shutting down gracefully');
+
+    server.close(() => {
+      logger.info('Server closed');
+      process.exit(0);
+    });
+  });
+}
 
 export default app;

@@ -2,14 +2,12 @@ import { createClient, RedisClientType } from 'redis';
 import { logger } from '../utils/logger';
 
 let redisClient: RedisClientType | null = null;
+let pendingConnection: Promise<RedisClientType> | null = null;
 
-export const connectRedis = async (): Promise<RedisClientType> => {
-  if (redisClient) {
-    return redisClient;
-  }
-
+const initializeRedis = async (): Promise<RedisClientType> => {
+  let client: RedisClientType | null = null;
   try {
-    redisClient = createClient({
+    client = createClient({
       socket: {
         host: process.env.REDIS_HOST || 'localhost',
         port: parseInt(process.env.REDIS_PORT || '6379'),
@@ -18,19 +16,32 @@ export const connectRedis = async (): Promise<RedisClientType> => {
       database: parseInt(process.env.REDIS_DB || '0'),
     });
 
-    redisClient.on('error', (err) => {
+    client.on('error', (err) => {
       logger.error('Redis Client Error:', err);
     });
-
-    redisClient.on('connect', () => {
+    client.on('connect', () => {
       logger.info('Redis connected successfully');
     });
 
-    await redisClient.connect();
-    return redisClient;
+    await client.connect();
+    redisClient = client;
+    return client;
   } catch (error) {
+    // A failed client must never become the shared cache connection.
+    if (client?.isOpen) client.destroy();
     logger.error('Failed to connect to Redis:', error);
     throw error;
+  }
+};
+
+export const connectRedis = async (): Promise<RedisClientType> => {
+  if (redisClient) return redisClient;
+  if (pendingConnection) return pendingConnection;
+  pendingConnection = initializeRedis();
+  try {
+    return await pendingConnection;
+  } finally {
+    pendingConnection = null;
   }
 };
 
@@ -42,6 +53,13 @@ export const getRedisClient = (): RedisClientType => {
 };
 
 export const disconnectRedis = async (): Promise<void> => {
+  if (pendingConnection) {
+    try {
+      await pendingConnection;
+    } catch {
+      return; // Initialization already logged and disposed of the failed client.
+    }
+  }
   if (redisClient) {
     try {
       await redisClient.quit();

@@ -4,6 +4,7 @@ import { CampaignExecution, ExecutionStep } from '../models/campaign-execution.m
 import { CampaignSchedulerService } from './campaign-scheduler.service.js';
 import { GuardrailMiddleware } from '../middleware/guardrails.middleware.js';
 import { logger } from '../utils/logger.js';
+import { config } from '../config/index.js';
 
 /**
  * Campaign Service
@@ -109,6 +110,21 @@ export class CampaignService {
           success: false,
           error: 'Contact is on DNC list'
         };
+      }
+
+      // Check the stored content, not just optional fields on the HTTP request.
+      // Every channel must satisfy the configured consent policy before scheduling.
+      for (const step of campaign.steps) {
+        if (config.compliance.enableGuardrails) {
+          const content = [step.body, step.subject].filter(value => value != null);
+          if (content.some(value => typeof value !== 'string' || !GuardrailMiddleware.validateContent(value).valid)) {
+            return { success: false, error: 'Stored campaign content violates compliance guardrails' };
+          }
+        }
+        const consent = await GuardrailMiddleware.checkConsent(contact, step.channel);
+        if (!consent.hasConsent) {
+          return { success: false, error: `Missing consent for ${step.channel} channel` };
+        }
       }
 
       // Create execution

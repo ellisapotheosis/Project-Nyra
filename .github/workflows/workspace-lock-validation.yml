@@ -6,7 +6,8 @@ on:
       - "**/package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
-      - "services/campaign-engine/tests/dependency-smoke.node.mjs"
+      - "services/campaign-engine/**"
+      - "services/ratehunter-api/**"
       - ".github/workflows/workspace-lock-validation.yml"
   workflow_dispatch:
 
@@ -28,3 +29,9 @@ jobs:
       - run: pnpm test
       - run: pnpm test:contracts
       - run: node --test services/campaign-engine/tests/dependency-smoke.node.mjs
+      - name: Campaign engine ESM test and coverage
+        timeout-minutes: 5
+        run: pnpm --filter @nyra/campaign-engine --fail-if-no-match run test
+      - name: RateHunter API test and coverage
+        timeout-minutes: 5
+        run: pnpm --filter ratehunter-api --fail-if-no-match run test

@@ -13,8 +13,7 @@ const prisma = new PrismaClient({
 if (process.env.NODE_ENV === 'development') {
   prisma.$on('query' as never, (e: any) => {
     logger.debug('Query:', {
-      query: e.query,
-      params: e.params,
+      // SQL and bound parameter values can contain confidential borrower data.
       duration: `${e.duration}ms`,
     });
   });
