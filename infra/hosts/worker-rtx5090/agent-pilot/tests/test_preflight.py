@@ -21,7 +21,7 @@ class PilotContractTests(unittest.TestCase):
         spec.loader.exec_module(self.mod)
 
     def test_current_templates_pass_static_contract(self):
-        self.assertEqual(self.mod.check_all(ROOT), ["codex-subscription", "codex-local-reviewer", "opencode-local", "opencode-free", "openclaw-local"])
+        self.assertEqual(self.mod.check_all(ROOT), ["codex-native", "codex-subscription", "codex-local-reviewer", "opencode-local", "opencode-free", "openclaw-local"])
 
     def test_codex_no_auth_replacement(self):
         doc = load_toml("codex.subscription.config.toml.example")
@@ -75,6 +75,22 @@ class PilotContractTests(unittest.TestCase):
             mutation(altered)
             with self.assertRaises(ValueError):
                 self.mod.check_opencode(altered, "local")
+
+    def test_worker_policy_allows_only_nyra_integration_and_denies_pairing(self):
+        doc = load_json("opencode.local.json.example")
+        expected = {"action": "integration.use", "resource": "nyra", "effect": "allow"}
+        self.assertIn(expected, doc["policies"])
+        self.assertIn({"action": "experimental.server.pair", "resource": "*", "effect": "deny"}, doc["policies"])
+        doc["policies"].remove(expected)
+        with self.assertRaises(ValueError):
+            self.mod.check_opencode(doc, "local")
+
+    def test_native_codex_baseline_has_no_custom_provider_or_key(self):
+        doc = load_toml("codex.native.config.toml.example")
+        self.mod.check_native_codex(doc)
+        doc["model_provider"] = "litellm_subscription"
+        with self.assertRaises(ValueError):
+            self.mod.check_native_codex(doc)
 
     def test_worker_rejects_embedded_secret(self):
         doc = load_json("opencode.local.json.example")

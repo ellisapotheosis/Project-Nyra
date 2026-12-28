@@ -1,38 +1,22 @@
-# infra/hosts/oracle-vps/docker-compose.clawteam.yml
-# 🦞 Project Nyra - ClawTeam Primary Node Override for Oracle-VPS
+# Historical compatibility path only. See ../CLAWTEAM-MIGRATION.md.
+# Codex owns the task and Orca supervises; no ClawTeam daemon in the pilot.
+# Original manifest is retained as docker-compose.clawteam.yml.historical.txt.
+# Do not add this overlay to an existing daemon/project, even for config.
 
 services:
   clawteam:
+    profiles: ["legacy-clawteam-disabled"]
     build:
       context: ../../images/clawteam
       dockerfile: Dockerfile
-    container_name: ${COMPOSE_PROJECT_NAME:-nyra}-clawteam-primary
     environment:
-      - CLAWTEAM_ROLE=primary
-      - CLAWTEAM_HOST=oracle-vps
-      - CLAWTEAM_MEMORY_LIMIT=6g
-      - CLAWTEAM_FALLBACK_REPLICA=worker-rtx5090:9002
-      - WORKER_NODES=["worker-rtx5090", "worker-rtx3090ti"]
-      - NERVE_UI_ENABLED=false
-    ports:
-      - "8085:8080"
-    volumes:
-      - clawteam_state:/root/.clawteam
-    networks:
-      - nyra_net
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-    deploy:
-      resources:
-        limits:
-          memory: 6g
-        reservations:
-          memory: 4g
-
-volumes:
-  clawteam_state:
-    name: ${COMPOSE_PROJECT_NAME:-nyra}-clawteam-state
+      NYRA_LEGACY_CLAWTEAM_ACK: ${NYRA_LEGACY_CLAWTEAM_ACK:?History only; see CLAWTEAM-MIGRATION.md}
+      CLAWTEAM_SKIP_PERMISSIONS: "false"
+    # Explicit service selection bypasses profiles. A stale cached image
+    # must still refuse to start and must not touch host state or the network.
+    entrypoint: ["python", "-c", "raise SystemExit('Legacy ClawTeam disabled; see CLAWTEAM-MIGRATION.md')"]
+    command: []
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    restart: "no"

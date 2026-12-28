@@ -51,25 +51,22 @@ class DevGatewayTests(unittest.TestCase):
             self.assertEqual(m["model_info"]["mode"], "responses")
             self.assertNotIn("api_key", m["litellm_params"])
 
-    def test_free_lane_is_explicit_and_only_free(self):
-        env = {**SYNTHETIC, "NYRA_DEV_MODE":"subscription-free",
-               "NYRA_DEV_OR_FREE_MODEL":"example/example-model:free",
-               "NYRA_DEV_OR_FREE_KEY":"sk-or-v1-" + "e" * 64,
-               "NYRA_DEV_OR_FREE_ACCOUNT_ATTESTATION":"free-only-no-credit-no-autotopup-no-byok"}
-        config = build_config(env)
-        self.assertEqual(config["model_list"][-1]["model_name"], "nyra-free")
-        self.assertEqual(config["model_list"][-1]["litellm_params"]["model"], "openrouter/example/example-model:free")
-        self.assertEqual(config["model_list"][-1]["litellm_params"]["api_key"], "os.environ/OPENROUTER_API_KEY")
-        self.assertNotIn(env["NYRA_DEV_OR_FREE_KEY"], json.dumps(config))
-        self.assertEqual(config["router_settings"]["fallbacks"], [])
-        for invalid in ("openrouter/auto", "openrouter/free", "example/example-model", "example/model:free:floor", "example/*:free", "http://example/model:free"):
-            with self.subTest(model=invalid), self.assertRaises(ValueError):
-                build_config({**env, "NYRA_DEV_OR_FREE_MODEL":invalid})
-        for field in ("NYRA_DEV_OR_FREE_KEY", "NYRA_DEV_OR_FREE_ACCOUNT_ATTESTATION"):
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                build_config({**env, field:""})
+    def test_free_lane_remains_disabled_even_with_attestation(self):
+        env = {**SYNTHETIC, "NYRA_DEV_MODE": "subscription-free",
+               "NYRA_DEV_OR_FREE_MODEL": "example/example-model:free",
+               "NYRA_DEV_OR_FREE_KEY": "sk-or-v1-" + "e" * 64,
+               "NYRA_DEV_OR_FREE_ACCOUNT_ATTESTATION": "free-only-no-credit-no-autotopup-no-byok"}
         with self.assertRaises(ValueError):
-            build_config({**env, "NYRA_DEV_MODE":"local"})
+            build_config(env)
+        for mode in ("local", "subscription"):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                build_config({**env, "NYRA_DEV_MODE": mode})
+
+    def test_compose_does_not_provision_external_provider_key(self):
+        compose = (ROOT / "docker-compose.dev-gateway.yml").read_text()
+        self.assertNotIn("OPENROUTER_API_KEY:", compose)
+        self.assertNotIn("OPENAI_API_KEY:", compose)
+        self.assertNotIn("NYRA_DEV_OR_FREE_KEY", compose)
 
     def test_worker_requires_exact_https_tailnet_endpoint(self):
         for url in ("http://worker-rtx5090.example.ts.net/v1", "https://openrouter.ai/v1",

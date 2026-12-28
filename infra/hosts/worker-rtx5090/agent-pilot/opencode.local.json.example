@@ -59,6 +59,11 @@
       "effect": "deny"
     },
     {
+      "action": "integration.use",
+      "resource": "nyra",
+      "effect": "allow"
+    },
+    {
       "action": "mcp.use",
       "resource": "*",
       "effect": "deny"
@@ -80,6 +85,11 @@
     },
     {
       "action": "tool.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "experimental.server.pair",
       "resource": "*",
       "effect": "deny"
     }

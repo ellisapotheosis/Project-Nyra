@@ -16,8 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ENV_FILE = ".env.dev-gateway.local"
 CONFIG_FILE = ".env.dev-gateway-config.local"
-MODES = {"local", "subscription", "subscription-free"}
-FREE_ATTESTATION = "free-only-no-credit-no-autotopup-no-byok"
+MODES = {"local", "subscription"}
 FIELDS = {
     "NYRA_DEV_MODE",
     "NYRA_DEV_MASTER_KEY",
@@ -73,14 +72,10 @@ def validate_env(env):
     free_model, free_key, attestation = (env["NYRA_DEV_OR_FREE_MODEL"],
                                         env["NYRA_DEV_OR_FREE_KEY"],
                                         env["NYRA_DEV_OR_FREE_ACCOUNT_ATTESTATION"])
-    if env["NYRA_DEV_MODE"] == "subscription-free":
-        if (not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*:free", free_model)
-                or free_model.startswith("openrouter/") or ".." in free_model
-                or not re.fullmatch(r"sk-or-v1-[A-Za-z0-9_-]{48,128}", free_key)
-                or attestation != FREE_ATTESTATION):
-            raise ValueError("Free mode needs the exact reviewed :free model and free-only account attestation.")
-    elif any((free_model, free_key, attestation)):
-        raise ValueError("Do not retain external provider credentials in inactive modes.")
+    # Explicit owner attestation is not qualification: an account/cost/egress
+    # test is still needed before provisioning any free-cloud route.
+    if any((free_model, free_key, attestation)):
+        raise ValueError("External provider fields must remain empty during this pilot.")
     return env
 
 
@@ -96,12 +91,6 @@ def build_config(env):
         for wildcard in ("chatgpt/gpt-*", "chatgpt/codex-*"):
             model_list.append({"model_name": wildcard, "litellm_params": {"model": wildcard},
                                "model_info": {"mode": "responses"}})
-    if env["NYRA_DEV_MODE"] == "subscription-free":
-        model_list.append({"model_name": "nyra-free", "litellm_params": {
-            "model": "openrouter/" + env["NYRA_DEV_OR_FREE_MODEL"],
-            "api_key": "os.environ/OPENROUTER_API_KEY",
-            "drop_params": True,
-        }})
     return {
         "model_list": model_list,
         "mcp_servers": {},

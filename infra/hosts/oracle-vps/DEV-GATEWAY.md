@@ -27,18 +27,18 @@ tests count zero cloud attempts. Do not claim `nyra-private` exists here.
 | --- | --- | --- |
 | `local` (default) | `nyra-local` only | Scoped local development model keys; synthetic data. |
 | `subscription` | Above + `chatgpt/gpt-*`, `chatgpt/codex-*` | Owner-supervised Codex session using its own official login, never a gateway-owned account. |
-| `subscription-free` | Above + `nyra-free` (one reviewed OpenRouter `:free` slug) | Public or sanitized workers only; distinct virtual keys with short duration and bounded RPM/TPM. |
+| `subscription-free` | **Disabled:** generator rejects this mode and Compose supplies no provider credentials. | None. |
 
 No configured routing fallbacks, no extra retries, no paid provider credentials,
 wildcards for non-subscription routes, or shared ChatGPT tokens. The native
 Codex route does not use configured paid fallbacks. No API key can subscribe on
 the proxy's behalf. Avoid relying on a budget of 0 as meaning deny spend.
 
-Free mode is **disabled** until the operator independently verifies the exact
+Free mode is **hard-disabled in this revision**, even with an account attestation.
+A separate reviewed change is required after independently verifying the exact
 current model catalog entry and **an account that cannot incur paid inference**
 (no credits, auto top-up, paid payment setup, or BYOK/provider-billed
-integration). The attestation field is a required operator declaration, not an
-account or pricing probe. A `:free` label alone is insufficient: OpenRouter
+integration). The reserved attestation field is not an account or pricing probe. A `:free` label alone is insufficient: OpenRouter
 supports caller-provided paid fallback lists and account routing preferences;
 verify negative attempts and provider usage before giving workers any key.
 Never enable free mode on an account capable of charges. Do not include
@@ -114,6 +114,14 @@ for gateway key/usage metadata and later explicitly approved object storage,
 not CRM records or task payloads.
 
 ## Codex native login canary
+
+**Native mixed-model routing is not a private/local-only boundary.** The pinned
+[1.115.1 implementation](https://github.com/BerriAI/litellm/blob/e52bd401869cea105660e70d5232ea2a9219e33a/litellm/proxy/pass_through_endpoints/codex_passthrough_endpoints.py#L314-L328)
+requires positive account-catalog identification before routing an exact alias to
+LiteLLM; otherwise it can forward to ChatGPT. The official tutorial documents
+this on catalog failure. Keep the native profile disabled for the first pilot,
+use direct owner Codex login plus a separate OpenCode process, and do not use
+this native mixed route for local-only workloads. No paid fallback permitted.
 
 Only after local mode acceptance, approval to enable subscription mode, and
 confirmation your account is eligible for the official gateway mechanism, use
@@ -223,3 +231,7 @@ cutover. No runtime results are claimed by static checks.
 - [OpenRouter free catalog](https://openrouter.ai/collections/free-models/)
 - [OpenRouter fallback billing caveat](https://openrouter.ai/docs/guides/routing/model-fallbacks)
 - [OmniRoute strict policy known limitation in v3.8.56 release](https://github.com/cheaper-inference/OmniRoute/releases/tag/v3.8.56)
+
+Revised pilot: see [MCP-PILOT.md](MCP-PILOT.md) for the scoped synthetic
+fixture and probe; [PRIVATE-INTERFACES-PILOT.md](PRIVATE-INTERFACES-PILOT.md)
+for owner-only UI checks. Neither is activated by rendering the gateway.

@@ -1,5 +1,7 @@
 # Project Nyra memory architecture
 
+> **2026-12-28 revised pilot:** [Memory pilot reconciliation and executable contracts](MEMORY_PILOT.md) supersede the historical deployment direction below. Keep the current data and daemons untouched; no new memory writers or legacy overlay activation. Historical roundtrip claims are not verified current runtime results.
+
 | Component          | Authority                                                                    |
 | ------------------ | ---------------------------------------------------------------------------- |
 | Mem0               | normalized semantic memory and write policy                                  |

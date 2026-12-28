@@ -1,0 +1,17 @@
+# First principal lane: official subscription login, no gateway or API key.
+# Use a fresh owner-only CODEX_HOME and empty synthetic workspace.
+approval_policy = "on-request"
+sandbox_mode = "read-only"
+web_search = "disabled"
+
+[shell_environment_policy]
+inherit = "none"
+
+[features]
+apps = false
+plugins = false
+computer_use = false
+
+[agents]
+max_concurrent_threads_per_session = 1
+max_depth = 1

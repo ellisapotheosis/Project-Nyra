@@ -130,3 +130,8 @@ node apps/nexusUI/scripts/verify-plugin-browser.mjs
 This tests direct access, allowed frame origin, wrong parent, wrong role,
 expired claim, valid owner, tab navigation, and fail-closed readiness using
 synthetic claims and the real compiled Next.js app, not a live LiteLLM instance.
+
+For the additional compiled HTTP negative checks and revised private interface
+acceptance sequence (including member Chat, Orca, and isolated OpenClaw), see
+[PRIVATE-INTERFACES-PILOT.md](PRIVATE-INTERFACES-PILOT.md). No private host
+registration or pairing is inferred from these offline tests.
