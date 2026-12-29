@@ -69,14 +69,17 @@ def select_candidate(ctx: VerifiedContext, route: str, request: Mapping) -> str:
                 ctx.private, ctx.local_available, ctx.memory_authority_verified,
                 ctx.same_embedding_identity_verified, ctx.preserved_legacy_embedding_available))
             or ctx.private is not True
+            or type(route) is not str
             or not isinstance(request, Mapping)):
         raise MigrationDenied("Route denied")
     alias = request.get("model")
     if not isinstance(alias, str) or alias not in _GRANTS.get(ctx.service, ()):
         raise MigrationDenied("Route denied")
-    entry = _BY_ALIAS[alias]
+    entry = _BY_ALIAS.get(alias)
+    if entry is None or entry.lane not in {"local", "memory", "legacy-embedding"}:
+        raise MigrationDenied("Route denied")
     if entry.lane == "legacy-embedding":
-        if (route != "/v1/embeddings" or not set(request) <= _EMBED_REQUEST
+        if (route != "/v1/embeddings" or not {"model", "input"} <= set(request) <= _EMBED_REQUEST
                 or not ctx.memory_authority_verified
                 or not ctx.same_embedding_identity_verified
                 or not ctx.preserved_legacy_embedding_available):

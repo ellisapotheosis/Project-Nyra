@@ -1,6 +1,7 @@
 """Deterministic legacy cutover policy dry-run; deliberately no network or gateway."""
 from dataclasses import replace
 import unittest
+from unittest.mock import patch
 from legacy_route_policy import (
     ROUTES, VerifiedContext, MigrationDenied, select_candidate, validate_candidate_settings,
 )
@@ -22,10 +23,27 @@ class LegacyPolicyTests(unittest.TestCase):
         return select_candidate(ctx, path, {"model": model, **extra})
 
     def test_local_roles_and_no_fallback_on_loss(self):
-        for r in ROUTES[:4]:
-            self.assertEqual(self.call(self.dev, r.legacy_alias), r.target)
+        expected={"nyra-general":"nyra-local","nyra-reasoning":"nyra-local",
+                  "nyra-coding":"nyra-local","nyra-fast":"local-glimmer"}
+        self.assertEqual({r.legacy_alias:r.target for r in ROUTES if r.lane=="local"},expected)
+        self.assertEqual({r.legacy_alias for r in ROUTES},set(expected)|{
+            "nyra-memory","nyra-embedding","omniroute-free","omniroute-fast",
+            "omniroute-coding","openrouter-nemotron","openrouter-minimax"})
+        for alias,target in expected.items():
+            self.assertEqual(self.call(self.dev, alias),target)
             with self.assertRaises(MigrationDenied):
-                self.call(replace(self.dev, local_available=False), r.legacy_alias)
+                self.call(replace(self.dev, local_available=False),alias)
+
+    def test_grant_without_route_and_wrong_route_type_denied(self):
+        with patch("legacy_route_policy._BY_ALIAS",{}),self.assertRaises(MigrationDenied):
+            self.call(self.dev,"nyra-general")
+        with self.assertRaises(MigrationDenied):
+            self.call(self.dev,"nyra-general",None)
+
+    def test_embedding_requires_input(self):
+        with self.assertRaises(MigrationDenied):
+            self.call(self.memory,"nyra-embedding","/v1/embeddings")
+
 
     def test_cloud_auto_wildcard_paid_and_model_array_denied(self):
         for alias in ("omniroute-free", "omniroute-fast", "omniroute-coding",
@@ -47,13 +65,13 @@ class LegacyPolicyTests(unittest.TestCase):
             self.call(self.memory, "nyra-general")
 
     def test_embedding_exact_identity_and_route_required(self):
-        self.assertEqual(self.call(self.memory, "nyra-embedding", "/v1/embeddings"),
+        self.assertEqual(self.call(self.memory, "nyra-embedding", "/v1/embeddings", input="fixture"),
                          "preserved-legacy-embedding")
         for ctx in (self.dev, replace(self.memory, same_embedding_identity_verified=False),
                     replace(self.memory, memory_authority_verified=False),
                     replace(self.memory, preserved_legacy_embedding_available=False)):
             with self.assertRaises(MigrationDenied):
-                self.call(ctx, "nyra-embedding", "/v1/embeddings")
+                self.call(ctx, "nyra-embedding", "/v1/embeddings", input="fixture")
         for alias in ("nyra-embedding", "nyra-embed-bge-mean-int8-v1"):
             with self.assertRaises(MigrationDenied):
                 self.call(self.memory, alias)
