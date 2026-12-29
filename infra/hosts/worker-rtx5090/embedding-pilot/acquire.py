@@ -66,7 +66,9 @@ def acquire():
             if proc.poll() is None:
                 proc.terminate()
                 try:proc.wait(timeout=10)
-                except subprocess.TimeoutExpired:pass
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
             raise
     print("all_artifacts_verified_no_model_loaded",True,flush=True)
 if __name__=="__main__":main()

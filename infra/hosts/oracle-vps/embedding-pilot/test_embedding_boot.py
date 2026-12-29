@@ -1,4 +1,4 @@
-import json,os,socket,tempfile,unittest
+import hashlib,json,os,socket,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import embedding_boot as b
@@ -22,4 +22,17 @@ class Tests(unittest.TestCase):
  def test_missing_ownership_state_stops_nothing(self):
   with tempfile.TemporaryDirectory() as d,patch.object(b,'STATE',Path(d)),patch.object(b,'stop_exact') as stop:
    b.stop(M);stop.assert_not_called()
+ def test_materialized_owner_runtime_layout(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);keys=root/'keys';keys.mkdir(mode=0o700)
+   for n,data in [('backend.key',b'synthetic-backend'),('relay.key',b'synthetic-relay')]:
+    p=keys/n;p.write_bytes(data);p.chmod(0o600)
+   files={'runtime/venv/marker':b'fixture-runtime','infra/hosts/worker-rtx5090/embedding-pilot/embedding_server.py':b'fixture-source'}
+   for n,data in files.items():
+    p=root/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+   m={'files':{n:hashlib.sha256(data).hexdigest() for n,data in files.items()},'symlinks':{}}
+   with patch.object(b,'ROOT',root),patch.object(b,'KEYS',keys):
+    b.verify_files(m)
+    (root/'runtime/venv/unexpected').write_text('fixture')
+    with self.assertRaises(b.Denied):b.verify_files(m)
 if __name__=='__main__':unittest.main()

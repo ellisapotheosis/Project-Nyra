@@ -6,6 +6,7 @@ import os
 import pathlib
 import socket
 import stat
+import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from qualify_cpu import P, DIM, load_pipeline
 
@@ -42,10 +43,21 @@ def input_texts(obj):
     return texts
 class Server(HTTPServer):
     allow_reuse_address=False
+    read_deadline=5
+    def process_request(self,conn,addr):
+        # One serial request; abort incomplete ingress even if bytes keep arriving.
+        def expire():
+            try:conn.shutdown(socket.SHUT_RD)
+            except OSError:pass
+        timer=threading.Timer(self.read_deadline,expire)
+        timer.start()
+        try:super().process_request(conn,addr)
+        finally:timer.cancel();timer.join()
     def handle_error(self,request,client_address):pass
     def get_request(self):
         conn,addr=super().get_request();conn.settimeout(5);return conn,addr
 class Handler(BaseHTTPRequestHandler):
+    max_body=MAX_BODY
     server_version="NyraCPUEmbedding"
     sys_version=""
     def log_message(self,*args):pass
@@ -80,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0])>8:
             return self.denied(400,"Invalid body length")
         n=int(lengths[0])
-        if not 1<=n<=MAX_BODY:return self.denied(413,"Body exceeds limit")
+        if not 1<=n<=self.max_body:return self.denied(413,"Body exceeds limit")
         if self.headers.get_content_type()!="application/json":return self.denied(415,"Expected JSON")
         try:
             raw=self.rfile.read(n)

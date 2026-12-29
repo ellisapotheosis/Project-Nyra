@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Internal-only authenticated relay to a fixed local embedding Unix socket."""
-import hmac,http.client,http.server,json,math,os,socket,stat
+import hmac,http.client,http.server,json,math,os,socket,stat,threading
 from pathlib import Path
 MODEL='nyra-embed-bge-mean-int8-v1';DIM=768;MAX_BODY=12288;MAX_REPLY=131072
 SOCKET='/run/nyra-embedding/backend.sock'
@@ -57,6 +57,14 @@ def backend(path,key,body=None):
  finally:c.close()
 class Server(http.server.HTTPServer):
  allow_reuse_address=False
+ read_deadline=5
+ def process_request(self,conn,addr):
+  def expire():
+   try:conn.shutdown(socket.SHUT_RD)
+   except OSError:pass
+  timer=threading.Timer(self.read_deadline,expire);timer.start()
+  try:super().process_request(conn,addr)
+  finally:timer.cancel();timer.join()
  def handle_error(self,*args):pass
  def get_request(self):
   c,a=super().get_request();c.settimeout(5);return c,a

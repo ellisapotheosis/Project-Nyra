@@ -2,7 +2,7 @@
 """Network-none Oracle CPU backend: owner-only Unix socket, no public listener."""
 import os,socket,socketserver,stat,signal
 from pathlib import Path
-from embedding_server import Handler,MODEL
+from embedding_server import Handler as SharedHandler,MODEL,MAX_BODY
 from qualify_oracle_cpu import load_pipeline
 SOCKET=Path('/run/nyra-embedding/backend.sock')
 KEY=Path('/run/nyra-embedding-auth/backend.key')
@@ -12,6 +12,12 @@ def read_key(path):
   st=os.fstat(f.fileno());data=f.read(129)
   if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or stat.S_IMODE(st.st_mode)!=0o600 or not 32<=len(data)<=128 or any(x not in b'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-' for x in data):raise ValueError('Invalid owner-only key')
   return data
+# The authenticated relay normalizes encoding_format and string/list shape.
+# Public request ceiling remains unchanged; only this owner-only UDS hop has
+# the bounded extra JSON envelope allowance.
+class Handler(SharedHandler):
+ max_body=MAX_BODY+64
+
 class Server(socketserver.UnixStreamServer):
  allow_reuse_address=False
  def handle_error(self,*args):pass
