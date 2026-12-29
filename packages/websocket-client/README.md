@@ -205,7 +205,7 @@ new WebSocketClient(url: string, options?: WebSocketClientOptions)
 - `token?: string` - JWT authentication token
 - `reconnect?: boolean` - Enable auto-reconnection (default: true)
 - `reconnectInterval?: number` - Base reconnection interval in ms (default: 1000)
-- `maxReconnectAttempts?: number` - Max reconnection attempts (default: 5)
+- `maxReconnectAttempts?: number` - Max reconnection attempts (default: 5; non-negative safe integer, 0 means no retries; invalid values throw a RangeError)
 - `heartbeatInterval?: number` - Heartbeat interval in ms (default: 30000)
 - `debug?: boolean` - Enable debug logging (default: false)
 

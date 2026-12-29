@@ -193,6 +193,15 @@ describe("WebSocketClient (offline transport)", () => {
     );
   });
 
+  test.each([-1, NaN, Infinity, 1.5, Number.MAX_SAFE_INTEGER + 1, "2"])(
+    "rejects invalid reconnect attempt limit %s before opening a transport",
+    (maxReconnectAttempts) => {
+      expect(() => new WebSocketClient("ws://example.invalid/socket", { maxReconnectAttempts }))
+        .toThrow(RangeError);
+      expect(FakeSocket.instances).toHaveLength(0);
+    }
+  );
+
   test("honors zero reconnection attempts", async () => {
     client = new WebSocketClient("ws://example.invalid/socket", {
       maxReconnectAttempts: 0,

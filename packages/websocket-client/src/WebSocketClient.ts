@@ -23,12 +23,17 @@ export class WebSocketClient extends EventEmitter {
   constructor(url: string, options: WebSocketClientOptions = {}) {
     super();
 
+    const maxReconnectAttempts = options.maxReconnectAttempts ?? 5;
+    if (!Number.isSafeInteger(maxReconnectAttempts) || maxReconnectAttempts < 0) {
+      throw new RangeError('maxReconnectAttempts must be a non-negative safe integer');
+    }
+
     this.url = url;
     this.options = {
       token: options.token || '',
       reconnect: options.reconnect ?? true,
       reconnectInterval: options.reconnectInterval || 1000,
-      maxReconnectAttempts: options.maxReconnectAttempts ?? 5,
+      maxReconnectAttempts,
       heartbeatInterval: options.heartbeatInterval || 30000,
       debug: options.debug || false,
     };
