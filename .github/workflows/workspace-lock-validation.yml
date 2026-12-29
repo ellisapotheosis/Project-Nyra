@@ -8,6 +8,8 @@ on:
       - "pnpm-workspace.yaml"
       - "services/campaign-engine/**"
       - "services/ratehunter-api/**"
+      - "services/auth-service/**"
+      - "packages/websocket-client/**"
       - ".github/workflows/workspace-lock-validation.yml"
   workflow_dispatch:
 
@@ -35,3 +37,9 @@ jobs:
       - name: RateHunter API test and coverage
         timeout-minutes: 5
         run: pnpm --filter ratehunter-api --fail-if-no-match run test
+      - name: Auth service test and coverage
+        timeout-minutes: 5
+        run: pnpm --filter @nyra/auth-service --fail-if-no-match run test
+      - name: WebSocket client test and coverage
+        timeout-minutes: 5
+        run: pnpm --filter @project-nyra/websocket-client --fail-if-no-match run test

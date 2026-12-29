@@ -19,7 +19,7 @@ export const oauthConfig = {
   },
 
   successRedirect: process.env.FRONTEND_URL || 'http://localhost:3001',
-  failureRedirect: process.env.FRONTEND_URL + '/login?error=oauth_failed' || 'http://localhost:3001/login?error=oauth_failed'
+  failureRedirect: (process.env.FRONTEND_URL || 'http://localhost:3001') + '/login?error=oauth_failed'
 };
 
 export default oauthConfig;

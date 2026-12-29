@@ -28,7 +28,7 @@ export class WebSocketClient extends EventEmitter {
       token: options.token || '',
       reconnect: options.reconnect ?? true,
       reconnectInterval: options.reconnectInterval || 1000,
-      maxReconnectAttempts: options.maxReconnectAttempts || 5,
+      maxReconnectAttempts: options.maxReconnectAttempts ?? 5,
       heartbeatInterval: options.heartbeatInterval || 30000,
       debug: options.debug || false,
     };
@@ -38,9 +38,12 @@ export class WebSocketClient extends EventEmitter {
     return new Promise((resolve, reject) => {
       try {
         // Build URL with token
-        const wsUrl = this.options.token
-          ? `${this.url}?token=${this.options.token}`
-          : this.url;
+        let wsUrl = this.url;
+        if (this.options.token) {
+          const url = new URL(this.url, typeof location !== 'undefined' ? location.href : undefined);
+          url.searchParams.set('token', this.options.token);
+          wsUrl = url.toString();
+        }
 
         this.ws = new WebSocket(wsUrl);
 
@@ -65,6 +68,9 @@ export class WebSocketClient extends EventEmitter {
         this.ws.onclose = (event) => {
           this.log('WebSocket closed:', event.code, event.reason);
           this.stopHeartbeat();
+          this.sessionId = null;
+          this.connectionInfo = null;
+          reject(new Error('WebSocket closed before connection opened'));
           this.emit('connection', false);
           this.handleDisconnect();
         };
@@ -124,7 +130,7 @@ export class WebSocketClient extends EventEmitter {
           this.log('Reconnection failed:', error);
         });
       }, this.options.reconnectInterval * this.reconnectAttempts);
-    } else if (this.reconnectAttempts >= this.options.maxReconnectAttempts) {
+    } else if (this.options.reconnect && this.reconnectAttempts >= this.options.maxReconnectAttempts) {
       this.log('Max reconnection attempts reached');
       this.emit('error', new Error('Failed to reconnect'));
     }
@@ -199,6 +205,8 @@ export class WebSocketClient extends EventEmitter {
       }
       this.ws.close(1000, 'Client disconnecting');
       this.ws = null;
+      this.sessionId = null;
+      this.connectionInfo = null;
     }
   }
 
