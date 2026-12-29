@@ -50,7 +50,16 @@ export class WebSocketClient extends EventEmitter {
         }
 
         const ws = new WebSocket(wsUrl);
+        const previous = this.ws;
+        // Transfer ownership before closing the previous transport, so its
+        // delayed events cannot clear the new socket or schedule another retry.
         this.ws = ws;
+        this.stopHeartbeat();
+        this.sessionId = null;
+        this.connectionInfo = null;
+        if (previous && previous.readyState <= WebSocket.OPEN) {
+          previous.close(1000, 'Client replacing connection');
+        }
 
         ws.onopen = () => {
           if (this.ws !== ws) {
@@ -150,6 +159,7 @@ export class WebSocketClient extends EventEmitter {
   }
 
   private startHeartbeat() {
+    this.stopHeartbeat();
     this.heartbeatTimer = setInterval(() => {
       if (this.isConnected()) {
         this.ping();

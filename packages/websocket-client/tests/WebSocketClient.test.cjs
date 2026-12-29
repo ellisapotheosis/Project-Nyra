@@ -155,6 +155,33 @@ describe("WebSocketClient (offline transport)", () => {
     expect(FakeSocket.instances).toHaveLength(1);
   });
 
+  test("replacing an open socket disposes its transport, session and heartbeat", async () => {
+    await open();
+    const old = socket();
+    old.receive(JSON.stringify({
+      type: "connection", sessionId: "old", payload: { sessionId: "old" },
+    }));
+    old.close = jest.fn(() => { old.readyState = 2; });
+    expect(jest.getTimerCount()).toBe(1);
+
+    const connecting = client.connect();
+    // Keep a failed assertion from leaving an unhandled rejection during teardown.
+    connecting.catch(() => {});
+    const replacement = socket();
+    expect(jest.getTimerCount()).toBe(0);
+    expect(old.close).toHaveBeenCalledTimes(1);
+    expect(client.getSessionId()).toBeNull();
+    expect(client.getConnectionInfo()).toBeNull();
+    old.onclose({ code: 1000, reason: "replaced" });
+    replacement.open();
+    await connecting;
+    expect(jest.getTimerCount()).toBe(1);
+    jest.advanceTimersByTime(1000);
+    expect(replacement.send).toHaveBeenCalledTimes(1);
+    client.disconnect();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
   test("rejects the pending connect promise when transport closes before opening", async () => {
     client = new WebSocketClient("ws://example.invalid/socket", {
       reconnect: false,

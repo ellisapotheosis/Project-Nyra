@@ -1,4 +1,5 @@
 module.exports = {
+  setupFiles: ["<rootDir>/jest-watch-guard.cjs"],
   testEnvironment: "node",
   // Tests currently exercise compiled TypeScript through JavaScript.
   // Discover TS tests too instead of silently skipping future unsupported tests.
