@@ -10,7 +10,7 @@ export PYTHONDONTWRITEBYTECODE=1
 )
 (
   cd infra/hosts/oracle-vps/omniroute-horde-pilot
-  python3 -m unittest -v test_dev_horde_gateway test_horde_broker test_horde_lease test_run_horde_lease
+  python3 -m unittest -v test_dev_horde_gateway test_horde_broker test_horde_lease test_run_horde_lease test_contract_tampering
   node --test test_omni_fixture_guard.mjs test_omni_hardcap.mjs
 )
 python3 -m unittest discover -s infra/hosts/oracle-vps/native-codex-pilot -p 'test_*.py' -v
