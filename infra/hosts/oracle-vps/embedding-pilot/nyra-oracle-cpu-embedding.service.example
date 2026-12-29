@@ -1,0 +1,28 @@
+[Unit]
+Description=Nyra isolated Oracle CPU embedding standby (exact precreated containers)
+Requires=docker.service
+After=docker.service
+Before=nyra-private-dev-gateway.service
+
+[Service]
+Type=oneshot
+User=<OWNER_UID_1001_USER>
+Group=<OWNER_GROUP>
+SupplementaryGroups=docker
+ExecStart=/usr/bin/python3 <OWNER_ONLY_PILOT_DIR>/embedding_boot.py start
+ExecStop=/usr/bin/python3 <OWNER_ONLY_PILOT_DIR>/embedding_boot.py stop
+RemainAfterExit=yes
+TimeoutStartSec=150
+TimeoutStopSec=45
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ReadWritePaths=<OWNER_ONLY_PILOT_DIR>/uds <OWNER_ONLY_PILOT_DIR>/boot-state
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

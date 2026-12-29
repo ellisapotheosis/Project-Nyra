@@ -1,0 +1,81 @@
+{
+  "date_utc": "2026-12-29",
+  "external_inference_calls": 0,
+  "future_boot": {
+    "actual_reboot_tested": false,
+    "enabled_without_start": true,
+    "existing_runtime_untouched": true
+  },
+  "gateway_e2e": {
+    "alias": "nyra-embed-bge-mean-int8-v1",
+    "authorization_negatives_passed": 7,
+    "batch": 3,
+    "dedicated_key_scoped": true,
+    "dimensions": 768,
+    "elapsed_ms": 675.038,
+    "http_status": 200,
+    "temp_key_revoked": true
+  },
+  "isolated_relay": {
+    "authorization_negatives_passed": 10,
+    "batch": 3,
+    "dimensions": 768,
+    "direct_ipv4_ipv6_denied": true,
+    "elapsed_ms": 92.934,
+    "http_status": 200
+  },
+  "legacy_alias_changed": false,
+  "limitation": "synthetic fixture cosine agreement, not complete cross-host vector equivalence or existing collection migration approval",
+  "memory_writes": 0,
+  "paid_spend_usd": 0,
+  "qualification": {
+    "batch": 3,
+    "candidate_id": "fixture-bge-base-en-v1.5-xenova-mean-int8",
+    "cold_load_seconds": 0.309,
+    "cpu_seconds": 1.057,
+    "dimensions": 768,
+    "distinct_cosine": 0.6778805255889893,
+    "duplicate_cosine": 1.0,
+    "first_batch_ms": 31.118,
+    "legacy_route_changed": false,
+    "max_duplicate_abs_delta": 0.0,
+    "max_repeat_abs_delta": 0.0,
+    "memory_writes": 0,
+    "model_sha256": "c9729cc84cbd0e9fecc759505d2be65916c9fe05222d7ea26c65fcb3382af38d",
+    "network_namespace_loopback_only": true,
+    "norm_max_abs_error": 5.960464477539063e-08,
+    "preprocessing_sha256": "1cde7493ab93f51a69d87f608edc04b13da420dee92cec8d3e7602327d282e59",
+    "process_peak_rss_mib": 388.82,
+    "provider": "CPUExecutionProvider",
+    "repeat_batch_ms": 29.852,
+    "status": "synthetic_cpu_shape_repeatability_pass",
+    "synthetic_vectors_sha256_f32le": "98a1a78b6cfc78fb770cf12a525cf7441bfa5cbda606e4756b9e18803630be8d",
+    "worker_cosine_tolerance": 0.005,
+    "worker_cosine_within_tolerance": true,
+    "worker_distinct_cosine_abs_delta": 0.0004189610481262207,
+    "worker_distinct_cosine_reference": 0.6782994866371155
+  },
+  "runtime": {
+    "all_hashes_verified": true,
+    "architecture": "aarch64",
+    "numpy": "2.4.4",
+    "onnxruntime": "1.25.0",
+    "pip_check": "pass",
+    "python": "3.13.18",
+    "system_packages_changed": false,
+    "tokenizers": "0.22.2",
+    "total_disk_mib_approx": 322,
+    "wheel_download_bytes": 42430000,
+    "wheels": 20
+  },
+  "scope": "redacted synthetic qualification; no production memory data",
+  "worker_reference": {
+    "cold_load_seconds": 0.364,
+    "distinct_cosine": 0.6782994866371155,
+    "first_batch_ms": 14.024,
+    "full_vector_arrays_available": false,
+    "peak_rss_mib": 384.2,
+    "repeat_batch_ms": 11.811,
+    "repeatability_tolerance": 1e-06
+  }
+}

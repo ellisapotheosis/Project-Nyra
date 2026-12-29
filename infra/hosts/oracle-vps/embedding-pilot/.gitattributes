@@ -1,0 +1,3 @@
+# Retain exact reviewed lock bytes on any checkout OS.
+wheel-lock.json -text whitespace=cr-at-eol
+requirements.lock -text whitespace=cr-at-eol
