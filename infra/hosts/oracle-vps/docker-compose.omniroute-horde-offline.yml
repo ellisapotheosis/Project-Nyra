@@ -1,0 +1,40 @@
+# Deliberately no external networking or published port: mock qualification only.
+name: nyra-omniroute-horde-offline
+services:
+  omniroute:
+    profiles: [offline-horde-qualification]
+    image: docker.io/cheaperinference/omniroute@sha256:13cbf8398a44407217c833a6528537ef68fe4d1000197121029fae3cfbf2c681
+    platform: linux/arm64
+    network_mode: none
+    user: "1000:1000"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: none}
+    mem_limit: 2g
+    cpus: 1.0
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700
+      - /app/data:uid=1000,gid=1000,mode=0700
+    environment:
+      DATA_DIR: /app/data
+      PORT: "20128"
+      OMNIROUTE_SERVER_HOST: 127.0.0.1
+      HOSTNAME: 127.0.0.1
+      BASE_URL: http://127.0.0.1:20128
+      NEXT_PUBLIC_BASE_URL: http://127.0.0.1:20128
+      CLOUD_URL: ""
+      REQUIRE_API_KEY: "true"
+      JWT_SECRET: ${NYRA_OMNI_OFFLINE_JWT_SECRET:?Use fresh trial-only value}
+      API_KEY_SECRET: ${NYRA_OMNI_OFFLINE_API_KEY_SECRET:?Use distinct trial-only value}
+      INITIAL_PASSWORD: ${NYRA_OMNI_OFFLINE_INITIAL_PASSWORD:?Use distinct trial-only value}
+      PROXY_FAIL_OPEN: "false"
+      OMNIROUTE_AUTO_FREE_FALLBACK_TO_FULL_POOL: "false"
+      OMNIROUTE_AUTO_SYNC_CODEX_PROFILES: "false"
+      OMNIROUTE_AUTO_SYNC_CLAUDE_PROFILES: "false"
+      FREE_PROXY_AUTO_SYNC_ENABLED: "false"
+      CODEBUDDY_TELEMETRY_ENABLED: "false"
+      OMNIROUTE_ANTIGRAVITY_TIMING_TELEMETRY: "false"
+      ENABLE_TLS_FINGERPRINT: "false"
+      NEXT_TELEMETRY_DISABLED: "1"

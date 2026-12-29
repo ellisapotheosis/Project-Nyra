@@ -26,6 +26,7 @@ import preflight
 VERSION = "2.6.6"
 STATE_DIRS = ("home", "config", "data", "state", "cache", "tmp")
 FILE_LIMIT = 16 * 1024 * 1024
+MAX_EVENTS = 128 * 1024
 
 
 def _private_path(path, directory):
@@ -93,7 +94,8 @@ def invocation(root, task_id, binary, sha256):
         "LANG": "C.UTF-8",
         "NYRA_LOCAL_WORKER_KEY": key,
     }
-    return [str(binary), "--standalone", "run", handoff.prompt(task_id)], env
+    return [str(binary), "--standalone", "run", "--format", "json",
+            "--model", "nyra/nyra-local", "--archived", "--title", task_id, handoff.prompt(task_id)], env
 
 
 def _limit_child():
@@ -117,6 +119,57 @@ def _check_linux_identity(expected_uid):
         raise ValueError("Worker must have no-new-privileges and zero effective capabilities.")
 
 
+def _event_response(path):
+    """Parse pinned v2.6.6 CLI NDJSON; reject retries, tools, and multi-turn output."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077 or info.st_size > MAX_EVENTS):
+            raise ValueError("CLI event file unsafe.")
+        raw = stream.read(MAX_EVENTS + 1)
+    if len(raw) > MAX_EVENTS:
+        raise ValueError("CLI events exceed limit.")
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate CLI event field.")
+            result[key] = value
+        return result
+    events = [json.loads(line, object_pairs_hook=unique) for line in raw.splitlines() if line.strip()]
+    if not 3 <= len(events) <= 32:
+        raise ValueError("Unexpected event count.")
+    sessions, messages, text = set(), set(), []
+    start = finish = 0
+    for event in events:
+        if type(event) is not dict or event.get("type") not in {"step_start", "text", "step_finish"}:
+            raise ValueError("Unexpected CLI event (including tool or retry).")
+        if type(event.get("sessionID")) is not str:
+            raise ValueError("Missing session ID.")
+        part = event.get("part")
+        if type(part) is not dict or part.get("sessionID") != event["sessionID"] or type(part.get("messageID")) is not str:
+            raise ValueError("Mismatched CLI event.")
+        sessions.add(event["sessionID"])
+        messages.add(part["messageID"])
+        if event["type"] == "step_start":
+            start += 1
+        elif event["type"] == "step_finish":
+            if part.get("reason") != "stop":
+                raise ValueError("CLI did not complete naturally.")
+            finish += 1
+        else:
+            if part.get("type") != "text" or type(part.get("text")) is not str:
+                raise ValueError("Expected final text only.")
+            text.append(part["text"])
+    if len(sessions) != 1 or len(messages) != 1 or start != 1 or finish != 1 or not text:
+        raise ValueError("Not one bounded assistant step.")
+    result = "".join(text).strip()
+    if len(result.encode("utf-8")) > handoff.MAX_RESPONSE:
+        raise ValueError("Final text exceeds limit.")
+    return json.loads(result, object_pairs_hook=unique)
+
+
 def run(root, task_id, binary, sha256, expected_uid, approved_isolation):
     if approved_isolation is not True:
         raise ValueError("Live worker disabled until independently verified sandbox approval.")
@@ -132,13 +185,13 @@ def run(root, task_id, binary, sha256, expected_uid, approved_isolation):
     check = subprocess.run([str(binary), "--version"], cwd=root / "workspace",
                            env=version_env, capture_output=True, timeout=10, check=False)
     if check.returncode != 0 or check.stdout.decode("utf-8", errors="replace").strip() not in (
-        VERSION, "opencode " + VERSION
+        VERSION, "opencode " + VERSION, "opencode v" + VERSION
     ):
         raise ValueError("Installed OpenCode build does not match pinned candidate.")
     # Exclusive marker: any subsequent execution, successful or failed, needs
     # explicit new task/root. Keep evidence; never automatically replay.
     handoff._write(root / "attempt.json", json.dumps({"task_id": task_id, "attempt": 1}) + "\n")
-    fdout = os.open(root / "response.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    fdout = os.open(root / "events.ndjson", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fdout, "wb") as output:
         # No stderr or raw provider response in parent logs. The response file
         # remains local; validate it before using structured findings.
@@ -159,7 +212,10 @@ def run(root, task_id, binary, sha256, expected_uid, approved_isolation):
         report["status"] = "timeout_no_replay"
     elif code == 0:
         try:
-            report.update(handoff.validate_response(task_id, handoff._read_response(root / "response.json")))
+            response = _event_response(root / "events.ndjson")
+            report.update(handoff.validate_response(task_id, response))
+            handoff._write(root / "response.json", json.dumps(response, sort_keys=True) + "\n")
+            report["validated_findings"] = response
         except (ValueError, OSError, TypeError):
             report["status"] = "unaccepted_worker_output"
     return report

@@ -1,0 +1,48 @@
+# Optional overlay only. Never selected by default Make/Compose.
+services:
+  model-gateway:
+    environment:
+      KOKORO_BACKEND_KEY: ${NYRA_KOKORO_BACKEND_KEY:?Use separate protected voice env}
+    volumes:
+      - type: bind
+        source: ./.env.dev-voice-config.local
+        target: /app/nyra-dev-litellm.yaml
+        read_only: true
+        bind: {create_host_path: false}
+    networks:
+      - voice-private
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu@sha256:81e497ecaefa006ed04977d32bf8d405611cb4182512d7d9bbd9f746f073b3ed
+    platform: linux/arm64
+    restart: "no"
+    user: "1000:1000"
+    read_only: true
+    pids_limit: 256
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=128m
+      - /app/api/temp_files:rw,noexec,nosuid,nodev,uid=1000,gid=1000,mode=0700,size=64m
+    entrypoint: ["python", "-m", "uvicorn", "api.src.main:app", "--host", "0.0.0.0", "--port", "8880", "--log-level", "warning"]
+    command: []
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      API_KEYS: "[\"${NYRA_KOKORO_BACKEND_KEY:?Use separate protected voice env}\"]"
+      HOME: /tmp
+      DOWNLOAD_MODEL: "false"
+      USE_GPU: "false"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      API_LOG_LEVEL: WARNING
+      ENABLE_WEBSOCKET_TTS: "false"
+      ENABLE_VOICE_TAGS: "false"
+      ENABLE_DEBUG_ENDPOINTS: "false"
+      ALLOW_DEV_UNLOAD: "false"
+      ENABLE_INNO_TUNER: "false"
+    networks: [voice-private]
+    mem_limit: 2g
+    cpus: 1.0
+    logging:
+      driver: none
+networks:
+  voice-private:
+    internal: true

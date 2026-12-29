@@ -1,0 +1,56 @@
+# Explicit overlay only. Never part of default Compose or Make.
+services:
+  model-gateway:
+    environment:
+      NYRA_FREE_GUARD_KEY: ${NYRA_FREE_GUARD_KEY:?Set separate private free gate key}
+    volumes:
+      - type: bind
+        source: ./.env.dev-voice-free-config.local
+        target: /app/nyra-dev-litellm.yaml
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/free_guard.py
+        target: /app/free_guard.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/free_policy.py
+        target: /app/free_policy.py
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [free-private]
+  free-guard:
+    # Reuse the exact reviewed DEV gateway image; Python stdlib only.
+    image: ghcr.io/berriai/litellm@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
+    user: "1001:1001"
+    entrypoint: ["python","/app/free_guard.py"]
+    command: []
+    environment:
+      NYRA_DEV_OR_FREE_KEY: ${NYRA_DEV_OR_FREE_KEY:?Explicit owner free account only}
+      NYRA_FREE_GUARD_KEY: ${NYRA_FREE_GUARD_KEY:?Set separate private free gate key}
+      NYRA_FREE_ENDPOINT_TAG: ${NYRA_FREE_ENDPOINT_TAG:?Verify exact live free endpoint}
+      NYRA_FREE_OWNER_ATTESTATION: ${NYRA_FREE_OWNER_ATTESTATION:?Explicit owner no-card/no-topup/no-BYOK}
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - type: bind
+        source: ./tools/free_guard.py
+        target: /app/free_guard.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${NYRA_FREE_RELAY_DIR:?Set owner-only short socket directory}
+        target: /run/nyra-relay
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [free-private]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: none}
+    mem_limit: 256m
+    cpus: 0.25
+networks:
+  free-private: {internal: true}

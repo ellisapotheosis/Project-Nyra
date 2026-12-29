@@ -41,6 +41,36 @@ class DevGatewayTests(unittest.TestCase):
         for field in ("NYRA_DEV_MASTER_KEY", "NYRA_DEV_SALT_KEY", "NYRA_DEV_DB_PASSWORD", "NYRA_AIO_EDGE_TOKEN"):
             self.assertNotIn(SYNTHETIC[field], output)
 
+    def test_private_ui_mcp_logging_defaults_for_both_modes(self):
+        for mode in ("local", "subscription"):
+            with self.subTest(mode=mode):
+                cfg = build_config({**SYNTHETIC, "NYRA_DEV_MODE": mode})
+                gs = cfg["general_settings"]
+                self.assertTrue(gs["enable_chat_ui"])
+                self.assertFalse(gs["enable_new_chat_ui"])
+                self.assertFalse(gs["enable_public_model_hub"])
+                self.assertEqual(cfg["litellm_settings"]["public_model_groups"], [])
+                self.assertEqual(gs["user_mcp_management_mode"], "restricted")
+                self.assertTrue(gs["require_key_mcp_access_defined"])
+                self.assertFalse(gs["enable_mcp_registry"])
+                self.assertTrue(gs["disable_requester_ip_address_logging"])
+                self.assertFalse(gs["store_prompts_in_spend_logs"])
+                self.assertFalse(gs["store_model_in_db"])
+                self.assertEqual(cfg["mcp_servers"], {})
+                self.assertEqual(cfg["router_settings"]["fallbacks"], [])
+
+    def test_opt_in_glimmer_alias_uses_same_backend(self):
+        env = {**SYNTHETIC, "NYRA_AIO_WORKER_MODEL": "openai/muse-glimmer-1.5:30b",
+               "NYRA_DEV_LOCAL_ALIAS": "local-glimmer"}
+        cfg = build_config(env)
+        self.assertEqual([m["model_name"] for m in cfg["model_list"]], ["nyra-local", "local-glimmer"])
+        self.assertEqual(cfg["model_list"][0]["litellm_params"], cfg["model_list"][1]["litellm_params"])
+        for bad in ({**env, "NYRA_DEV_LOCAL_ALIAS": "*"}, {**env, "NYRA_DEV_MODE":"subscription"},
+                    {**SYNTHETIC,"NYRA_DEV_LOCAL_ALIAS":"local-glimmer"}):
+            with self.assertRaises(ValueError):
+                build_config(bad)
+        self.assertEqual(len(build_config(SYNTHETIC)["model_list"]),1)
+
     def test_subscription_native_catalog(self):
         config = build_config({**SYNTHETIC, "NYRA_DEV_MODE": "subscription"})
         self.assertEqual([m["model_name"] for m in config["model_list"]], [

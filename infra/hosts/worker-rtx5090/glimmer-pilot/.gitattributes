@@ -1,0 +1,2 @@
+# Preserve checksum-verified upstream snapshot bytes exactly.
+* -text whitespace=cr-at-eol

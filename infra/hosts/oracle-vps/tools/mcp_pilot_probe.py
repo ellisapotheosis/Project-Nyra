@@ -56,7 +56,7 @@ class LocalGateway:
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
     def request(self, path, key, data=None):
-        if path not in ('/v1/models', '/mcp-rest/tools/list', '/mcp-rest/tools/call'):
+        if path not in ('/v1/models', '/mcp-rest/tools/list', '/mcp-rest/tools/list?server_id=nyra_pilot', '/mcp-rest/tools/call'):
             raise ProbeFailure('Unexpected route')
         req = urllib.request.Request(BASE + path, data=None if data is None else json.dumps(data).encode(),
                                      headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
@@ -94,6 +94,13 @@ class LocalGateway:
 
     def list_tools(self, key):
         body = self.request('/mcp-rest/tools/list', key)
+        # v1.115.1 aggregate intentionally wraps a no-server 403 in HTTP
+        # 200. Require exact source-defined denial and independently confirm
+        # single-server HTTP 403 access_denied. Generic errors remain failures.
+        legacy = "An unexpected error occurred: {'error': 'access_denied', 'message': 'The key is not allowed to access any MCP servers.'}"
+        if body.get('tools') == [] and body.get('error') == 'unexpected_error' and body.get('message') == legacy:
+            self.request('/mcp-rest/tools/list?server_id=nyra_pilot', key)
+            raise ProbeFailure('Legacy list denial was not confirmed by explicit single-server 403')
         if body.get('error') is not None or not isinstance(body.get('tools'), list):
             raise ProbeFailure('Tool catalog not fully available')
         out = []

@@ -1,0 +1,58 @@
+{
+	admin off
+	auto_https off
+}
+
+http://:8080 {
+	@chat {
+		method POST
+		path /v1/chat/completions
+		header Authorization "Bearer {$NYRA_AIO_EDGE_TOKEN}"
+	}
+	handle @chat {
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy host.docker.internal:8000 {
+			header_up -Authorization
+			header_up -Proxy-Authorization
+			header_up -Cookie
+			header_up -X-Api-Key
+			header_up -X-LiteLLM-Api-Key
+			header_up -OpenAI-Organization
+			header_up -OpenAI-Project
+			header_up -ChatGPT-Account-Id
+			lb_retries 0
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 60s
+			}
+		}
+	}
+
+	@models {
+		method GET
+		path /v1/models
+		header Authorization "Bearer {$NYRA_AIO_EDGE_TOKEN}"
+	}
+	handle @models {
+		reverse_proxy host.docker.internal:8000 {
+			header_up -Authorization
+			header_up -Proxy-Authorization
+			header_up -Cookie
+			header_up -X-Api-Key
+			header_up -X-LiteLLM-Api-Key
+			header_up -OpenAI-Organization
+			header_up -OpenAI-Project
+			header_up -ChatGPT-Account-Id
+			lb_retries 0
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 10s
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}
