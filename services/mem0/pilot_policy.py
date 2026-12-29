@@ -51,6 +51,7 @@ class Authority:
     consent: bool
     active: Mapping[str, str]
     tombstones: frozenset[str]
+    generations: Mapping[str, int]
 
 
 _ALLOWED = {"theme": frozenset({"dark", "light"}), "reply-length": frozenset({"brief", "detailed"})}
@@ -148,6 +149,10 @@ def _valid_revision(value: object) -> bool:
     return isinstance(value, str) and bool(_REVISION.fullmatch(value))
 
 
+def _valid_generation(value: object) -> bool:
+    return type(value) is int and value >= 0
+
+
 def _valid_authority(authority: object) -> bool:
     return (
         isinstance(authority, Authority)
@@ -158,6 +163,9 @@ def _valid_authority(authority: object) -> bool:
                 for k, v in authority.active.items())
         and isinstance(authority.tombstones, frozenset)
         and all(_valid_revision(revision) for revision in authority.tombstones)
+        and isinstance(authority.generations, Mapping)
+        and set(authority.generations) == set(_ALLOWED)
+        and all(_valid_generation(value) for value in authority.generations.values())
     )
 
 
@@ -173,34 +181,42 @@ def _require_writer(writer: WriterContext, owner: Scope, authority: Authority) -
 
 def transition_candidate(
     writer: WriterContext, owner: Scope, record: Candidate,
-    authority: Authority, *, expected_current_revision: str | None, now: datetime,
+    authority: Authority, *, expected_current_revision: str | None,
+    expected_generation: int, now: datetime,
 ) -> tuple[Authority, Candidate | None]:
     """Return a synthetic next authority and approved record, or no duplicate write.
 
     The owner and writer must both be independently resolved by a real
-    server. The caller must later commit the state and event atomically in the
-    existing authority; this pure function itself never persists a record.
+    server. The expected revision and key generation must be captured together
+    in the trusted owner decision, not refreshed at execution time or taken
+    from an agent. The caller must later compare and commit the state, generation
+    and event atomically in the existing authority; this pure function itself
+    never persists a record.
     """
     _require_writer(writer, owner, authority)
     approved = approve(owner, record, consent=authority.consent, now=now)
-    if approved.revision in authority.tombstones:
+    if not _valid_generation(expected_generation) or approved.revision in authority.tombstones:
         raise PolicyError("Writer transition denied")
     previous = authority.active.get(approved.key)
     if previous == approved.revision:
         return authority, None
-    # Reject a stale owner decision after a correction. A real authority
-    # must still perform this comparison and commit in one transaction.
-    if expected_current_revision != previous:
+    # A revision alone cannot distinguish never-written from deleted. The
+    # monotonic per-key generation prevents absent -> present -> absent replay.
+    if (expected_current_revision != previous
+            or expected_generation != authority.generations[approved.key]):
         raise PolicyError("Writer transition denied")
     active = dict(authority.active)
     active[approved.key] = approved.revision
     tombstones = authority.tombstones | ({previous} if previous is not None else set())
-    return replace(authority, active=active, tombstones=frozenset(tombstones)), approved
+    generations = dict(authority.generations)
+    generations[approved.key] += 1
+    return replace(authority, active=active, tombstones=frozenset(tombstones),
+                   generations=generations), approved
 
 
 def forget_preference(
     writer: WriterContext, owner: Scope, authority: Authority, key: str,
-    *, expected_current_revision: str | None,
+    *, expected_current_revision: str | None, expected_generation: int,
 ) -> Authority:
     """Synthetic deletion transition; keep tombstones outside the vector index."""
     _require_writer(writer, owner, authority)
@@ -208,11 +224,17 @@ def forget_preference(
         raise PolicyError("Writer transition denied")
     active = dict(authority.active)
     previous = active.get(key)
-    if expected_current_revision != previous:
+    if (not _valid_generation(expected_generation)
+            or expected_current_revision != previous
+            or expected_generation != authority.generations[key]):
         raise PolicyError("Writer transition denied")
     active.pop(key, None)
     tombstones = authority.tombstones | ({previous} if previous is not None else set())
-    return replace(authority, active=active, tombstones=frozenset(tombstones))
+    # Even an already-absent deletion invalidates pending approvals for that key.
+    generations = dict(authority.generations)
+    generations[key] += 1
+    return replace(authority, active=active, tombstones=frozenset(tombstones),
+                   generations=generations)
 
 
 def revoke_consent(writer: WriterContext, owner: Scope, authority: Authority) -> Authority:
@@ -221,6 +243,7 @@ def revoke_consent(writer: WriterContext, owner: Scope, authority: Authority) ->
     return replace(
         authority, consent=False, active={},
         tombstones=authority.tombstones | frozenset(authority.active.values()),
+        generations={key: value + 1 for key, value in authority.generations.items()},
     )
 
 

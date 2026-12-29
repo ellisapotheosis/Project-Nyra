@@ -52,7 +52,7 @@ The official [Mem0 OSS v2-to-v3 migration](https://docs.mem0.ai/migration/oss-v2
 removes external graph-store integrations. Evaluate the actual installed
 compatible SDK privately and do not blindly migrate custom graph adapters.
 
-### Specific isolated acceptance gate before any write
+### Specific acceptance gates for isolated tests and activation
 
 1. Verify the existing policy service and authenticated server-side token
    binding: tenant/user from verified claims and current app membership,
@@ -62,8 +62,8 @@ compatible SDK privately and do not blindly migrate custom graph adapters.
    one existing writer identity, never a gateway admin or raw Qdrant key.
    Verify cross-tenant ID read/search/write/delete denial. A verified
    identity/consent ledger must own atomic event IDs, compare-and-set
-   revisions, correction history and tombstones independent of the vector
-   store and its backup; a vector backup cannot restore consent.
+   revisions, per-key generations, correction history and tombstones independent
+   of the vector store and its backup; a vector backup cannot restore consent.
 2. Review actual collection schema/metadata only under scoped approval,
    verify installed embedding artifact digest, tokenizer/preprocessing
    digest, pooling/normalization and dimensions independently. Compare
@@ -78,9 +78,15 @@ compatible SDK privately and do not blindly migrate custom graph adapters.
    pinned, with IPv4/IPv6 egress denial, no remote telemetry/processors,
    no alternate-provider overrides or automatic paid fallback. Verify bad
    key, route loss, timeout, no replay and zero external attempts. Do not
-   create an isolated store, enable an OpenClaw slot, change a production
-   route, download model artifacts or migrate data until that specific
-   action is approved and the preceding acceptance gates pass.
+   enable an OpenClaw slot, change a production route or migrate live data
+   until the applicable acceptance gates pass and that action is approved.
+   After identity/consent and route/egress prerequisites are verified, separately
+   approved disposable synthetic-only storage creation, fixture writes and
+   isolated snapshot/restore testing may proceed to establish the restore gate;
+   do not require that gate to pass before performing the very test that proves
+   it. No production-memory writes, real-data import, activation or migration
+   are authorized by a synthetic test approval. Model artifact downloads,
+   software, network changes and keys still require their own approval.
 
 ## Ownership
 
@@ -115,7 +121,13 @@ tombstones, and rejects missing/wrong authority. It checks a sanitized model
 route declaration and independently established embedding identity, not actual
 network reachability. It performs no I/O. The follow-up pure transitions model one authenticated
 existing writer plus matching trusted owner, compare-and-set correction and
-deletion, duplicate no-write, opt-out and retained tombstones. Repeating the
+deletion, duplicate no-write, opt-out and retained tombstones. The owner
+decision binds the expected revision (including absent) and monotonic per-key
+generation. Every effective write, explicit deletion (even if already absent)
+and opt-out advances the affected generation(s); a duplicate committed event
+returns without a write or generation change. An old pending approval cannot
+revive after a create/delete cycle or a later consent event. Never refresh
+the decision generation from current state on replay. Repeating the
 same synthetic event timestamp produces the same revision; real idempotency
 still needs a durable server-issued event ID, atomic state change, owner
 decision journal and runtime authentication/authorization. The synthetic
@@ -147,9 +159,12 @@ retrieval or financial advice. All fixture values are meaningless A/B/C labels.
 2. Require owner approval for any isolated DB/collection creation, software
    installation, key provisioning and network changes. Snapshot the existing
    corpus, history, consent ledger, correction/deletion journal and graph
-   separately using compatible installed tools. Verify a restore into fresh
-   isolated storage without changing current data; never let vector snapshots
-   replace newer authoritative consent/deletion state.
+   separately using compatible installed tools only with explicit authorization
+   for those data and backups. Once the identity/consent and route/egress
+   prerequisites are verified, separately approved disposable synthetic
+   collection creation and fixture writes may precede the restore test.
+   Verify a restore into fresh isolated storage without changing current data;
+   never let vector snapshots replace newer authoritative consent/deletion state.
 3. Inventory/lock compatible Mem0 version and Qdrant digest. Compare existing
    embedding inputs/normalization/output and actual artifacts; if identity
    cannot be established, do not reuse old vectors. Create new isolated
@@ -160,9 +175,11 @@ retrieval or financial advice. All fixture values are meaningless A/B/C labels.
 4. Bind the pure guard contract to the **existing** verified policy
    authority only. Implement trusted server-side identity and scope from
    actual authenticated request, current owner consent, durable atomic event
-   dedupe, revision/correction history and tombstone journal outside the
-   vector index. Require write/read/delete checks and retrieval-side positive
-   verified scope. The prototype does not provide this trusted ledger.
+   dedupe, revision/correction history, per-key generation and tombstone journal
+   outside the vector index. Capture the generation in the owner decision and
+   compare it atomically with the expected revision; never restore it from vector
+   backups. Require write/read/delete checks and retrieval-side positive verified
+   scope. The prototype does not provide this trusted ledger.
    Run synthetic approval, correction, expiry, opt-out, restart, cross-tenant
    read/search/delete, graph/cache consistency and stale backup restore tests.
    Any unauthorized retrieval fails qualification; no automatic replay.

@@ -22,7 +22,8 @@ class ContractTests(unittest.TestCase):
     def setUp(self):
         self.candidate = propose(AGENT, {"key": "theme", "value": "dark"}, now=NOW)
         self.approved = approve(OWNER, self.candidate, consent=True, now=NOW)
-        self.authority = Authority(OWNER, consent=True, active={"theme": self.approved.revision}, tombstones=frozenset())
+        self.authority = Authority(OWNER, consent=True, active={"theme": self.approved.revision}, tombstones=frozenset(),
+                                   generations={"theme": 1, "reply-length": 0})
 
     def test_candidate_requires_review(self):
         self.assertEqual(recall(AGENT, [self.candidate], self.authority, now=NOW), [])
@@ -86,14 +87,15 @@ class ContractTests(unittest.TestCase):
 class WriterTransitionTests(unittest.TestCase):
     def setUp(self):
         self.writer = WriterContext("fixture-existing-policy-writer", OWNER)
-        self.authority = Authority(OWNER, consent=True, active={}, tombstones=frozenset())
+        self.authority = Authority(OWNER, consent=True, active={}, tombstones=frozenset(),
+                                   generations={"theme": 0, "reply-length": 0})
         self.candidate = propose(AGENT, {"key": "theme", "value": "dark"}, now=NOW)
 
-    def commit(self, record=None, authority=None, expected=None, now=NOW):
+    def commit(self, record=None, authority=None, expected=None, generation=0, now=NOW):
         return transition_candidate(
             self.writer, OWNER, self.candidate if record is None else record,
             self.authority if authority is None else authority,
-            expected_current_revision=expected, now=now,
+            expected_current_revision=expected, expected_generation=generation, now=now,
         )
 
     def test_one_writer_and_positive_owner_scope(self):
@@ -107,10 +109,12 @@ class WriterTransitionTests(unittest.TestCase):
         ):
             with self.subTest(writer=writer, owner=owner), self.assertRaises(PolicyError):
                 transition_candidate(writer, owner, self.candidate, self.authority,
-                                     expected_current_revision=None, now=NOW)
+                                     expected_current_revision=None, expected_generation=0, now=NOW)
         next_authority, record = self.commit()
         self.assertEqual(recall(AGENT, [record], next_authority, now=NOW), [record])
         self.assertEqual(self.authority.active, {})  # no input mutation
+        self.assertEqual(self.authority.generations, {"theme": 0, "reply-length": 0})
+        self.assertEqual(next_authority.generations, {"theme": 1, "reply-length": 0})
         self.assertEqual(recall(OTHER, [record], next_authority, now=NOW), [])
         self.assertEqual(recall(OTHER_USER, [record], next_authority, now=NOW), [])
 
@@ -123,7 +127,10 @@ class WriterTransitionTests(unittest.TestCase):
         correction = propose(AGENT, {"key": "theme", "value": "light"}, now=later)
         with self.assertRaises(PolicyError):
             self.commit(correction, first, expected=None, now=later)
-        current, new = self.commit(correction, first, expected=old.revision, now=later)
+        with self.assertRaises(PolicyError):
+            self.commit(correction, first, expected=old.revision, generation=0, now=later)
+        current, new = self.commit(correction, first, expected=old.revision, generation=1, now=later)
+        self.assertEqual(current.generations, {"theme": 2, "reply-length": 0})
         self.assertIn(old.revision, current.tombstones)
         self.assertEqual(recall(AGENT, [old, new], current, now=later), [new])
         with self.assertRaises(PolicyError):
@@ -132,12 +139,12 @@ class WriterTransitionTests(unittest.TestCase):
     def test_deletion_stale_restore_and_tombstoned_replay_denied(self):
         current, record = self.commit()
         with self.assertRaises(PolicyError):
-            forget_preference(self.writer, OWNER, current, "theme", expected_current_revision=None)
+            forget_preference(self.writer, OWNER, current, "theme", expected_current_revision=None, expected_generation=1)
         with self.assertRaises(PolicyError):
             forget_preference(WriterContext("fixture-other-writer", OWNER), OWNER,
-                              current, "theme", expected_current_revision=record.revision)
+                              current, "theme", expected_current_revision=record.revision, expected_generation=1)
         deleted = forget_preference(self.writer, OWNER, current, "theme",
-                                    expected_current_revision=record.revision)
+                                    expected_current_revision=record.revision, expected_generation=1)
         self.assertEqual(deleted.active, {})
         self.assertIn(record.revision, deleted.tombstones)
         self.assertEqual(recall(AGENT, [record], deleted, now=NOW), [])
@@ -161,6 +168,57 @@ class WriterTransitionTests(unittest.TestCase):
             self.commit(other, opted_out, now=later)
         with self.assertRaises(PolicyError):
             revoke_consent(self.writer, replace(OWNER, user="fixture-user-b"), current)
+
+    def test_pending_empty_key_decision_cannot_replay_after_commit_and_delete(self):
+        pending = propose(AGENT, {"key": "theme", "value": "light"}, now=NOW)
+        first, record = self.commit()
+        deleted = forget_preference(self.writer, OWNER, first, "theme",
+                                    expected_current_revision=record.revision, expected_generation=1)
+        with self.assertRaises(PolicyError):
+            self.commit(pending, deleted, expected=None, generation=0, now=NOW)
+        self.assertEqual(deleted.generations["theme"], 2)
+        # A new, independently approved decision can write in the new epoch.
+        current, new = self.commit(pending, deleted, expected=None, generation=2, now=NOW)
+        self.assertEqual(current.generations["theme"], 3)
+        self.assertEqual(recall(AGENT, [record, new], current, now=NOW), [new])
+
+    def test_absent_forget_invalidates_pending_but_other_key_does_not(self):
+        deleted = forget_preference(self.writer, OWNER, self.authority, "theme",
+                                    expected_current_revision=None, expected_generation=0)
+        with self.assertRaises(PolicyError):
+            self.commit(authority=deleted)
+        with self.assertRaises(PolicyError):
+            forget_preference(self.writer, OWNER, deleted, "theme",
+                              expected_current_revision=None, expected_generation=0)
+        other = propose(AGENT, {"key": "reply-length", "value": "brief"}, now=NOW)
+        after, value = self.commit(other, deleted)
+        self.assertEqual(after.generations, {"theme": 1, "reply-length": 1})
+        self.assertEqual(recall(AGENT, [value], after, now=NOW), [value])
+
+    def test_opt_out_invalidates_even_pending_absent_key_decisions(self):
+        revoked = revoke_consent(self.writer, OWNER, self.authority)
+        self.assertEqual(revoked.generations, {"theme": 1, "reply-length": 1})
+        # Simulate a separately trusted re-consent event; old decisions must not
+        # be implicitly revived. This contract does not grant consent itself.
+        newly_consented = replace(revoked, consent=True)
+        with self.assertRaises(PolicyError):
+            self.commit(authority=newly_consented)
+        self.commit(authority=newly_consented, generation=1)
+
+    def test_invalid_generation_values_fail_closed(self):
+        for invalid in (True, -1, None, "0"):
+            with self.subTest(value=invalid), self.assertRaises(PolicyError):
+                self.commit(generation=invalid)
+            with self.subTest(value=invalid), self.assertRaises(PolicyError):
+                forget_preference(self.writer, OWNER, self.authority, "theme",
+                                  expected_current_revision=None, expected_generation=invalid)
+        for invalid in ({}, {"theme": 0}, {"theme": 0, "reply-length": True},
+                        {"theme": -1, "reply-length": 0},
+                        {"theme": 0, "reply-length": 0, "other": 0}):
+            malformed = replace(self.authority, generations=invalid)
+            self.assertEqual(recall(AGENT, [], malformed, now=NOW), [])
+            with self.assertRaises(PolicyError):
+                self.commit(authority=malformed)
 
     def test_expired_new_candidate_never_enters_authority(self):
         with self.assertRaises(PolicyError):
