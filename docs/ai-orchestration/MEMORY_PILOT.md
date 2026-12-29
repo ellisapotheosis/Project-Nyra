@@ -134,6 +134,39 @@ decision journal and runtime authentication/authorization. The synthetic
 writer context must not be accepted from any request body. It does not
 activate a service, datastore or model call.
 
+`pilot_ledger.py` is an optional **synthetic, stdlib SQLite adapter test**
+for that contract, not a new authority service or default writer. It creates
+a single explicitly named fixture database only in a disposable owner-only
+directory; reopen requires the fixture format marker. The existing trusted
+boundary must supply the independently resolved writer and owner, initial
+consent, event ID, and original decision revision/generation. It records
+only synthetic scope, consent, active revisions, generations, tombstones and
+a journal of unique event IDs, operation, revision/generation decision
+metadata, fingerprint and UTC commit time; never candidate contents or vector
+records. It has no mechanism to re-consent, provision tokens or read real data.
+
+`BEGIN IMMEDIATE` serializes compare-and-set transitions and journal inserts
+in the same transaction. An exact committed-event replay is a no-op;
+different decision or scope with an already-used event ID is denied. Failure
+during journal insert rolls back the state update as well. Restart opens the
+same authority file, and recall post-filters external synthetic stale vector
+snapshots with the current authority (never restores authority from vectors).
+The unit tests use temporary synthetic files only:
+
+```sh
+(cd services/mem0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_pilot_*.py' -v)
+```
+
+Production integration remains blocked: the adapter is not wired to legacy
+REST, and fixture context types are not authentication. Require actual trusted
+server identity/consent binding, server-issued decision IDs, a durable owner
+decision audit, approved real storage and backup lineage, coordinated external
+vector writes/reconciliation, graph/cache deletion and scoped provider routes
+before any real record access. A vector write following an authority commit
+may fail or remain missing; it must not reactivate an older revision. Never
+roll back the authoritative ledger to a vector backup or treat synthetic
+restart tests as proof of real backend restore or production readiness.
+
 `document_pilot.py` tests a separate synthetic evidence selection boundary:
 two contradictory guide versions, a dated jurisdiction-scoped exception,
 source digest manifest, original page/table citation, missing newer version,
