@@ -5,7 +5,8 @@ from datetime import datetime, timedelta, timezone
 
 from pilot_policy import (
     Authority, Candidate, Scope, PolicyError, propose, approve, recall,
-    validate_pilot_route, EmbeddingIdentity,
+    validate_pilot_route, EmbeddingIdentity, WriterContext,
+    transition_candidate, forget_preference, revoke_consent,
 )
 
 NOW = datetime(2026, 12, 28, tzinfo=timezone.utc)
@@ -82,6 +83,102 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(recall(AGENT, [self.approved], replace(self.authority, scope=replace(OWNER, user="fixture-user-b")), now=NOW), [])
 
 
+class WriterTransitionTests(unittest.TestCase):
+    def setUp(self):
+        self.writer = WriterContext("fixture-existing-policy-writer", OWNER)
+        self.authority = Authority(OWNER, consent=True, active={}, tombstones=frozenset())
+        self.candidate = propose(AGENT, {"key": "theme", "value": "dark"}, now=NOW)
+
+    def commit(self, record=None, authority=None, expected=None, now=NOW):
+        return transition_candidate(
+            self.writer, OWNER, self.candidate if record is None else record,
+            self.authority if authority is None else authority,
+            expected_current_revision=expected, now=now,
+        )
+
+    def test_one_writer_and_positive_owner_scope(self):
+        for writer, owner in (
+            (WriterContext("fixture-other-writer", OWNER), OWNER),
+            (WriterContext("fixture-existing-policy-writer", OTHER), OWNER),
+            (self.writer, AGENT),
+            (self.writer, replace(OWNER, tenant="fixture-tenant-b")),
+            (self.writer, replace(OWNER, user="fixture-user-b")),
+            (self.writer, replace(OWNER, purpose="engineering")),
+        ):
+            with self.subTest(writer=writer, owner=owner), self.assertRaises(PolicyError):
+                transition_candidate(writer, owner, self.candidate, self.authority,
+                                     expected_current_revision=None, now=NOW)
+        next_authority, record = self.commit()
+        self.assertEqual(recall(AGENT, [record], next_authority, now=NOW), [record])
+        self.assertEqual(self.authority.active, {})  # no input mutation
+        self.assertEqual(recall(OTHER, [record], next_authority, now=NOW), [])
+        self.assertEqual(recall(OTHER_USER, [record], next_authority, now=NOW), [])
+
+    def test_duplicate_no_write_and_stale_correction_rejected(self):
+        first, old = self.commit()
+        repeated, write = self.commit(authority=first)
+        self.assertEqual(repeated, first)
+        self.assertIsNone(write)
+        later = NOW + timedelta(seconds=1)
+        correction = propose(AGENT, {"key": "theme", "value": "light"}, now=later)
+        with self.assertRaises(PolicyError):
+            self.commit(correction, first, expected=None, now=later)
+        current, new = self.commit(correction, first, expected=old.revision, now=later)
+        self.assertIn(old.revision, current.tombstones)
+        self.assertEqual(recall(AGENT, [old, new], current, now=later), [new])
+        with self.assertRaises(PolicyError):
+            self.commit(authority=current, expected=new.revision, now=later)
+
+    def test_deletion_stale_restore_and_tombstoned_replay_denied(self):
+        current, record = self.commit()
+        with self.assertRaises(PolicyError):
+            forget_preference(self.writer, OWNER, current, "theme", expected_current_revision=None)
+        with self.assertRaises(PolicyError):
+            forget_preference(WriterContext("fixture-other-writer", OWNER), OWNER,
+                              current, "theme", expected_current_revision=record.revision)
+        deleted = forget_preference(self.writer, OWNER, current, "theme",
+                                    expected_current_revision=record.revision)
+        self.assertEqual(deleted.active, {})
+        self.assertIn(record.revision, deleted.tombstones)
+        self.assertEqual(recall(AGENT, [record], deleted, now=NOW), [])
+        with self.assertRaises(PolicyError):
+            self.commit(authority=deleted)
+        # An old restored vector snapshot is not a restored consent ledger.
+        stale_vector_index = [record, record]
+        self.assertEqual(recall(AGENT, stale_vector_index, deleted, now=NOW), [])
+
+    def test_opt_out_revokes_all_values_and_no_automatic_reconsent(self):
+        first, one = self.commit()
+        later = NOW + timedelta(seconds=1)
+        other = propose(AGENT, {"key": "reply-length", "value": "brief"}, now=later)
+        current, two = self.commit(other, first, now=later)
+        opted_out = revoke_consent(self.writer, OWNER, current)
+        self.assertFalse(opted_out.consent)
+        self.assertEqual(opted_out.active, {})
+        self.assertEqual(opted_out.tombstones, frozenset({one.revision, two.revision}))
+        self.assertEqual(recall(AGENT, [one, two], opted_out, now=later), [])
+        with self.assertRaises(PolicyError):
+            self.commit(other, opted_out, now=later)
+        with self.assertRaises(PolicyError):
+            revoke_consent(self.writer, replace(OWNER, user="fixture-user-b"), current)
+
+    def test_expired_new_candidate_never_enters_authority(self):
+        with self.assertRaises(PolicyError):
+            self.commit(now=self.candidate.expires_at)
+
+    def test_malformed_scope_and_authority_fail_closed(self):
+        with self.assertRaises(PolicyError):
+            propose(replace(AGENT, role=[]), {"key": "theme", "value": "dark"}, now=NOW)
+        self.assertEqual(recall(replace(AGENT, role=[]), [], self.authority, now=NOW), [])
+        self.assertEqual(recall(AGENT, None, self.authority, now=NOW), [])
+        for malformed in (replace(self.authority, active={"theme": "not-a-revision"}),
+                          replace(self.authority, tombstones=frozenset({False})),
+                          replace(self.authority, consent=1)):
+            self.assertEqual(recall(AGENT, [], malformed, now=NOW), [])
+            with self.assertRaises(PolicyError):
+                self.commit(authority=malformed)
+
+
 class RouteTests(unittest.TestCase):
     def setUp(self):
         self.identity = EmbeddingIdentity("fixture-embed", "a"*64, "b"*64, 768)
@@ -106,6 +203,16 @@ class RouteTests(unittest.TestCase):
         for other in (replace(self.identity, model_digest="c"*64), replace(self.identity, preprocessing_digest="d"*64), replace(self.identity, model="other-model")):
             with self.assertRaises(PolicyError):
                 validate_pilot_route(self.settings, self.identity, other)
+
+    def test_ipv6_loopback_and_exact_embedding_dimension_types(self):
+        validate_pilot_route({**self.settings, "MEM0_LLM_BASE_URL": "http://[::1]:14001/v1"}, self.identity, self.identity)
+        for url in ("http://127.0.0.1:0/v1", "http://[::1]:0/v1", "http://[::ffff:127.0.0.1]:14001/v1",
+                    "http://127.0.0.1:14001/v1?provider=paid", "http://user@127.0.0.1:14001/v1"):
+            with self.subTest(url=url), self.assertRaises(PolicyError):
+                validate_pilot_route({**self.settings, "MEM0_LLM_BASE_URL": url}, self.identity, self.identity)
+        one = replace(self.identity, dimensions=1)
+        with self.assertRaises(PolicyError):
+            validate_pilot_route({**self.settings, "MEM0_EMBEDDING_DIMS": "1"}, one, replace(one, dimensions=True))
 
     def test_missing_explicit_configuration_denied(self):
         for field in self.settings:
