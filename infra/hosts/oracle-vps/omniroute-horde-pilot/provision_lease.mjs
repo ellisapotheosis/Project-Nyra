@@ -1,6 +1,10 @@
-import fs from 'node:fs';import {MODEL,MAX_LEASE_BYTES,requestBody} from './horde-request-contract.mjs';import {spawn} from 'node:child_process';import {randomBytes} from 'node:crypto';
-const raw=fs.readFileSync(0,'utf8');if(Buffer.byteLength(raw)>MAX_LEASE_BYTES)process.exit(2);const lease=JSON.parse(raw);if(lease.model!==MODEL||lease.data_class!=='public'||lease.owner_reviewed!==true||Date.now()>=lease.expires_at*1000)process.exit(2);
-requestBody({model:lease.model,messages:lease.messages,max_tokens:lease.max_tokens,stream:false});
+import fs from 'node:fs';import {MODEL,MAX_LEASE_BYTES,requestBody,readBoundedInput} from './horde-request-contract.mjs';import {spawn} from 'node:child_process';import {randomBytes} from 'node:crypto';
+let raw,lease;
+try{
+ raw=readBoundedInput(MAX_LEASE_BYTES);lease=JSON.parse(raw);
+ if(!lease||Array.isArray(lease)||lease.model!==MODEL||lease.data_class!=='public'||lease.owner_reviewed!==true||!Number.isSafeInteger(lease.expires_at)||Date.now()>=lease.expires_at*1000)throw Error('invalid lease');
+ requestBody({model:lease.model,messages:lease.messages,max_tokens:lease.max_tokens,stream:false});
+}catch{process.stderr.write('Horde lease denied\n');process.exit(2)}
 const base='http://127.0.0.1:20128';let cookies=[];
 async function req(path,method='GET',body){const headers={origin:base,referer:base+'/dashboard',cookie:cookies.join('; ')};if(body)headers['content-type']='application/json';const r=await fetch(base+path,{method,headers,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});cookies.push(...r.headers.getSetCookie().map(x=>x.split(';')[0]));let j={};try{j=await r.json()}catch{};return [r.status,j]}
 let [status,j]=await req('/api/auth/login','POST',{password:process.env.INITIAL_PASSWORD});if(status!==200)throw Error('login');
