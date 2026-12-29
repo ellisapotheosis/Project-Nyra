@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+base=@PILOT_DIR@
+cd "$base"
+source boot/native-container.sh
+# Docker failure is not permission to stop another process. Inspect authoritative name list.
+names=$(docker --context default container ls -a --format '{{.Names}}')
+if ! grep -Fxq "$native_name" <<< "$names";then exit 0;fi
+id=$(native_owned_id)
+# Stop the exact immutable ID, not a mutable name. No volume removal or state deletion.
+if test "$(docker --context default container inspect "$id" --format '{{.State.Running}}')" = true;then
+  docker --context default stop --time 10 "$id" >/dev/null
+fi

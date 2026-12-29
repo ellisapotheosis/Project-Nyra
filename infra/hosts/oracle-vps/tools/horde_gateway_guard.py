@@ -1,13 +1,6 @@
 """Internal-only backend; no external network or provider credential. Broker socket required."""
 import http.server,hmac,json,socket,os,uuid,time
-MODEL="aihorde/koboldcpp/Llama-3.2-3B-Instruct"
-ALIAS="nyra-free-horde"
-class Denied(Exception):pass
-def request_body(x,model=MODEL):
- if type(x) is not dict or set(x)!={"model","messages","max_tokens","stream"} or x.get('model')!=model or x.get('stream') is not False:raise Denied('request keys')
- m=x.get('messages');n=x.get('max_tokens')
- if type(n) is not int or not 1<=n<=256 or not isinstance(m,list) or len(m)!=1 or type(m[0]) is not dict or set(m[0])!={'role','content'} or m[0].get('role')!='user' or type(m[0].get('content')) is not str or not 1<=len(m[0]['content'].encode())<=4096:raise Denied('request body')
- return {'model':MODEL,'messages':m,'max_tokens':n,'stream':False}
+from horde_request_contract import MODEL,ALIAS,Denied,MAX_TRANSPORT_BYTES,request_body,wire_bytes
 def backend_body(x):
  # Pinned LiteLLM/OpenAI SDK omits explicit stream:false on upstream requests.
  # Only this independently authenticated backend may normalize absence to false;
@@ -18,7 +11,7 @@ def backend_body(x):
 def forward(x,path='/run/nyra-horde-broker/task.sock'):
  b=backend_body(x);s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.settimeout(140)
  try:
-  s.connect(path);s.sendall(json.dumps(b,separators=(',',':')).encode()+b'\n');r=s.makefile('rb').readline(17001)
+  s.connect(path);s.sendall(wire_bytes(b)+b'\n');r=s.makefile('rb').readline(17001)
   if len(r)>17000 or not r.endswith(b'\n'):raise Denied('reply size')
   j=json.loads(r)
   if set(j)!={'result'} or type(j['result']) is not str:raise Denied('broker unavailable')
@@ -33,7 +26,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
    if self.path!='/v1/chat/completions' or not hmac.compare_digest(self.headers.get('Authorization',''),'Bearer '+os.environ['NYRA_HORDE_GUARD_KEY']):raise Denied('auth')
    if self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type','').split(';')[0]!='application/json':raise Denied('headers')
    n=int(self.headers.get('Content-Length','0'))
-   if not 1<=n<=8192:raise Denied('size')
+   if not 1<=n<=MAX_TRANSPORT_BYTES:raise Denied('size')
    raw=self.rfile.read(n)
    def pairs(items):
     d={}

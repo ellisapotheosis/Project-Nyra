@@ -57,3 +57,6 @@ services:
       - ./omni-fixture-guard.mjs:/app/omni-fixture-guard.mjs:ro
       - ./omni-hardcap.mjs:/app/omni-hardcap.mjs:ro
       - ./omni_lease_sender.mjs:/app/omni_lease_sender.mjs:ro
+      - ./horde-request-contract.mjs:/app/horde-request-contract.mjs:ro
+      - ../tools/horde_request_contract.json:/tools/horde_request_contract.json:ro
+      - ./provision_lease.mjs:/app/provision_lease.mjs:ro

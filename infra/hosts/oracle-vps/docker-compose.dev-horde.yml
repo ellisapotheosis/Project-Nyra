@@ -19,6 +19,16 @@ services:
         target: /app/horde_gateway_guard.py
         read_only: true
         bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/horde_request_contract.py
+        target: /app/horde_request_contract.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/horde_request_contract.json
+        target: /app/horde_request_contract.json
+        read_only: true
+        bind: {create_host_path: false}
     networks: [horde-private]
   horde-guard:
     image: ghcr.io/berriai/litellm@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
@@ -32,6 +42,16 @@ services:
       - type: bind
         source: ./tools/horde_gateway_guard.py
         target: /app/horde_gateway_guard.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/horde_request_contract.py
+        target: /app/horde_request_contract.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/horde_request_contract.json
+        target: /app/horde_request_contract.json
         read_only: true
         bind: {create_host_path: false}
       - type: bind

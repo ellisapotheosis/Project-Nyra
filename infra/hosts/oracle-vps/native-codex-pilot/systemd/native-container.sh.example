@@ -1,0 +1,20 @@
+#!/bin/bash
+# Source only from the fixed owner pilot's start/stop script.
+native_name=nyra-native-codex-private-pilot
+native_image=ghcr.io/openclaw/openclaw@sha256:909fb2622dd9aa6bf7f64357ecab1a697e03cf2b708fa61ee47658e7ab4c15ae
+native_userspec=@OWNER_UID@:@OWNER_GID@
+native_network=nyra-aio-dev-gateway_native-assistant-private
+# Return exact immutable container ID, never inspect private env or print credentials.
+native_owned_id(){
+  local identity id
+  identity=$(docker --context default container inspect "$native_name" --format '{{.Id}}|{{.Name}}|{{index .Config.Labels "nyra.private.native"}}|{{.Config.Image}}|{{.Config.User}}|{{json .NetworkSettings.Networks}}') || return 1
+  id=$(
+    printf '%s' "$identity" | python3 -I -c 'import sys,re,json
+raw=sys.stdin.read().split("|",5); assert len(raw)==6
+cid,name,label,image,user,nets=raw
+assert re.fullmatch("[0-9a-f]{64}",cid) and name=="/"+sys.argv[1] and label=="v1" and image==sys.argv[2] and user==sys.argv[3]
+assert set(json.loads(nets))=={sys.argv[4]}
+print(cid)' "$native_name" "$native_image" "$native_userspec" "$native_network"
+  ) || return 1
+  printf '%s\n' "$id"
+}

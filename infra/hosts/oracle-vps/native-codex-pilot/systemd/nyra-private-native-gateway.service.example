@@ -9,7 +9,9 @@ Group=@OWNER_GROUP@
 Environment=HOME=@OWNER_HOME@
 Environment=NYRA_NATIVE_PILOT_DIR=@PILOT_DIR@
 ExecStart=/usr/bin/bash @PILOT_DIR@/boot/start-native.sh
+ExecStop=/usr/bin/bash @PILOT_DIR@/boot/stop-native.sh
 RemainAfterExit=yes
+TimeoutStopSec=30
 TimeoutStartSec=180
 UMask=0077
 NoNewPrivileges=yes
