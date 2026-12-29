@@ -7,9 +7,9 @@
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "tsc && jest --runInBand",
+    "test": "node jest-watch-compile.cjs && jest --runInBand",
     "test:watch": "jest --watchAll --runInBand --globalSetup ./jest-watch-compile.cjs",
-    "test:coverage": "tsc && jest --runInBand --coverage",
+    "test:coverage": "node jest-watch-compile.cjs && jest --runInBand --coverage",
     "lint": "tsc --noEmit --noCheck --moduleResolution node16 --module Node16",
     "typecheck": "tsc --noEmit"
   },

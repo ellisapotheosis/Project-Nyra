@@ -1,7 +1,7 @@
-const { User } = require("../dist/models/user.model");
-const { Permission } = require("../dist/models/permission.model");
-const { Role } = require("../dist/models/role.model");
-const { Session } = require("../dist/models/session.model");
+const { User } = require("../.auth-test-dist/models/user.model");
+const { Permission } = require("../.auth-test-dist/models/permission.model");
+const { Role } = require("../.auth-test-dist/models/role.model");
+const { Session } = require("../.auth-test-dist/models/session.model");
 
 jest.mock("dotenv", () => ({ config: jest.fn() }));
 
@@ -162,7 +162,7 @@ describe("OAuth failure URL contract", () => {
       if (value === undefined) delete process.env.FRONTEND_URL;
       else process.env.FRONTEND_URL = value;
       jest.isolateModules(() => {
-        const { oauthConfig } = require("../dist/config/oauth.config");
+        const { oauthConfig } = require("../.auth-test-dist/config/oauth.config");
         const origin = value || "http://localhost:3001";
         expect(oauthConfig.successRedirect).toBe(origin);
         expect(oauthConfig.failureRedirect).toBe(
