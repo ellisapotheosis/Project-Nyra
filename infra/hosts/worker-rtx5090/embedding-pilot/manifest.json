@@ -1,0 +1,64 @@
+{
+  "status": "pinned public metadata only; weights not acquired, no live test",
+  "model_repo": "Xenova/bge-base-en-v1.5",
+  "revision": "4d6cd88e18e51a5e020c2c305726d76ada9c03cf",
+  "base_model": "BAAI/bge-base-en-v1.5",
+  "license": "MIT per both public cards",
+  "candidate_id": "fixture-bge-base-en-v1.5-xenova-mean-int8",
+  "assets": {
+    "onnx/model_quantized.onnx": {
+      "bytes": 110083337,
+      "sha256": "c9729cc84cbd0e9fecc759505d2be65916c9fe05222d7ea26c65fcb3382af38d"
+    },
+    "config.json": {
+      "bytes": 717,
+      "sha256": "d83c21fa7366994560727112ef0a31d8a2ec1c280c2a3e66326fdb877f64c91e"
+    },
+    "tokenizer.json": {
+      "bytes": 711396,
+      "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+    },
+    "tokenizer_config.json": {
+      "bytes": 366,
+      "sha256": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3"
+    },
+    "special_tokens_map.json": {
+      "bytes": 125,
+      "sha256": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+    },
+    "vocab.txt": {
+      "bytes": 231508,
+      "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    },
+    "quantize_config.json": {
+      "bytes": 674,
+      "sha256": "b379d94222f11c36cd062e85a017c79241896a52e67f2576b592a9aa49a32dc9"
+    }
+  },
+  "download_bytes": 111028123,
+  "preprocessing": {
+    "tokenizer": "WordPiece/BertNormalizer lowercase, clean text, Chinese char handling; pinned tokenizer.json",
+    "max_length": 512,
+    "padding": "right, pad token id from tokenizer, dynamic longest batch",
+    "truncation": "right, longest_first",
+    "special_tokens": true,
+    "pooling": "attention-mask-weighted mean over token hidden states",
+    "normalization": "L2 float32",
+    "retrieval_query_prefix": "Represent this sentence for searching relevant passages: ",
+    "runtime": "onnxruntime 1.25.0 CPUExecutionProvider only",
+    "tokenizers": "0.22.2",
+    "numpy": "2.4.4",
+    "dimensions": 768,
+    "quantization": "model_quantized.onnx; public quantize metadata QInt8/per_channel/reduce_range (actual graph pending)",
+    "artifact_sha256": {
+      "onnx/model_quantized.onnx": "c9729cc84cbd0e9fecc759505d2be65916c9fe05222d7ea26c65fcb3382af38d",
+      "config.json": "d83c21fa7366994560727112ef0a31d8a2ec1c280c2a3e66326fdb877f64c91e",
+      "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+      "tokenizer_config.json": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3",
+      "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+      "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+      "quantize_config.json": "b379d94222f11c36cd062e85a017c79241896a52e67f2576b592a9aa49a32dc9"
+    }
+  },
+  "preprocessing_sha256": "1cde7493ab93f51a69d87f608edc04b13da420dee92cec8d3e7602327d282e59"
+}
