@@ -20,7 +20,9 @@ class LegacyPolicyTests(unittest.TestCase):
         }
 
     def call(self, ctx, model, path="/v1/chat/completions", **extra):
-        return select_candidate(ctx, path, {"model": model, **extra})
+        data={"model":model}
+        if path=="/v1/chat/completions":data["messages"]=[{"role":"user","content":"fixture"}]
+        return select_candidate(ctx,path,{**data,**extra})
 
     def test_local_roles_and_no_fallback_on_loss(self):
         expected={"nyra-general":"nyra-local","nyra-reasoning":"nyra-local",
@@ -44,6 +46,28 @@ class LegacyPolicyTests(unittest.TestCase):
         with self.assertRaises(MigrationDenied):
             self.call(self.memory,"nyra-embedding","/v1/embeddings")
 
+
+    def test_chat_payload_incomplete_or_invalid(self):
+        for payload in ({}, {"messages":None},{"messages":[]},{"messages":[{}]},
+                        {"messages":[{"role":"tool","content":"fixture"}]},
+                        {"messages":[{"role":"user","content":" "}]},
+                        {"messages":[{"role":"user","content":"fixture","tool_calls":[]}]},
+                        {"messages":[{"role":"user","content":None}]}):
+            with self.subTest(payload=payload),self.assertRaises(MigrationDenied):
+                select_candidate(self.dev,"/v1/chat/completions",{"model":"nyra-general",**payload})
+        for fields in ({"max_tokens":True},{"max_tokens":0},{"stream":"false"},
+                       {"temperature":float("nan")},{"temperature":3}):
+            with self.subTest(fields=fields),self.assertRaises(MigrationDenied):
+                self.call(self.dev,"nyra-general",**fields)
+        self.assertEqual(self.call(self.dev,"nyra-general",max_tokens=8,stream=False,temperature=0.2),"nyra-local")
+
+    def test_embedding_payload_invalid(self):
+        for value in (None,""," ",[],[None],["fixture",""],True):
+            with self.subTest(value=value),self.assertRaises(MigrationDenied):
+                self.call(self.memory,"nyra-embedding","/v1/embeddings",input=value)
+        with self.assertRaises(MigrationDenied):
+            self.call(self.memory,"nyra-embedding","/v1/embeddings",input="fixture",encoding_format=None)
+        self.assertEqual(self.call(self.memory,"nyra-embedding","/v1/embeddings",input=["fixture"],encoding_format="float"),"preserved-legacy-embedding")
 
     def test_cloud_auto_wildcard_paid_and_model_array_denied(self):
         for alias in ("omniroute-free", "omniroute-fast", "omniroute-coding",

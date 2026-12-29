@@ -55,6 +55,41 @@ class VerifiedContext:
     preserved_legacy_embedding_available: bool
 
 
+def _text(value) -> bool:
+    if type(value) is not str or not value.strip():
+        return False
+    try:
+        value.encode("utf-8", "strict")
+    except UnicodeError:
+        return False
+    return True
+
+
+def _chat_payload(request: Mapping) -> bool:
+    messages = request.get("messages")
+    if type(messages) is not list or not messages:
+        return False
+    if any(type(m) is not dict or set(m) != {"role", "content"}
+           or type(m["role"]) is not str or m["role"] not in {"system", "user", "assistant"}
+           or not _text(m["content"]) for m in messages):
+        return False
+    if "max_tokens" in request and (type(request["max_tokens"]) is not int or request["max_tokens"] <= 0):
+        return False
+    if "stream" in request and type(request["stream"]) is not bool:
+        return False
+    if "temperature" in request and (type(request["temperature"]) not in (int, float)
+                                      or not 0 <= request["temperature"] <= 2):
+        return False
+    return True
+
+
+def _embedding_payload(request: Mapping) -> bool:
+    value = request.get("input")
+    texts = [value] if type(value) is str else value
+    return (type(texts) is list and bool(texts) and all(_text(t) for t in texts)
+            and ("encoding_format" not in request or request["encoding_format"] == "float"))
+
+
 def select_candidate(ctx: VerifiedContext, route: str, request: Mapping) -> str:
     """Return an exact local logical target for a synthetic dry-run.
 
@@ -80,12 +115,14 @@ def select_candidate(ctx: VerifiedContext, route: str, request: Mapping) -> str:
         raise MigrationDenied("Route denied")
     if entry.lane == "legacy-embedding":
         if (route != "/v1/embeddings" or not {"model", "input"} <= set(request) <= _EMBED_REQUEST
+                or not _embedding_payload(request)
                 or not ctx.memory_authority_verified
                 or not ctx.same_embedding_identity_verified
                 or not ctx.preserved_legacy_embedding_available):
             raise MigrationDenied("Route denied")
         return "preserved-legacy-embedding"
-    if (route != "/v1/chat/completions" or not set(request) <= _STANDARD_REQUEST
+    if (route != "/v1/chat/completions" or not {"model", "messages"} <= set(request) <= _STANDARD_REQUEST
+            or not _chat_payload(request)
             or not ctx.local_available
             or (entry.lane == "memory" and not ctx.memory_authority_verified)
             or entry.target is None):
