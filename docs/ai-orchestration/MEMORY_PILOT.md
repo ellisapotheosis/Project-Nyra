@@ -245,3 +245,7 @@ Upstream references:
 - [Docling offline operation](https://docling-project.github.io/docling/usage/advanced_options/)
   and [structured document format](https://docling-project.github.io/docling/concepts/docling_document/)
   describe local artifact provisioning and structured extraction.
+
+### Disposable real-server fixture
+
+An isolated, cached ARM64 Qdrant 1.21.0 trial (network-none, no published ports, fresh owner-only storage) actually created and restored a snapshot into a separate synthetic collection. The raw restored index contained the deleted point; the independent current SQLite authority suppressed it before retrieval, including after trial Qdrant restart and ledger reopen. Tenant isolation and replay denial passed. Trial storage and containers were removed by exact ownership checks. See `services/mem0/PILOT-QDRANT-FIXTURE.md` for the optional reproducible test; never run against production. Existing collections and all real records remain untouched.
