@@ -1,0 +1,7 @@
+.env.synthetic
+*.consumed
+*.counts
+*.local
+public-lease*.json
+public-lease*.txt
+__pycache__/

@@ -1,0 +1,357 @@
+{
+  "gateway": {
+    "mode": "local",
+    "bind": "loopback",
+    "port": 19190,
+    "auth": {
+      "mode": "token",
+      "token": "${NYRA_OPENCLAW_NATIVE_TOKEN}",
+      "allowTailscale": false
+    },
+    "tailscale": {
+      "mode": "off"
+    },
+    "uploads": {
+      "enabled": false
+    },
+    "cliAgents": {
+      "enabled": false
+    },
+    "terminal": {
+      "enabled": false
+    },
+    "controlUi": {
+      "enabled": true,
+      "sessionObserver": false,
+      "automaticallyFetchFavicons": false,
+      "allowExternalEmbedUrls": false,
+      "dangerouslyAllowHostHeaderOriginFallback": false,
+      "experimental": {
+        "customPlugins": false,
+        "templates": false,
+        "audioRecordings": false,
+        "composerPredictions": {
+          "enabled": false
+        }
+      },
+      "allowedOrigins": [
+        "http://127.0.0.1:19190",
+        "http://127.0.0.1:3080",
+        "http://127.0.0.1:3081",
+        "https://PRIVATE_TAILSCALE_FQDN.invalid"
+      ],
+      "newSessionModelDefaults": "configured"
+    },
+    "nodes": {
+      "browser": {
+        "mode": "off"
+      },
+      "pairing": {
+        "autoApproveLocal": false,
+        "autoApproveCidrs": [],
+        "sshVerify": false
+      },
+      "pluginTools": {
+        "enabled": false
+      },
+      "allowSkills": false,
+      "ssh": {}
+    }
+  },
+  "models": {
+    "mode": "replace",
+    "providers": {
+      "litellm": {
+        "baseUrl": "http://nyra-native-model-gateway:4000/v1",
+        "apiKey": "${NYRA_OPENCLAW_NATIVE_LOCAL_KEY}",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "nyra-local",
+            "name": "Nyra local",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "contextWindow": 8192,
+            "maxTokens": 1024
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "litellm/nyra-local",
+        "fallbacks": []
+      },
+      "sandbox": {
+        "mode": "off",
+        "workspaceAccess": "none"
+      },
+      "utilityModel": {
+        "primary": "litellm/nyra-local",
+        "fallbacks": []
+      },
+      "fastModeDefault": false,
+      "models": {
+        "litellm/nyra-local": {
+          "agentRuntime": {
+            "id": "openclaw"
+          }
+        },
+        "openai/gpt-6-astra": {},
+        "openai/gpt-6.3-astra": {
+          "agentRuntime": {
+            "id": "codex"
+          }
+        }
+      },
+      "modelPolicy": {
+        "allow": [
+          "litellm/nyra-local",
+          "openai/gpt-6.3-astra"
+        ]
+      },
+      "maxConcurrent": 1,
+      "skipBootstrap": true,
+      "timeoutSeconds": 90
+    },
+    "ownership": "explicit",
+    "entries": {
+      "main": {
+        "name": "Nyra Local - private default",
+        "model": {
+          "primary": "litellm/nyra-local",
+          "fallbacks": []
+        },
+        "modelPolicy": {
+          "allow": [
+            "litellm/nyra-local"
+          ]
+        },
+        "workspace": "/home/nyra/local-workspace",
+        "tools": {
+          "exec": {
+            "mode": "deny"
+          }
+        }
+      },
+      "codex": {
+        "name": "Codex subscription - sanitized only",
+        "model": {
+          "primary": "openai/gpt-6.3-astra",
+          "fallbacks": []
+        },
+        "modelPolicy": {
+          "allow": [
+            "openai/gpt-6.3-astra"
+          ]
+        },
+        "workspace": "/home/nyra/native-workspace",
+        "tools": {
+          "exec": {
+            "mode": "ask"
+          }
+        }
+      }
+    }
+  },
+  "tools": {
+    "profile": "minimal",
+    "deny": [
+      "*"
+    ],
+    "exec": {
+      "mode": "ask"
+    },
+    "elevated": {
+      "enabled": false
+    }
+  },
+  "plugins": {
+    "allow": [
+      "litellm",
+      "openai",
+      "codex"
+    ],
+    "slots": {
+      "memory": "none"
+    },
+    "entries": {
+      "codex": {
+        "enabled": true,
+        "config": {
+          "appServer": {
+            "transport": "stdio",
+            "command": "/guard/codex-fixed.mjs",
+            "homeScope": "agent",
+            "mode": "guardian",
+            "approvalPolicy": "on-request",
+            "approvalsReviewer": "user",
+            "sandbox": "read-only",
+            "serviceTier": null,
+            "cyberFailover": {
+              "mode": "off"
+            },
+            "clearEnv": [
+              "ANTHROPIC_API_KEY",
+              "AWS_ACCESS_KEY_ID",
+              "AWS_SECRET_ACCESS_KEY",
+              "AZURE_OPENAI_API_KEY",
+              "CODEX_ACCESS_TOKEN",
+              "CODEX_API_KEY",
+              "GH_TOKEN",
+              "GITHUB_TOKEN",
+              "KOKORO_BACKEND_KEY",
+              "LITELLM_MASTER_KEY",
+              "MIMO_API_KEY",
+              "NYRA_OPENCLAW_NATIVE_LOCAL_KEY",
+              "NYRA_OPENCLAW_NATIVE_TOKEN",
+              "NYRA_VOICE_TTS_KEY",
+              "OPENAI_API_BASE",
+              "OPENAI_API_KEY",
+              "OPENAI_BASE_URL",
+              "OPENROUTER_API_KEY",
+              "REPLICATE_API_TOKEN"
+            ],
+            "enableUltrafast": false,
+            "args": [
+              "app-server",
+              "--strict-config",
+              "--forced-login-method",
+              "chatgpt",
+              "--listen",
+              "stdio://",
+              "--log-dir",
+              "/home/nyra/native-app-server-logs",
+              "-c",
+              "forced_login_method=\"chatgpt\"",
+              "-c",
+              "approval_policy=\"on-request\"",
+              "-c",
+              "sandbox_mode=\"read-only\"",
+              "-c",
+              "web_search=\"disabled\"",
+              "-c",
+              "mcp_servers={}",
+              "-c",
+              "features.apps=false",
+              "-c",
+              "features.plugins=false",
+              "-c",
+              "features.shell_tool=false",
+              "-c",
+              "features.shell_snapshot=false",
+              "-c",
+              "features.remote_plugin=false",
+              "-c",
+              "features.plugin_sharing=false",
+              "-c",
+              "features.skill_mcp_dependency_install=false",
+              "-c",
+              "features.multi_agent=false",
+              "-c",
+              "features.multi_agent_v2=false",
+              "-c",
+              "features.in_app_browser=false",
+              "-c",
+              "features.in_app_local_automation=false",
+              "-c",
+              "features.in_app_voice=false",
+              "-c",
+              "features.in_app_dictation=false",
+              "-c",
+              "features.in_app_updates=false",
+              "-c",
+              "features.code_mode=false",
+              "-c",
+              "features.code_mode_host=false",
+              "-c",
+              "features.computer_use=false"
+            ]
+          },
+          "discovery": {
+            "enabled": false,
+            "timeoutMs": 20000
+          },
+          "sessionCatalog": {
+            "enabled": false
+          },
+          "supervision": {
+            "enabled": false
+          },
+          "codexPlugins": {
+            "enabled": false
+          },
+          "computerUse": {
+            "enabled": false
+          }
+        }
+      }
+    }
+  },
+  "channels": {},
+  "auth": {
+    "order": {
+      "openai": [
+        "openai:nyra-owner-subscription"
+      ]
+    }
+  },
+  "cron": {
+    "enabled": false,
+    "triggers": {
+      "enabled": false
+    }
+  },
+  "hooks": {
+    "enabled": false,
+    "internal": {
+      "enabled": false
+    }
+  },
+  "browser": {
+    "enabled": false
+  },
+  "telemetry": {
+    "enabled": false
+  },
+  "update": {
+    "checkOnStart": false,
+    "auto": {
+      "enabled": false
+    }
+  },
+  "acp": {
+    "enabled": false
+  },
+  "mcp": {
+    "servers": {}
+  },
+  "skills": {
+    "allowBundled": [],
+    "load": {
+      "watch": false
+    }
+  },
+  "commands": {
+    "native": false,
+    "nativeSkills": false,
+    "text": false,
+    "bash": false,
+    "config": false,
+    "mcp": false,
+    "plugins": false,
+    "debug": false,
+    "restart": false
+  },
+  "meta": {
+    "migrations": {
+      "modelPolicyAllowlist": true,
+      "skillLibraryToolSplit": true
+    },
+    "lastTouchedVersion": "2026.12.23"
+  }
+}

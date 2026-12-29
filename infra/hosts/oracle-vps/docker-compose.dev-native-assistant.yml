@@ -1,0 +1,10 @@
+# Optional native subscription assistant only; external isolated bridge must be verified before use.
+services:
+  model-gateway:
+    networks:
+      native-assistant-private:
+        aliases: [nyra-native-model-gateway]
+networks:
+  native-assistant-private:
+    name: nyra-aio-dev-gateway_native-assistant-private
+    external: true

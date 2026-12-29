@@ -29,9 +29,13 @@ verification; use only the independently scoped virtual key, no master key.
 The gate runs as owner in a new 0700 directory, reserves a lease in a new
 0600 attempt.ndjson, and accepts only Unix peer UID10001. It accepts precisely
 one actual pinned CLI request shape containing the exact synthetic E17 prompt,
-rewrites only token ceiling/low reasoning, and sends the gateway bearer to
+reconstructs the system and user messages from the reviewed synthetic fixture,
+sets the token ceiling/low reasoning, and sends the gateway bearer to
 `127.0.0.1:14001/v1/chat/completions`. No network access or new listener on
-host TCP ports. Response streamed by gateway is bounded and forwarded through
+host TCP ports. The absolute per-connection deadline is capped by the overall
+160-second lease, including incomplete headers/bodies and upstream reads.
+Relay stop cancels outstanding sockets before reaping. Response streamed by
+gateway is bounded and forwarded through
 the socket; no retries, provider/model overrides, tools, or arbitrary destinations.
 No model request in this file is executed automatically.
 
@@ -43,8 +47,14 @@ Use the pinned official Python ARM64 image
 against official registry). Only activate with available RAM/disk, actual
 verified Docker context, no overlapping checkout or host service.
 
-Create fresh owner-only root outside repository and copy only the reviewed
-pilot files (no `.git`, parent home/logs, user data or auth). Root-install one
+Create a fresh owner-only root outside the repository (mode0700). Under that
+root, create a separate source-only `$PILOT` directory (mode0755) containing
+only the reviewed `handoff.py`, `worker_runner.py`, `preflight.py`,
+`socket_pilot.py` and `opencode.local.json.example` files (mode0444). The parent
+remains mode0700, but bind-mounting the source directory itself allows the
+container UID10001 to traverse/read it without gaining access to the parent.
+Never bind the owner-only root or include `.git`, logs, user data, auth, lease,
+key files, or unrelated files in `$PILOT`. Root-install one
 checksum-verified executable into a new location (mode0555), no package scripts.
 Use an owner-only dedicated gateway key file and an isolated 0400 copy owned
 numeric UID10001 for container mounted credential. No real key in arguments,
@@ -55,10 +65,12 @@ or group files. Neither is a host account or source of passwords.
 
 Prepare a one-use container with actual flags (operator fills reviewed paths):
 ```bash
-# In the owner-only non-Git pilot directory; TASK=crm-e17-actual1
+# In the owner-only non-Git pilot directory (first terminal):
+TASK=crm-e17-actual1
 # Every path below verified canonical exact, no symlink. No other mounts.
 python3 "$PILOT/socket_pilot.py" host "$TASK" --socket "$GATE/socket" --key-file "$OWNER_KEY"
 # Run above in one foreground owner terminal; second terminal creates container:
+TASK=crm-e17-actual1
 docker create --name nyra-opencode-e17-canary --network none --read-only \
   --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
   --cpus 1 --memory 1536m --memory-swap 1536m --pids-limit 128 \

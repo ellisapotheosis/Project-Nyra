@@ -17,7 +17,7 @@ def build_voice_config(env, backend_key):
         raise ValueError("Speech pilot requires exclusively local DEV mode.")
     if not re.fullmatch(r"[A-Za-z0-9_-]{48,128}", backend_key):
         raise ValueError("Independent backend key required.")
-    if any(backend_key == env.get(k, "").removeprefix("sk-") for k in
+    if any(backend_key.removeprefix("sk-") == env.get(k, "").removeprefix("sk-") for k in
         ("NYRA_DEV_MASTER_KEY", "NYRA_DEV_SALT_KEY", "NYRA_DEV_DB_PASSWORD", "NYRA_AIO_EDGE_TOKEN")):
         raise ValueError("Backend key must be independent.")
     result = build_config(env)
@@ -56,7 +56,12 @@ def read_voice_key(path):
         if not stat.S_ISREG(st.st_mode) or stat.S_IMODE(st.st_mode) != 0o600 or st.st_uid != os.getuid() or st.st_size > 1024:
             raise ValueError("Expected owner-only regular voice environment.")
         value = stream.read()
-    match = re.fullmatch(r"NYRA_KOKORO_BACKEND_KEY=([A-Za-z0-9_-]{48,128})\n?", value)
+    # The checked-in template contains a comment. Ignore only blank/comment
+    # lines; every other line must be the one exact literal assignment.
+    entries = [line for line in value.split("\n")
+               if line.strip() and not line.lstrip().startswith("#")]
+    match = (re.fullmatch(r"NYRA_KOKORO_BACKEND_KEY=([A-Za-z0-9_-]{48,128})", entries[0])
+             if len(entries) == 1 else None)
     if not match:
         raise ValueError("Expected one independent backend key.")
     return match.group(1)

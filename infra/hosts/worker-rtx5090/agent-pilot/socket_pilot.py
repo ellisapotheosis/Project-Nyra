@@ -27,6 +27,11 @@ PATH="/v1/chat/completions"
 MAX_BODY=64*1024
 MAX_RESPONSE=2*1024*1024
 WORKER_UID=10001
+REQUEST_TIMEOUT=100
+HOST_TIMEOUT=160
+SYNTHETIC_SYSTEM=("You are a read-only synthetic Nyra review worker. Use only the embedded "
+    "fixture; return the requested structured JSON findings. No tools, external "
+    "resources, private data, or other tasks are authorized.")
 
 def unique(pairs):
     result={}
@@ -63,7 +68,11 @@ def body_policy(raw,task):
         or messages[0]["role"]!="system" or len(messages[0]["content"])>10000
         or messages[1]!={"role":"user","content":handoff.prompt(task)}):
         raise ValueError("not synthetic fixture")
-    return json.dumps({"model":"nyra-local","messages":messages,"stream":True,
+    # The CLI's system envelope is untrusted; never forward its contents. Pin
+    # both messages independently of any caller-supplied instructions.
+    reviewed=[{"role":"system","content":SYNTHETIC_SYSTEM},
+        {"role":"user","content":handoff.prompt(task)}]
+    return json.dumps({"model":"nyra-local","messages":reviewed,"stream":True,
         "stream_options":{"include_usage":True},"max_tokens":min(1024,d["max_completion_tokens"]),
         "chat_template_kwargs":{"reasoning_effort":"low"}},separators=(",",":")).encode()
 
@@ -92,10 +101,102 @@ class BaseHandler(http.server.BaseHTTPRequestHandler):
     def do_PATCH(self): self.reply(403)
     def do_DELETE(self): self.reply(403)
 
-class UnixGate(socketserver.UnixStreamServer):
+class DeadlineServer:
+    """Synchronous single-request server with an absolute accepted-socket budget.
+
+    Socket idle timeouts alone can be reset by trickled bytes. A separate timer
+    cancels every tracked client/upstream socket at the earlier of the request
+    and overall deadlines. Shutdown uses the same cancellation before reaping.
+    """
+    request_timeout=REQUEST_TIMEOUT
+    def __init__(self,*args,**kwargs):
+        self.deadline=time.monotonic()+HOST_TIMEOUT
+        self._request_deadline=0
+        self._lock=threading.Lock()
+        self._active=set()
+        self._expired=False
+        self._closing=False
+        super().__init__(*args,**kwargs)
+
+    @staticmethod
+    def _close(sock):
+        try: sock.shutdown(socket.SHUT_RDWR)
+        except OSError: pass
+        finally: sock.close()
+
+    def _cancel(self,closing=False):
+        with self._lock:
+            self._expired=True
+            self._closing=self._closing or closing
+            active=tuple(self._active)
+        for sock in active:self._close(sock)
+
+    def remaining(self,maximum):
+        with self._lock:
+            budget=min(maximum,self._request_deadline-time.monotonic())
+            if self._expired or self._closing or budget<=0:
+                raise TimeoutError("request deadline exceeded")
+        return budget
+
+    def track(self,sock):
+        # Track before connecting, so cancellation also interrupts a pending
+        # upstream connection rather than merely the accepted client socket.
+        with self._lock:
+            if not self._expired and not self._closing and time.monotonic()<self._request_deadline:
+                self._active.add(sock)
+                return
+        self._close(sock)
+        raise TimeoutError("request deadline exceeded")
+
+    def process_request(self,request,client_address):
+        with self._lock:
+            now=time.monotonic()
+            budget=min(self.request_timeout,self.deadline-now)
+            if self._closing or budget<=0:
+                self._close(request)
+                return
+            self._expired=False
+            self._request_deadline=now+budget
+            self._active={request}
+        timer=threading.Timer(budget,self._cancel)
+        timer.daemon=True
+        timer.start()
+        try:
+            request.settimeout(budget)
+            super().process_request(request,client_address)
+        finally:
+            timer.cancel()
+            # Reap the timer before admitting another connection; an expired
+            # timer must not be allowed to close the next request's sockets.
+            timer.join()
+            self._cancel()
+            with self._lock:self._active.clear()
+
+    def stop_and_reap(self,thread):
+        self._cancel(closing=True)
+        self.shutdown()
+        thread.join(timeout=2)
+        if thread.is_alive():raise TimeoutError("relay did not shut down")
+
+    def handle_error(self,request,client_address):
+        # Expected cancellations and malformed requests must not log private
+        # request contents or tracebacks.
+        pass
+
+class UnixGate(DeadlineServer,socketserver.UnixStreamServer):
     def verify_request(self,request,address):
         _,uid,_=struct.unpack("3i",request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
         return uid==self.worker_uid
+
+class GatewayConnection(http.client.HTTPConnection):
+    def __init__(self,server):
+        super().__init__("127.0.0.1",PORT,timeout=server.remaining(90))
+        self.server=server
+    def connect(self):
+        self.sock=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+        self.server.track(self.sock)
+        self.sock.settimeout(self.server.remaining(90))
+        self.sock.connect(("127.0.0.1",PORT))
 
 class GateHandler(BaseHandler):
     def do_POST(self):
@@ -112,7 +213,7 @@ class GateHandler(BaseHandler):
         server.attempted=True
         server.audit_line("admitted")
         try:
-            c=http.client.HTTPConnection("127.0.0.1",PORT,timeout=90)
+            c=GatewayConnection(server)
             try:
                 c.request("POST",PATH,body=body,headers={"Authorization":"Bearer "+server.key,"Content-Type":"application/json","Accept":"text/event-stream"})
                 r=c.getresponse()
@@ -131,12 +232,14 @@ class GateHandler(BaseHandler):
             return self.reply(502)
 
 class UnixConnection(http.client.HTTPConnection):
-    def __init__(self,path):
-        super().__init__("localhost",timeout=95)
+    def __init__(self,path,server):
+        super().__init__("localhost",timeout=server.remaining(95))
         self.path=str(path)
+        self.server=server
     def connect(self):
         self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
-        self.sock.settimeout(self.timeout)
+        self.server.track(self.sock)
+        self.sock.settimeout(self.server.remaining(95))
         self.sock.connect(self.path)
 
 class LocalHandler(BaseHandler):
@@ -144,7 +247,7 @@ class LocalHandler(BaseHandler):
         try:
             raw,auth=bounded_request(self)
             body_policy(raw,self.server.task)
-            c=UnixConnection(self.server.socket_path)
+            c=UnixConnection(self.server.socket_path,self.server)
             try:
                 c.request("POST",PATH,body=raw,headers={"Authorization":auth,"Content-Type":"application/json","Accept":"text/event-stream"})
                 r=c.getresponse()
@@ -153,6 +256,9 @@ class LocalHandler(BaseHandler):
                 return self.reply(r.status,data,r.getheader("Content-Type","application/json"))
             finally:c.close()
         except (OSError,http.client.HTTPException,ValueError,UnicodeError): return self.reply(502)
+
+class LocalGate(DeadlineServer,socketserver.TCPServer):
+    pass
 
 def host(args):
     p=Path(args.socket)
@@ -176,9 +282,8 @@ def host(args):
                 f.write(json.dumps({"task_id":args.task,"stage":stage,
                     "attempts":int(server.attempted),"http_status":status,"response_bytes":size})+"\n")
         server.audit_line=record
-        server.timeout=1
-        deadline=time.monotonic()+160
-        while time.monotonic()<deadline:
+        while time.monotonic()<server.deadline:
+            server.timeout=min(1,max(0,server.deadline-time.monotonic()))
             server.handle_request()
     return 0
 
@@ -197,7 +302,7 @@ def container(args):
         raise ValueError("container root must be read-only")
     key=read_key(args.key_file)
     os.environ.clear();os.environ["NYRA_LOCAL_WORKER_KEY"]=key
-    with socketserver.TCPServer(("127.0.0.1",PORT),LocalHandler) as server:
+    with LocalGate(("127.0.0.1",PORT),LocalHandler) as server:
         server.task=args.task
         server.socket_path=Path(args.socket)
         t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
@@ -207,7 +312,7 @@ def container(args):
             report=worker_runner.run(dest,args.task,Path("/opt/nyra/opencode"),args.sha256,WORKER_UID,True)
             print(json.dumps(report,sort_keys=True))
             return int(report["status"]!="structured_findings_validated")
-        finally:server.shutdown()
+        finally:server.stop_and_reap(t)
 
 def main():
     p=argparse.ArgumentParser()

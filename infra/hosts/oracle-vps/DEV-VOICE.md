@@ -10,3 +10,7 @@ Only owner-approved synthetic audio. Existing gateway + worker untouched. This o
 Sources: https://github.com/remsky/Kokoro-FastAPI/releases/tag/v0.11.0 ; https://github.com/BerriAI/litellm/blob/v1.115.1/litellm/llms/openai/openai.py ; https://github.com/BerriAI/litellm/blob/v1.115.1/litellm/proxy/auth/route_checks.py ; https://huggingface.co/hexgrad/Kokoro-82M
 
 Oracle candidate uses prevalidated owner-local FFmpeg 9.1, no Ubuntu apt package (unpatched noble universe version). Add owner-local ffmpeg bin directory to Nerve runtime PATH. The upstream eSpeak dependency extracts a native library in /tmp, so only the isolated non-root container /tmp tmpfs permits execution, no host mounts; application temp_files remains noexec. DOWNLOAD_MODEL=false, fixed CPU thread budget, no writable persistent Kokoro volumes.
+
+## Exact Nerve vendor sources
+
+The repository-root `vendor/nerve/` directory contains the ordered source patches. See `infra/hosts/oracle-vps/vendor/nerve-patches.json` for pinned upstream commit and SHA256; verify every byte and `git apply --check` before applying each in sequence on an isolated upstream checkout. The fourth native guard patch is opt-in only (`NYRA_NATIVE_PILOT=1`); it does not alter local-only default voice behavior. Never apply the vendor patches directly to Project-Nyra.

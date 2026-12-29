@@ -6,9 +6,9 @@ import dev_free_gateway as free
 from free_guard import ALIAS
 CONFIG=".env.dev-voice-free-config.local"
 def build_combined_config(base,voice_key,free_env,nexus_loopback=False):
-    if voice_key in {free_env.get("NYRA_FREE_GUARD_KEY","").removeprefix("sk-"),free_env.get("NYRA_DEV_OR_FREE_KEY","").removeprefix("sk-")}:
-        raise ValueError("Independent voice and free credentials required.")
     voice_cfg=voice.build_voice_config(base,voice_key)
+    if voice_key.removeprefix("sk-") in {free_env.get("NYRA_FREE_GUARD_KEY","").removeprefix("sk-"),free_env.get("NYRA_DEV_OR_FREE_KEY","").removeprefix("sk-")}:
+        raise ValueError("Independent voice and free credentials required.")
     free_cfg=free.build_free_config(base,free_env)
     free_models=[m for m in free_cfg["model_list"] if m["model_name"]==ALIAS]
     if len(free_models)!=1 or any(m["model_name"]==ALIAS for m in voice_cfg["model_list"]):

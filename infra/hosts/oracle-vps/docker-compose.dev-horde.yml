@@ -1,0 +1,52 @@
+# Optional explicit overlay only; requires reviewed combined DEV runtime and owner-only broker directory.
+services:
+  model-gateway:
+    environment:
+      NYRA_HORDE_GUARD_KEY: ${NYRA_HORDE_GUARD_KEY:?Independent private guard key}
+    volumes:
+      - type: bind
+        source: ${NYRA_HORDE_RENDERED_CONFIG:?Reviewed combined Horde config}
+        target: /app/nyra-dev-litellm.yaml
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/horde_policy.py
+        target: /app/horde_policy.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/horde_gateway_guard.py
+        target: /app/horde_gateway_guard.py
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [horde-private]
+  horde-guard:
+    image: ghcr.io/berriai/litellm@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
+    user: "1001:1001"
+    entrypoint: ["python","/app/horde_gateway_guard.py"]
+    command: []
+    environment:
+      NYRA_HORDE_GUARD_KEY: ${NYRA_HORDE_GUARD_KEY:?Independent private guard key}
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - type: bind
+        source: ./tools/horde_gateway_guard.py
+        target: /app/horde_gateway_guard.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${NYRA_HORDE_BROKER_DIR:?Owner-only short socket directory}
+        target: /run/nyra-horde-broker
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [horde-private]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: none}
+    mem_limit: 256m
+    cpus: 0.25
+networks:
+  horde-private: {internal: true}

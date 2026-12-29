@@ -1,0 +1,32 @@
+[Unit]
+Description=Nyra private native Codex fixed official CONNECT relay
+After=network-online.target
+[Service]
+Type=simple
+User=@OWNER_USER@
+Group=@OWNER_GROUP@
+Environment=HOME=@OWNER_HOME@
+Environment=NYRA_NATIVE_PILOT_DIR=@PILOT_DIR@
+WorkingDirectory=@PILOT_DIR@
+ExecStartPre=/usr/bin/python3 -B @PILOT_DIR@/boot/clean-socket.py proxy/auth.sock
+ExecStart=/usr/bin/python3 -B @PILOT_DIR@/codex-usage-proxy.py
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=@PILOT_DIR@/proxy
+MemoryMax=96M
+TasksMax=32
+CPUQuota=50%
+Restart=on-failure
+RestartSec=10
+StandardOutput=null
+StandardError=null
+[Install]
+WantedBy=multi-user.target

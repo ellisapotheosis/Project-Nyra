@@ -18,8 +18,8 @@ def verify():
             raise ValueError('Missing or nonregular approved artifact: '+name)
         if size is not None and f.stat().st_size!=size:
             raise ValueError('Size mismatch: '+name)
-        verification=asset_verify.verify_asset(f,digest,size)
-        result[name]={'bytes':f.stat().st_size,'sha256':digest,'verification':verification}
+        verification,verified=asset_verify.verify_asset(f,digest,size)
+        result[name]={'bytes':verified['size'],'sha256':digest,'verification':verification}
     return result
 def main():
     os.umask(0o077)

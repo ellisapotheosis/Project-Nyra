@@ -27,6 +27,13 @@ class CombinedTests(unittest.TestCase):
 
     def test_cannot_reuse_voice_key(self):
         with self.assertRaises(ValueError):build_combined_config(BASE,"v"*64,FREE)
+    def test_reject_voice_free_key_reuse_in_both_prefix_forms(self):
+        for field in ("NYRA_FREE_GUARD_KEY", "NYRA_DEV_OR_FREE_KEY"):
+            raw = FREE[field]
+            for key in (raw, raw.removeprefix("sk-")):
+                with self.subTest(field=field, prefixed=key.startswith("sk-")), self.assertRaises(ValueError):
+                    build_combined_config(BASE,key,FREE)
+
     def test_socket_connection_no_direct_fallback(self):
         with patch("free_guard.socket.socket") as sock:
             sock.return_value.connect.side_effect=OSError("absent")

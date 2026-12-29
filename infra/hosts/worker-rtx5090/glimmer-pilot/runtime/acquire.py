@@ -65,11 +65,25 @@ def main():
             raise SystemExit("transfer failed; retained partial, code "+str(proc.returncode))
         if size and part.stat().st_size!=size:
             raise SystemExit("Size mismatch; retained partial")
-        if expected: asset_verify.hash_file(part,expected)
         if not expected and part.stat().st_size>1_000_000:
             raise SystemExit("Unexpected policy file size")
+        # Rename changes ctime. Hash the final inode/path, not the partial's
+        # old fingerprint. A failed hash never becomes an accepted receipt.
+        original=asset_verify.fingerprint(part)
+        if dest.exists() or dest.is_symlink():raise SystemExit("Destination appeared during acquisition")
         os.rename(part,dest)
-        if expected: asset_verify.record_verified(dest,expected)
-        print("verified",name,dest.stat().st_size,"sha256" if expected else "pinned source",flush=True)
+        try:
+            if expected:
+                _,verified=asset_verify.verify_asset(dest,expected,size)
+                final_size=verified['size']
+            else: final_size=asset_verify.fingerprint(dest)['size']
+        except (OSError,ValueError):
+            # Retain the failed transfer under its partial name only when
+            # it is still the exact promoted inode and the name is vacant.
+            current=asset_verify.fingerprint(dest)
+            if (current['dev'],current['inode'])==(original['dev'],original['inode']) and not part.exists() and not part.is_symlink():
+                os.rename(dest,part)
+            raise
+        print("verified",name,final_size,"sha256" if expected else "pinned source",flush=True)
     print("ACQUISITION_COMPLETE; no model loaded",flush=True)
 if __name__=="__main__": main()
