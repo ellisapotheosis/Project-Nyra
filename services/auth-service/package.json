@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "tsc && jest --runInBand",
-    "test:watch": "tsc && jest --watch",
+    "test:watch": "jest --watchAll --runInBand --globalSetup ./jest-watch-compile.cjs",
     "test:coverage": "tsc && jest --runInBand --coverage",
     "lint": "tsc --noEmit --noCheck --moduleResolution node16 --module Node16",
     "typecheck": "tsc --noEmit"

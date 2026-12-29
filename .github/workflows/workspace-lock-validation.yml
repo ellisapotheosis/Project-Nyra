@@ -39,7 +39,7 @@ jobs:
         run: pnpm --filter ratehunter-api --fail-if-no-match run test
       - name: Auth service test and coverage
         timeout-minutes: 5
-        run: pnpm --filter @nyra/auth-service --fail-if-no-match run test
+        run: pnpm --filter @nyra/auth-service --fail-if-no-match run test:coverage
       - name: WebSocket client test and coverage
         timeout-minutes: 5
-        run: pnpm --filter @project-nyra/websocket-client --fail-if-no-match run test
+        run: pnpm --filter @project-nyra/websocket-client --fail-if-no-match run test --coverage --runInBand

@@ -37,6 +37,10 @@ export class WebSocketClient extends EventEmitter {
   async connect(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
+        if (this.reconnectTimer) {
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = null;
+        }
         // Build URL with token
         let wsUrl = this.url;
         if (this.options.token) {
@@ -45,9 +49,14 @@ export class WebSocketClient extends EventEmitter {
           wsUrl = url.toString();
         }
 
-        this.ws = new WebSocket(wsUrl);
+        const ws = new WebSocket(wsUrl);
+        this.ws = ws;
 
-        this.ws.onopen = () => {
+        ws.onopen = () => {
+          if (this.ws !== ws) {
+            reject(new Error('WebSocket connection was replaced'));
+            return;
+          }
           this.log('Connected to WebSocket');
           this.reconnectAttempts = 0;
           this.startHeartbeat();
@@ -55,22 +64,25 @@ export class WebSocketClient extends EventEmitter {
           resolve();
         };
 
-        this.ws.onmessage = (event) => {
-          this.handleMessage(event.data);
+        ws.onmessage = (event) => {
+          if (this.ws === ws) this.handleMessage(event.data);
         };
 
-        this.ws.onerror = (error) => {
+        ws.onerror = (error) => {
+          reject(error);
+          if (this.ws !== ws) return;
           this.log('WebSocket error:', error);
           this.emit('error', new Error('WebSocket error'));
-          reject(error);
         };
 
-        this.ws.onclose = (event) => {
+        ws.onclose = (event) => {
+          reject(new Error('WebSocket closed before connection opened'));
+          if (this.ws !== ws) return;
+          this.ws = null;
           this.log('WebSocket closed:', event.code, event.reason);
           this.stopHeartbeat();
           this.sessionId = null;
           this.connectionInfo = null;
-          reject(new Error('WebSocket closed before connection opened'));
           this.emit('connection', false);
           this.handleDisconnect();
         };
@@ -126,6 +138,7 @@ export class WebSocketClient extends EventEmitter {
       this.log(`Reconnecting... (attempt ${this.reconnectAttempts})`);
 
       this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = null;
         this.connect().catch((error) => {
           this.log('Reconnection failed:', error);
         });
@@ -197,16 +210,19 @@ export class WebSocketClient extends EventEmitter {
   }
 
   disconnect() {
-    if (this.ws) {
-      this.options.reconnect = false; // Prevent auto-reconnect
-      this.stopHeartbeat();
-      if (this.reconnectTimer) {
-        clearTimeout(this.reconnectTimer);
-      }
-      this.ws.close(1000, 'Client disconnecting');
-      this.ws = null;
-      this.sessionId = null;
-      this.connectionInfo = null;
+    this.options.reconnect = false; // Prevent auto-reconnect
+    this.stopHeartbeat();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    const ws = this.ws;
+    this.ws = null;
+    this.sessionId = null;
+    this.connectionInfo = null;
+    if (ws) {
+      ws.close(1000, 'Client disconnecting');
+      this.emit('connection', false);
     }
   }
 

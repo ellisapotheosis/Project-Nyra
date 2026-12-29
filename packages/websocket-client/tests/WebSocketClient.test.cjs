@@ -197,6 +197,60 @@ describe("WebSocketClient (offline transport)", () => {
     await Promise.resolve();
   });
 
+  test("manual disconnect clears state immediately and delayed events cannot alter a replacement socket", async () => {
+    const events = jest.fn();
+    client.onConnection(events);
+    await open();
+    const old = socket();
+    const handshake = (target, id) => target.receive(JSON.stringify({
+      type: "connection", sessionId: id, payload: { sessionId: id },
+    }));
+    handshake(old, "old");
+    old.close = jest.fn(() => { old.readyState = 2; });
+    client.disconnect();
+    expect(client.getSessionId()).toBeNull();
+    expect(client.getConnectionInfo()).toBeNull();
+    expect(events).toHaveBeenLastCalledWith(false);
+
+    await open();
+    const current = socket();
+    handshake(current, "current");
+    const staleError = jest.fn();
+    client.onError(staleError);
+    old.receive(JSON.stringify({ type: "connection", sessionId: "stale", payload: {} }));
+    old.fail();
+    old.onclose({ code: 1000, reason: "delayed close" });
+    expect(client.getSessionId()).toBe("current");
+    expect(client.getConnectionInfo()).toEqual({ sessionId: "current" });
+    expect(events).toHaveBeenLastCalledWith(true);
+    expect(staleError).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1000);
+    expect(current.send).toHaveBeenCalledWith('{"type":"ping"}');
+  });
+
+  test("transport close clears populated session independently of manual disconnect", async () => {
+    await open();
+    socket().receive(JSON.stringify({
+      type: "connection", sessionId: "closed", payload: { sessionId: "closed" },
+    }));
+    socket().close();
+    expect(client.getSessionId()).toBeNull();
+    expect(client.getConnectionInfo()).toBeNull();
+  });
+
+  test("disabled reconnect emits no reconnect failure even with a zero attempt limit", async () => {
+    client = new WebSocketClient("ws://example.invalid/socket", {
+      reconnect: false, maxReconnectAttempts: 0,
+    });
+    const error = jest.fn();
+    client.onError(error);
+    await open();
+    socket().close();
+    jest.advanceTimersByTime(5000);
+    expect(error).not.toHaveBeenCalled();
+    expect(FakeSocket.instances).toHaveLength(1);
+  });
+
   test("cancels a scheduled retry when disconnected", async () => {
     await open();
     socket().close();

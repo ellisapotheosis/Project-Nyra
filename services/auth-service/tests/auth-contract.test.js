@@ -28,6 +28,9 @@ describe("user schema contract", () => {
       "guest",
     ]);
   });
+  test("respects an explicitly empty roles list", () => {
+    expect([...new User({ ...fixture, roles: [] }).roles]).toEqual([]);
+  });
   test("rejects a missing required email", async () => {
     await expect(
       new User({ firstName: "Synthetic", lastName: "User" }).validate()
