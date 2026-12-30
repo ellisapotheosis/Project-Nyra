@@ -1,0 +1,40 @@
+# Explicit opt-in relay only; joins existing, verified DEV gateway networks.
+# It neither starts nor reconfigures the gateway, DB or Oracle Kokoro.
+name: nyra-worker-voice-relay
+services:
+  nyra-worker-voice-relay:
+    image: ghcr.io/berriai/litellm@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
+    platform: linux/arm64
+    pull_policy: never
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.25
+    logging: {driver: none}
+    entrypoint: ["python", "-B", "/app/voice-relay.py"]
+    command: []
+    environment:
+      WORKER_VOICE_HOST: ${WORKER_VOICE_HOST:?Set verified worker tailnet DNS name}
+      WORKER_VOICE_KEY: ${WORKER_VOICE_KEY:?Set dedicated worker speech key}
+      ORACLE_VOICE_KEY: ${ORACLE_VOICE_KEY:?Set existing route-specific Oracle speech key}
+    volumes:
+      - type: bind
+        source: ./tools/worker_voice_relay.py
+        target: /app/voice-relay.py
+        read_only: true
+        bind: {create_host_path: false}
+    networks:
+      voice-private:
+        aliases: [nyra-worker-voice-relay]
+      gateway-egress: {}
+networks:
+  voice-private:
+    external: true
+    name: nyra-aio-dev-gateway_voice-private
+  gateway-egress:
+    external: true
+    name: nyra-aio-dev-gateway_gateway-egress

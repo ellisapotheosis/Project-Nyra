@@ -34,3 +34,7 @@ Offline tests:
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_kokoro_cpu_trial
 
 Eight deterministic tests; no Docker, actual benchmark, download, GPU or provider call executed. Existing Oracle TTS ~5.97 s single synthetic MP3 result is not end-to-end voice time. For fair host comparison later rerun exact same fixture/API settings with owner-approved Oracle synthetic test. No invented speedup.
+
+## Standing speech candidate (separate opt-in)
+
+See [worker CPU speech and Oracle fallback](../../oracle-vps/DEV-WORKER-VOICE.md) for the source reproduction of the later owner-approved private pilot. The one-shot trial above remains independent; do not start duplicate services.

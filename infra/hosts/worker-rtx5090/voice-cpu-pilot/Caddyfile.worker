@@ -1,0 +1,22 @@
+{
+ admin off
+ auto_https off
+}
+:8080 {
+ @speech {
+  method POST
+  path /v1/audio/speech
+ }
+ handle @speech {
+  request_body {
+   max_size 32KB
+  }
+  reverse_proxy nyra-worker-cpu-voice:8880
+ }
+ handle /health {
+  reverse_proxy nyra-worker-cpu-voice:8880
+ }
+ handle {
+  respond 404
+ }
+}

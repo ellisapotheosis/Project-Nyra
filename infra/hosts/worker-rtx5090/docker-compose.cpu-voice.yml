@@ -1,0 +1,63 @@
+# Explicit opt-in only; never include in default worker launch.
+name: nyra-worker-cpu-voice
+services:
+  nyra-worker-cpu-voice:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu@sha256:152d704bd90d0e9ad72209be4b5cf777e95b80357b63e04afe695c1a2d62a1cf
+    platform: linux/amd64
+    pull_policy: never
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    pids_limit: 256
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=128m
+      - /app/api/temp_files:rw,noexec,nosuid,nodev,uid=1000,gid=1000,mode=0700,size=64m
+    entrypoint: ["python", "-m", "uvicorn", "api.src.main:app", "--host", "0.0.0.0", "--port", "8880", "--log-level", "warning"]
+    command: []
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      API_KEYS: '["${NYRA_WORKER_VOICE_KEY:?Configure protected worker speech key}"]'
+      HOME: /tmp
+      DOWNLOAD_MODEL: "false"
+      USE_GPU: "false"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      API_LOG_LEVEL: WARNING
+      ENABLE_WEBSOCKET_TTS: "false"
+      ENABLE_VOICE_TAGS: "false"
+      ENABLE_DEBUG_ENDPOINTS: "false"
+      ALLOW_DEV_UNLOAD: "false"
+      ENABLE_INNO_TUNER: "false"
+    networks: [voice-private]
+    mem_limit: 2g
+    cpus: 1.0
+    logging: {driver: none}
+  voice-edge:
+    image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    platform: linux/amd64
+    pull_policy: never
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.25
+    tmpfs:
+      - /config:rw,nosuid,nodev,uid=1000,gid=1000
+      - /data:rw,nosuid,nodev,uid=1000,gid=1000
+    volumes:
+      - type: bind
+        source: ./voice-cpu-pilot/Caddyfile.worker
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: {create_host_path: false}
+    ports: ["127.0.0.1:21437:8080"]
+    networks: [voice-private, edge]
+    logging: {driver: none}
+    depends_on: [nyra-worker-cpu-voice]
+networks:
+  voice-private: {internal: true}
+  edge: {}
