@@ -45,7 +45,18 @@ export function SiteHeader() {
   useEffect(() => {
     if (menu.current) menu.current.open = false;
   }, [pathname]);
-  const active = (href: string) => pathname === href;
+  const currentPath = pathname === null ? null : pathname.replace(/\/+$/, "") || "/";
+  const closestRoute = (links: NavLink[]) =>
+    links
+      .filter(({ href, external }) =>
+        !external &&
+        (currentPath === href || (href !== "/" && currentPath?.startsWith(href + "/")))
+      )
+      .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const primaryRoute = closestRoute(quickLinks);
+  const toolsRoute = closestRoute(groups.flatMap(({ links }) => links));
+  const current = (href: string, route: string | undefined) =>
+    route === href ? (currentPath === href ? "page" : "location") : undefined;
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-[60] focus:rounded-md focus:bg-background focus:px-4 focus:py-3 focus:text-foreground focus:ring-2 focus:ring-primary">Skip to main content</a>
@@ -59,7 +70,7 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Primary workspace navigation" className="hidden items-center gap-1 lg:flex">
           {quickLinks.map(({ href, label }) => (
-            <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={cn(buttonVariants({ variant: active(href) ? "secondary" : "ghost", size: "sm" }), "rounded-lg")}>{label}</Link>
+            <Link key={href} href={href} aria-current={current(href, primaryRoute)} className={cn(buttonVariants({ variant: current(href, primaryRoute) ? "secondary" : "ghost", size: "sm" }), "rounded-lg")}>{label}</Link>
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -81,9 +92,9 @@ export function SiteHeader() {
                       {links.map(({ href, label, external }) => (
                         <li key={href}>
                           <Link href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
-                            aria-current={!external && active(href) ? "page" : undefined}
+                            aria-current={!external ? current(href, toolsRoute) : undefined}
                             onClick={() => { if (menu.current) menu.current.open = false; }}
-                            className={cn("flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", !external && active(href) && "bg-muted font-semibold")}>
+                            className={cn("flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", !external && current(href, toolsRoute) && "bg-muted font-semibold")}>
                             <span>{label}</span>{external && <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
                           </Link>
                         </li>
