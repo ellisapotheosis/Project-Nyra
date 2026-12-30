@@ -3,21 +3,37 @@ name: Claude Code Review
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+  workflow_dispatch:
+    inputs:
+      approve_additional_spend:
+        description: Explicitly approve additional Anthropic API spend for this review
+        required: true
+        type: boolean
+        default: false
+      pr_number:
+        description: Pull request number to review
+        required: true
+        type: number
+
+permissions:
+  contents: read
 
 jobs:
   claude-review:
-    # Optional: Filter by PR author
-    # if: |
-    #   github.event.pull_request.user.login == 'external-contributor' ||
-    #   github.event.pull_request.user.login == 'new-developer' ||
-    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record zero-spend review policy
+        run: |
+          echo "Automatic AI review is disabled. No inference was requested by this check." >> "$GITHUB_STEP_SUMMARY"
+          echo "Deterministic CI and normal merge protections remain authoritative." >> "$GITHUB_STEP_SUMMARY"
 
+  claude-review-manual:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'ellisapotheosis' &&
+      github.triggering_actor == 'ellisapotheosis' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.approve_additional_spend == true
     runs-on: ubuntu-latest
     continue-on-error: true
     permissions:
@@ -25,28 +41,24 @@ jobs:
       pull-requests: read
       issues: read
       id-token: write
-
     steps:
+      - name: Validate selected pull request
+        id: pr
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
+          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
-
-      - name: Run Claude Code Review
+          persist-credentials: false
+      - name: Run explicitly approved Claude Code Review
         id: claude-review
-        continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
           plugins: "code-review@claude-code-plugins"
-          prompt: "/code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.claude.com/docs/en/cli-reference for available options
-
-      - name: Record non-blocking Claude review failure
-        if: steps.claude-review.outcome != 'success'
-        run: |
-          echo "Claude review could not complete; leaving this check non-blocking." >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Observed outcome: ${{ steps.claude-review.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          prompt: "/code-review:code-review ${{ github.repository }}/pull/${{ steps.pr.outputs.number }}"
