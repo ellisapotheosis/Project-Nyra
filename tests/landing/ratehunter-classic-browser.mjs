@@ -99,9 +99,9 @@ try {
         assert.doesNotMatch(text, unsupported, "Unverified claim after rendering");
         await expect(page.locator("form")).toHaveCount(0);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), "Page overflow");
-        const learnMore = page.getByRole("link", { name: "Learn More", exact: true });
-        await learnMore.focus();
-        await expect(learnMore).toBeFocused();
+        const exploreLoanOptions = page.getByRole("link", { name: "Explore loan options", exact: true });
+        await exploreLoanOptions.focus();
+        await expect(exploreLoanOptions).toBeFocused();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(origin + "/#services");
         if (javaScriptEnabled) {

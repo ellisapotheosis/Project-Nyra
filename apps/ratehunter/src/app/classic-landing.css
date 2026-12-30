@@ -108,12 +108,16 @@
 .rh-footer-brand p { margin-top: 1rem; max-width: 27ch; font-size: .88rem; }
 .rh-classic .rh-footer h2 { font-size: .95rem; letter-spacing: 0; margin-bottom: 12px; }
 .rh-footer ul { list-style: none; }
-.rh-footer li a { display: inline-block; min-height: 36px; padding: 5px 0; font-size: .9rem; color: var(--rh-muted); }
+.rh-footer li a { display: inline-flex; align-items: center; min-height: 44px; padding: 5px 0; font-size: .9rem; color: var(--rh-muted); }
 .rh-footer li a:hover { color: var(--rh-gold); text-decoration: underline; }
 .rh-footer-legal { border-top: 1px solid var(--rh-border); margin-top: 2.5rem; padding-top: 1.2rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; font-size: .78rem; }
 @media (max-width: 900px) {
-  .rh-nav-wrap { flex-wrap: wrap; gap: .65rem; }
-  .rh-navigation { order: 3; flex: 1 0 100%; justify-content: center; gap: clamp(.6rem,4vw,2rem); border-top: 1px solid var(--rh-border); }
+  /* Keep the visible mobile navigation in DOM/keyboard order. The Consult
+     link duplicates Contact and the hero CTA, so hide only that duplicate. */
+  .rh-nav-wrap { display: grid; grid-template-columns: minmax(0,1fr); gap: .65rem; }
+  .rh-brand { justify-self: center; }
+  .rh-header-cta { display: none; }
+  .rh-navigation { justify-content: center; gap: clamp(.6rem,4vw,2rem); border-top: 1px solid var(--rh-border); }
   .rh-hero-grid { gap: 2.4rem; }
   .rh-topics li { padding: 22px 15px; gap: 12px; }
   .rh-services { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -139,10 +143,10 @@
   .rh-steps { grid-template-columns: 1fr; gap: 12px; }
   .rh-steps li { display: grid; grid-template-columns: 48px 1fr; align-items: start; gap: 0 12px; padding-top: 15px; }
   .rh-step-number { grid-row: span 2; margin: 0; }
+  .rh-footer-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 380px) {
   .rh-actions { display: grid; }
-  .rh-footer-grid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rh-classic *, .rh-classic *::before,.rh-classic *::after { transition: none; animation: none; scroll-behavior: auto; }

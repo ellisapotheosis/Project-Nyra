@@ -75,7 +75,7 @@ export default function Home() {
               <p className="rh-hero-subtitle">Explore mortgage options with your goals in mind.</p>
               <div className="rh-actions">
                 <a href="#quote" className="rh-button rh-button-gold">Discuss Your Loan <ArrowRight size={19} aria-hidden="true" /></a>
-                <a href="#services" className="rh-button rh-button-outline">Learn More</a>
+                <a href="#services" className="rh-button rh-button-outline">Explore loan options</a>
               </div>
             </div>
             <figure className="rh-advisor">
@@ -187,7 +187,7 @@ export default function Home() {
               <img src="/ratehunter-footer-logo.png" alt="" width="420" height="100" />
               <p>Explore mortgage options for purchase, refinance, and home equity.</p>
             </div>
-            <div><h2>Explore</h2><ul><li><Link href="/programs">Loan Programs</Link></li><li><Link href="/blog">Blog</Link></li><li><a href="#first-call">First call checklist</a></li></ul></div>
+            <div><h2>Resources</h2><ul><li><Link href="/programs">Loan Programs</Link></li><li><Link href="/blog">Blog</Link></li><li><a href="#first-call">First call checklist</a></li></ul></div>
             <div><h2>Contact</h2><ul><li><a href={contact.phoneHref}>{contact.phone}</a></li><li><a href={contact.emailHref}>{contact.email}</a></li></ul></div>
             <div><h2>Social</h2><ul><li><a href="https://linkedin.com/in/ellisandersen">LinkedIn</a></li><li><a href="https://instagram.com/ellisapotheosis">Instagram</a></li></ul></div>
           </div>

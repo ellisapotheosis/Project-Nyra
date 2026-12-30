@@ -119,7 +119,7 @@ export function CinematicAnimatic() {
           <noscript><p>Enable JavaScript to switch the examples, or read the walkthrough below.</p></noscript>
         </div>
         {chapters.map((chapter, index) => (
-          <article id={chapter.id} key={chapter.id} ref={node => { chapterRefs.current[index] = node; }}
+          <article id={chapter.id} tabIndex={-1} key={chapter.id} ref={node => { chapterRefs.current[index] = node; }}
             aria-labelledby={chapter.id + "-title"} className={styles.chapter}>
             <div className={styles.mobileFrame} aria-hidden="true" style={{backgroundImage:`url(/cinematic/canon/${chapter.art})`}} />
             <p className={styles.eyebrow}>{chapter.eyebrow}</p>

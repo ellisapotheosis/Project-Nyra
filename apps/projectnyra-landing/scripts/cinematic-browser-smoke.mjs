@@ -37,6 +37,12 @@ try{
     if(process.env.NYRA_SCREENSHOT_DIR&&javaScriptEnabled)await page.screenshot({path:resolve(process.env.NYRA_SCREENSHOT_DIR,`nyra-cinematic-hero-${width}.png`)});
     const layout=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);
     assert.ok(layout[0]<=layout[1]+1,"Horizontal overflow");
+    // Keyboard fragment navigation works without hydration and preserves native URL/history.
+    await page.locator('nav[aria-label="Cinematic chapters"] a[href="#govern"]').press("Enter");
+    await page.waitForFunction(()=>location.hash==="#govern" && document.activeElement?.id==="govern");
+    assert.ok(await page.locator("#govern").evaluate(el=>el.matches(":focus-visible")&&getComputedStyle(el).outlineStyle!=="none"));
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("href")),"#command");
     if(javaScriptEnabled){
       await page.locator("#govern").scrollIntoViewIfNeeded();
       // Align to chapter anchor, not merely partial visibility.

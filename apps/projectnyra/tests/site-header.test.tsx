@@ -1,8 +1,54 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { SiteHeader } from "@/components/site-header";
 
-jest.mock("@/components/theme-switcher", () => ({ ThemeSwitcher: () => <button>Theme</button> }));
+let mockPathname: string | null = "/";
+jest.mock("next/navigation", () => ({usePathname: () => mockPathname}));
+jest.mock("@/components/theme-switcher", () => ({ThemeSwitcher: () => <button>Theme</button>}));
+
+function navLinks(path: string | null) {
+  mockPathname = path;
+  const {container} = render(<SiteHeader />);
+  const details = container.querySelector("details")!;
+  details.open = true;
+  return {
+    primary: within(screen.getByRole("navigation", {name: "Primary workspace navigation"})),
+    tools: within(screen.getByRole("navigation", {name: "All workspace tools"})),
+  };
+}
+
+test("lead detail retains its parent location without marking home current", () => {
+  const {primary, tools} = navLinks("/leads/test-id");
+  expect(primary.getByRole("link", {name:"Leads"})).toHaveAttribute("aria-current", "location");
+  expect(tools.getByRole("link", {name:"Leads"})).toHaveAttribute("aria-current", "location");
+  expect(tools.getByRole("link", {name:"Workspace home"})).not.toHaveAttribute("aria-current");
+});
+
+test("campaign builder detail marks most-specific tools entry and primary campaigns location", () => {
+  const {primary, tools} = navLinks("/campaigns/builder/test-id");
+  expect(primary.getByRole("link", {name:"Campaigns"})).toHaveAttribute("aria-current", "location");
+  expect(tools.getByRole("link", {name:"Campaign builder"})).toHaveAttribute("aria-current", "location");
+  expect(tools.getByRole("link", {name:"Campaigns"})).not.toHaveAttribute("aria-current");
+});
+
+test("exact navigation uses page semantics and segment collisions are excluded", () => {
+  const {primary, tools} = navLinks("/leads-extra");
+  expect(primary.getByRole("link", {name:"Leads"})).not.toHaveAttribute("aria-current");
+  expect(tools.getByRole("link", {name:"Leads"})).not.toHaveAttribute("aria-current");
+});
+test("exact link is identified as the current page", () => {
+  const {primary, tools} = navLinks("/leads");
+  expect(primary.getByRole("link", {name:"Leads"})).toHaveAttribute("aria-current", "page");
+  expect(tools.getByRole("link", {name:"Leads"})).toHaveAttribute("aria-current", "page");
+});
+test("trailing slash normalizes to the exact route", () => {
+  const {primary} = navLinks("/leads/");
+  expect(primary.getByRole("link", {name:"Leads"})).toHaveAttribute("aria-current", "page");
+});
+test("unavailable pathname does not mark workspace home current", () => {
+  const {tools} = navLinks(null);
+  expect(tools.getByRole("link", {name:"Workspace home"})).not.toHaveAttribute("aria-current");
+});
 
 test("a single compact menu exposes grouped navigation and distinct Nexus and LiteLLM links", () => {
   render(<SiteHeader />);
