@@ -45,4 +45,26 @@ describe("synthetic quote preview arithmetic", () => {
     expect(screen.queryByText("NaN%")).not.toBeInTheDocument();
     expect(screen.getByRole("button")).toBeDisabled();
   });
+  it.each(["monthly_gross_income", "monthly_debt_payments", "annual_property_tax",
+    "annual_home_insurance", "monthly_hoa", "property_value", "loan_amount"])(
+    "accepts cents without a native step mismatch for %s", (name) => {
+      const onSubmit = jest.fn();
+      const { container } = render(<QuoteRequestForm onSubmit={onSubmit} />);
+      const input = container.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+      fireEvent.change(input, { target: { value: "8000.25" } });
+      expect(input).toHaveAttribute("step", "0.01");
+      expect(input).toHaveAttribute("min", "0");
+      expect(input.validity.stepMismatch).toBe(false);
+      fireEvent.click(screen.getByRole("button"));
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ [name]: 8000.25 }));
+    },
+  );
+  it("does not submit amounts with fractional cents", () => {
+    const onSubmit = jest.fn();
+    const { container } = render(<QuoteRequestForm onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("Monthly Gross Income"), { target: { value: "8000.251" } });
+    expect(screen.getByRole("button")).toBeDisabled();
+    fireEvent.submit(container.querySelector("form")!);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

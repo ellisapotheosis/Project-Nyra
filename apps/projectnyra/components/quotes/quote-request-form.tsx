@@ -49,7 +49,19 @@ export function QuoteRequestForm({
 
   // These are illustrative ratios, not eligibility decisions. Never display
   // non-finite results or turn missing inputs into a valid zero.
+  // A fixed zero-based cent step works before blur as well as after it.
+  // Match that native constraint in the preview and submit guard.
+  const currencyAmounts = [
+    formData.property_value, formData.loan_amount, formData.monthly_gross_income,
+    formData.monthly_debt_payments, formData.annual_property_tax,
+    formData.annual_home_insurance, formData.monthly_hoa,
+  ];
+  const validCentAmounts = currencyAmounts.every((amount) => {
+    const cents = Math.round(amount * 100);
+    return Number.isSafeInteger(cents) && amount === cents / 100;
+  });
   const valid =
+    validCentAmounts &&
     [formData.property_value, formData.loan_amount, formData.credit_score,
       formData.term_years, formData.monthly_gross_income].every(
       (value) => Number.isFinite(value) && value > 0,
@@ -103,6 +115,9 @@ export function QuoteRequestForm({
                 id="property_value"
                 name="property_value"
                 type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
                 value={displayInput(formData.property_value)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
@@ -123,6 +138,9 @@ export function QuoteRequestForm({
                 id="loan_amount"
                 name="loan_amount"
                 type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
                 value={displayInput(formData.loan_amount)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
@@ -191,6 +209,9 @@ export function QuoteRequestForm({
                 id="monthly_gross_income"
                 name="monthly_gross_income"
                 type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
                 value={displayInput(formData.monthly_gross_income)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
@@ -211,6 +232,9 @@ export function QuoteRequestForm({
                 id="monthly_debt_payments"
                 name="monthly_debt_payments"
                 type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
                 value={displayInput(formData.monthly_debt_payments)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
@@ -236,6 +260,9 @@ export function QuoteRequestForm({
               id="annual_property_tax"
               name="annual_property_tax"
               type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
               value={displayInput(formData.annual_property_tax)}
               onChange={handleChange}
               className="bg-slate-50/50 border-slate-200 focus:ring-blue-500"
@@ -253,6 +280,9 @@ export function QuoteRequestForm({
               id="annual_home_insurance"
               name="annual_home_insurance"
               type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
               value={displayInput(formData.annual_home_insurance)}
               onChange={handleChange}
               className="bg-slate-50/50 border-slate-200 focus:ring-blue-500"
@@ -270,6 +300,9 @@ export function QuoteRequestForm({
               id="monthly_hoa"
               name="monthly_hoa"
               type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
               value={displayInput(formData.monthly_hoa)}
               onChange={handleChange}
               className="bg-slate-50/50 border-slate-200 focus:ring-blue-500"
@@ -332,7 +365,7 @@ export function QuoteRequestForm({
 
       {(ltv === null || dti === null) && (
         <p role="status" className="text-sm text-slate-600">
-          Enter valid scenario inputs to calculate illustrative ratios.
+          Enter valid scenario inputs and currency amounts to the cent to calculate illustrative ratios.
         </p>
       )}
       <Button
