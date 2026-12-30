@@ -43,33 +43,57 @@ export function QuoteRequestForm({
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: name === "start_date" ? value : parseFloat(value) || 0,
+      [name]: name === "start_date" ? value : value.trim() === "" ? NaN : Number(value),
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit(formData as any);
-  };
+  // These are illustrative ratios, not eligibility decisions. Never display
+  // non-finite results or turn missing inputs into a valid zero.
+  // A fixed zero-based cent step works before blur as well as after it.
+  // Match that native constraint in the preview and submit guard.
+  const currencyAmounts = [
+    formData.property_value, formData.loan_amount, formData.monthly_gross_income,
+    formData.monthly_debt_payments, formData.annual_property_tax,
+    formData.annual_home_insurance, formData.monthly_hoa,
+  ];
+  const validCentAmounts = currencyAmounts.every((amount) => {
+    const cents = Math.round(amount * 100);
+    return Number.isSafeInteger(cents) && amount === cents / 100;
+  });
+  const valid =
+    validCentAmounts &&
+    [formData.property_value, formData.loan_amount, formData.credit_score,
+      formData.term_years, formData.monthly_gross_income].every(
+      (value) => Number.isFinite(value) && value > 0,
+    ) &&
+    [formData.annual_interest_rate, formData.annual_property_tax,
+      formData.annual_home_insurance, formData.monthly_hoa,
+      formData.monthly_debt_payments].every(
+      (value) => Number.isFinite(value) && value >= 0,
+    );
 
-  const ltv = (formData.loan_amount / formData.property_value) * 100;
-
-  // Calculate DTI (Debt-to-Income)
-  // Estimated monthly PI:
+  const ltvValue = (formData.loan_amount / formData.property_value) * 100;
+  const ltv = valid && Number.isFinite(ltvValue) ? ltvValue : null;
   const monthlyRate = formData.annual_interest_rate / 100 / 12;
   const numPayments = formData.term_years * 12;
-  const monthlyPI =
-    (formData.loan_amount *
-      (monthlyRate * Math.pow(1 + monthlyRate, numPayments))) /
-    (Math.pow(1 + monthlyRate, numPayments) - 1);
-  const monthlyTax = formData.annual_property_tax / 12;
-  const monthlyIns = formData.annual_home_insurance / 12;
-  const totalMonthlyHousing =
-    monthlyPI + monthlyTax + monthlyIns + formData.monthly_hoa;
-  const dti =
-    ((totalMonthlyHousing + formData.monthly_debt_payments) /
-      formData.monthly_gross_income) *
-    100;
+  const monthlyPI = monthlyRate === 0
+    ? formData.loan_amount / numPayments
+    : formData.loan_amount * monthlyRate /
+      -Math.expm1(-numPayments * Math.log1p(monthlyRate));
+  const totalMonthlyHousing = monthlyPI + formData.annual_property_tax / 12 +
+    formData.annual_home_insurance / 12 + formData.monthly_hoa;
+  const dtiValue = ((totalMonthlyHousing + formData.monthly_debt_payments) /
+    formData.monthly_gross_income) * 100;
+  const dti = valid && Number.isFinite(dtiValue) ? dtiValue : null;
+  const canSubmit = valid && ltv !== null && dti !== null && !isLoading;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+    onSubmit(formData);
+  };
+
+  const displayInput = (value: number) => Number.isFinite(value) ? value : "";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
@@ -91,7 +115,10 @@ export function QuoteRequestForm({
                 id="property_value"
                 name="property_value"
                 type="number"
-                value={formData.property_value}
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={displayInput(formData.property_value)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
               />
@@ -111,7 +138,10 @@ export function QuoteRequestForm({
                 id="loan_amount"
                 name="loan_amount"
                 type="number"
-                value={formData.loan_amount}
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={displayInput(formData.loan_amount)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
               />
@@ -131,7 +161,7 @@ export function QuoteRequestForm({
                 id="credit_score"
                 name="credit_score"
                 type="number"
-                value={formData.credit_score}
+                value={displayInput(formData.credit_score)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
               />
@@ -152,7 +182,7 @@ export function QuoteRequestForm({
                 name="annual_interest_rate"
                 type="number"
                 step="0.125"
-                value={formData.annual_interest_rate}
+                value={displayInput(formData.annual_interest_rate)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
               />
@@ -179,7 +209,10 @@ export function QuoteRequestForm({
                 id="monthly_gross_income"
                 name="monthly_gross_income"
                 type="number"
-                value={formData.monthly_gross_income}
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={displayInput(formData.monthly_gross_income)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
               />
@@ -199,7 +232,10 @@ export function QuoteRequestForm({
                 id="monthly_debt_payments"
                 name="monthly_debt_payments"
                 type="number"
-                value={formData.monthly_debt_payments}
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={displayInput(formData.monthly_debt_payments)}
                 onChange={handleChange}
                 className="pl-9 bg-slate-50/50 border-slate-200 focus:ring-blue-500"
               />
@@ -224,7 +260,10 @@ export function QuoteRequestForm({
               id="annual_property_tax"
               name="annual_property_tax"
               type="number"
-              value={formData.annual_property_tax}
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={displayInput(formData.annual_property_tax)}
               onChange={handleChange}
               className="bg-slate-50/50 border-slate-200 focus:ring-blue-500"
             />
@@ -241,7 +280,10 @@ export function QuoteRequestForm({
               id="annual_home_insurance"
               name="annual_home_insurance"
               type="number"
-              value={formData.annual_home_insurance}
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={displayInput(formData.annual_home_insurance)}
               onChange={handleChange}
               className="bg-slate-50/50 border-slate-200 focus:ring-blue-500"
             />
@@ -258,7 +300,10 @@ export function QuoteRequestForm({
               id="monthly_hoa"
               name="monthly_hoa"
               type="number"
-              value={formData.monthly_hoa}
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={displayInput(formData.monthly_hoa)}
               onChange={handleChange}
               className="bg-slate-50/50 border-slate-200 focus:ring-blue-500"
             />
@@ -270,7 +315,7 @@ export function QuoteRequestForm({
         <div className="flex items-center justify-between p-4 bg-blue-50 rounded-xl border border-blue-100">
           <div className="flex items-center space-x-3">
             <div
-              className={`h-10 w-10 rounded-full flex items-center justify-center ${ltv > 80 ? "bg-amber-100 text-amber-600" : "bg-green-100 text-green-600"}`}
+              className={`h-10 w-10 rounded-full flex items-center justify-center ${ltv === null ? "bg-slate-100 text-slate-500" : ltv > 80 ? "bg-amber-100 text-amber-600" : "bg-green-100 text-green-600"}`}
             >
               <Home className="h-5 w-5" />
             </div>
@@ -279,7 +324,7 @@ export function QuoteRequestForm({
                 LTV
               </p>
               <p className="text-xl font-bold text-blue-900">
-                {ltv.toFixed(1)}%
+                {ltv === null ? "Unavailable" : `${ltv.toFixed(1)}%`}
               </p>
             </div>
           </div>
@@ -288,7 +333,7 @@ export function QuoteRequestForm({
         <div className="flex items-center justify-between p-4 bg-indigo-50 rounded-xl border border-indigo-100">
           <div className="flex items-center space-x-3">
             <div
-              className={`h-10 w-10 rounded-full flex items-center justify-center ${dti > 43 ? "bg-red-100 text-red-600" : "bg-green-100 text-green-600"}`}
+              className={`h-10 w-10 rounded-full flex items-center justify-center ${dti === null ? "bg-slate-100 text-slate-500" : dti > 43 ? "bg-red-100 text-red-600" : "bg-green-100 text-green-600"}`}
             >
               <Calculator className="h-5 w-5" />
             </div>
@@ -297,31 +342,36 @@ export function QuoteRequestForm({
                 DTI
               </p>
               <p className="text-xl font-bold text-indigo-900">
-                {dti.toFixed(1)}%
+                {dti === null ? "Unavailable" : `${dti.toFixed(1)}%`}
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      {ltv > 97 && (
+      {ltv !== null && ltv > 97 && (
         <div className="flex items-center p-3 bg-red-50 text-red-700 rounded-lg border border-red-100 text-xs font-bold uppercase">
           <AlertCircle className="mr-2 h-4 w-4" />
           Critical LTV: Exceeds standard program maximums (97%)
         </div>
       )}
 
-      {dti > 50 && (
+      {dti !== null && dti > 50 && (
         <div className="flex items-center p-3 bg-red-50 text-red-700 rounded-lg border border-red-100 text-xs font-bold uppercase">
           <AlertCircle className="mr-2 h-4 w-4" />
           High DTI: Exceeds recommended 50% debt-to-income threshold
         </div>
       )}
 
+      {(ltv === null || dti === null) && (
+        <p role="status" className="text-sm text-slate-600">
+          Enter valid scenario inputs and currency amounts to the cent to calculate illustrative ratios.
+        </p>
+      )}
       <Button
         type="submit"
         className="w-full bg-blue-600 hover:bg-blue-700 py-8 text-xl font-black shadow-xl shadow-blue-200 transition-all active:scale-[0.98]"
-        disabled={isLoading}
+        disabled={!canSubmit}
       >
         {isLoading ? (
           <Loader2 className="mr-3 h-6 w-6 animate-spin" />
