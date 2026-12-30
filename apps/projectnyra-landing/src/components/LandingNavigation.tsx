@@ -16,6 +16,7 @@ export function LandingNavigation({ view }: { view: "classic" | "spatial" }) {
           <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
             <Link href="/" aria-current={view === "classic" ? "page" : undefined} className="view-link">Classic</Link>
             <Link href="/3d" aria-current={view === "spatial" ? "page" : undefined} className="view-link">Spatial</Link>
+            <Link href="/cinematic/" className="view-link">Cinematic</Link>
             <a href="https://app.projectnyra.com" className="view-link app-link">Broker workspace <ArrowUpRight size={14} aria-hidden="true" /></a>
           </div>
         </nav>

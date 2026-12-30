@@ -32,6 +32,9 @@ try{
     assert.equal(await page.locator("article[id]").count(),5);
     assert.equal(await page.getByRole("button",{name:"Enable 3D command deck"}).count(),0);
     assert.ok(!requests.some(url=>url.endsWith(".glb")));
+    assert.ok(requests.some(url=>url.endsWith("/canon/nyra-identity.webp")),"canonical image not loaded");
+    assert.equal(await page.getByText("FICTIONAL EXAMPLES",{exact:true}).count(),1);
+    if(process.env.NYRA_SCREENSHOT_DIR&&javaScriptEnabled)await page.screenshot({path:resolve(process.env.NYRA_SCREENSHOT_DIR,`nyra-cinematic-hero-${width}.png`)});
     const layout=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);
     assert.ok(layout[0]<=layout[1]+1,"Horizontal overflow");
     if(javaScriptEnabled){
@@ -56,6 +59,19 @@ try{
   const canvas=page.locator('div[class*="deckLayer"] canvas');
   assert.ok(await canvas.isVisible());
   const first=await canvas.screenshot();
+  await page.getByRole("button",{name:"Text",exact:true}).focus();
+  await page.getByRole("button",{name:"Text",exact:true}).press("Enter");
+  await page.getByText("Scenario comparison",{exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Text",exact:true}).getAttribute("aria-pressed"),"true");
+  await page.getByRole("button",{name:"Follow scroll again"}).click();
+  await canvas.scrollIntoViewIfNeeded();
+  const bounds=await canvas.boundingBox();
+  await page.mouse.move(bounds.x+bounds.width*.14,bounds.y+bounds.height*.27);
+  await page.waitForTimeout(350);
+  const pointerFrame=await canvas.screenshot();
+  assert.notDeepEqual(first,pointerFrame,"Pointer/selection must update the rendered geometry");
+  await page.mouse.move(4,4);
+  await page.waitForTimeout(150);
   if(process.env.NYRA_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.NYRA_SCREENSHOT_DIR,"cinematic-environment-awaken.png")});
   await page.evaluate(()=>document.querySelector("#govern").scrollIntoView({block:"start",behavior:"instant"}));
   await page.waitForFunction(()=>document.querySelector('a[href="#govern"][aria-current="step"]'));
@@ -66,7 +82,7 @@ try{
   await page.getByRole("button",{name:"Return to storyboard"}).click();
   assert.equal(await canvas.count(),0);
   assert.deepEqual(errors,[]);
-  console.log("PASS actual 3D command deck renders and changes on scroll; returns to storyboard");
+  console.log("PASS actual 3D command deck renders, changes on scroll and pointer/keyboard selection; returns to storyboard");
   await context.close();
   // Missing GLB must quietly return to usable storyboard.
   const fallback=await browser.newPage({viewport:{width:1440,height:820}});
@@ -77,4 +93,32 @@ try{
   assert.equal(await fallback.locator('div[class*="deckLayer"] canvas').count(),0);
   assert.ok(await fallback.getByRole("heading",{name:"Meet Nyra."}).isVisible());
   console.log("PASS blocked GLB retains storyboard");
+  await fallback.close();
+  const nocontext=await browser.newPage({viewport:{width:390,height:820}});
+  await nocontext.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){if(/webgl/.test(kind))return null;return original.apply(this,[kind,...args]);};});
+  await nocontext.goto(origin+"/cinematic/",{waitUntil:"networkidle"});
+  await nocontext.getByRole("button",{name:"Enable 3D command deck"}).click();
+  await nocontext.getByText("3D unavailable. Storyboard retained.",{exact:true}).waitFor({timeout:30000});
+  assert.ok(await nocontext.getByRole("button",{name:"Email",exact:true}).isEnabled());
+  await nocontext.getByRole("button",{name:"Email",exact:true}).tap({force:true}).catch(()=>nocontext.getByRole("button",{name:"Email",exact:true}).click());
+  await nocontext.getByText("Document question",{exact:true}).waitFor();
+  console.log("PASS no WebGL on mobile retains clickable signal explorer");
+  await nocontext.close();
+  for(const width of [390,1440]){
+    const spatial=await browser.newPage({viewport:{width,height:820},javaScriptEnabled:false});
+    assert.equal((await spatial.goto(origin+"/3d/",{waitUntil:"networkidle"}))?.status(),200);
+    await spatial.getByRole("link",{name:/Enter cinematic experience/}).waitFor();
+    const art=spatial.locator('img[src^="/cinematic/canon/"]');
+    assert.equal(await art.count(),4);
+    for(let i=0;i<4;i++){
+      await art.nth(i).scrollIntoViewIfNeeded();
+      await art.nth(i).evaluate(img=>img.decode());
+      assert.ok(await art.nth(i).evaluate(img=>img.complete&&img.naturalWidth>0));
+    }
+    await spatial.evaluate(()=>scrollTo(0,0));
+    assert.ok(await spatial.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    if(process.env.NYRA_SCREENSHOT_DIR)await spatial.screenshot({path:resolve(process.env.NYRA_SCREENSHOT_DIR,`nyra-spatial-${width}.png`),fullPage:true});
+    await spatial.close();
+  }
+  console.log("PASS spatial route original art, cinematic link, noJS desktop/mobile");
 }finally{await browser.close();server.close();}

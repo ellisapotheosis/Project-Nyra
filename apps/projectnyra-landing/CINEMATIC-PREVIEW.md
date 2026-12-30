@@ -33,3 +33,64 @@ node scripts/verify-cinematic-assets.mjs "/absolute/path/nyra-character.glb"
 This structural gate does not validate shape, face, skin deformation, available VRAM, or frame rate. Review silhouettes, boots/hair/crown, facial identity, skin and cloth motion, texture bleed, clipping and chapter transitions in Blender, then in-browser desktop and mobile. Measure with the character and environment together. Only after approved visual QA, copy the approved asset into `public/cinematic/nyra-character.glb` and change the explicit `character` entry in `src/app/cinematic/asset-contract.mjs` from null to `{url:"/cinematic/nyra-character.glb",clip:"NYRA_CHARACTER_32S"}`. Re-run asset and browser tests. No arbitrary remote URLs or automatic discovery are supported. The original Blender source generator is preserved in the separate delivered production kit; the staged Python copy generates its output beside itself and should be run from a dedicated working copy, never against production.
 
 Rollback: discard the candidate patch/worktree before merge or revert the eventual preview-only commit. Do not delete the existing classic or spatial routes.
+
+## December 29 canon reconciliation and Reality Routing
+
+Reconciled the owner-approved September 23 character hierarchy from the Nyra
+360 Analysis / Nyra Cyberpunk Character Design conversations, Character to 3D
+Production Guidebook, and the prior 3D Landing Page Guide's Leadstorm/Reality
+Routing concept. This is a design implementation, **not** a live lead workflow,
+loan-pricing system, or finished model.
+
+- Identity: `image-gen-1(5)(1).png` (silver-lilac identity portrait and violet eyes).
+- OUT01 construction: `image-gen-5(1) (1).png` (operational jumpsuit).
+- OUT01 geometry: `image-gen-4(2) (1).png` (five-view turnaround).
+- OUT02 direction: `image-gen-2(5)(1).png` (pearl instructor; written tailoring
+  corrections override the source sheet).
+- OUT03 direction: `image-gen-5(1)(1).png` (black commander; cap replaces crown).
+- The September source hierarchy overrides older pink anime, white commander,
+  inconsistent boots/horns, and duplicate numbering. Do not use those as base
+  mesh references. One 173 cm human body and rig, modular costumes and hardware.
+- The 55 MB July “REALISTIC_3D_MASTER” archive is a character sheet/scaffold
+  package, not a rigged 3D model. Separately examined Meshy GLBs are unusable as
+  the canon rig; no approved character is present here.
+
+The web artwork in `public/cinematic/canon/` consists of exact rectangular crops
+from three owner-supplied Sept 23 source files, encoded as WebP **without
+generative edits, fake cutouts, or alterations to anatomy**. Provenance records
+source filenames, SHA-256, crop coordinates, derived file hashes, roles, and
+byte budgets in `CANON-ART-PROVENANCE.json`. Keep the original sheets and
+production guidebook outside the public page; no account or Library IDs are
+embedded in source.
+
+The /3d/ spatial page continues to work with the earlier constellation, now uses
+canon artwork instead of the legacy sheets, and links the noindex /cinematic/
+preview. Classic Project Nyra and RateHunter stay intact. The preview adds five
+explicit fictional signal examples (call, text, email, voicemail, ready signal),
+the 32-second scroll-controlled command deck, a bounded recursive branching
+network, pointer response, accessible keyboard/tap selection and an illustrative
+handoff panel. No actual messages, provider requests, quotes, or borrower data
+are sent. Motion is opt-in for WebGL; reduced motion, keyboard-only and no-JS
+visitors retain the reference art and every example as normal readable text.
+The live 3D stage is an environment/scaffolding only; the final skeletal
+character still requires the approved local reconstruction and visual QA.
+
+Historical feature #936 has older broker-app-only geometry, scramble and
+pipeline ideas, not the canonical landing. Some historical demos contain mock
+stats, a randomized compliance outcome and named borrower-like copy. The new
+landing does not adopt these claims, or revive RateHunter 3D.
+
+Testing: exact existing Next 15.5.31 build, TypeScript, package lint command,
+24 Node tests, cinematic asset gate and two static export gates passed in a
+temporary cloud validation copy. Full filtered pnpm restore ran supply-chain
+verification (2,373 entries) but hit cloud disk quota downloading optional
+workerd; the actual app packages downloaded and were linked without changing
+the lockfile. No live host, paid generation, or laptop GPU work.
+
+Final browser QA (Chromium 149 cloud software WebGL): 11 scenario checks passed:
+320/390/1440 widths with JS enabled and disabled under reduced motion; actual
+desktop WebGL with scroll and mouse/keyboard signal interactions; aborted GLB
+fallback; mobile WebGL unavailable but signal explorer remains operable; and
+390/1440 no-JS spatial route with all four canonical images decoded. Normal-text
+palette contrast audit (16 bounded text/control pairs >= 4.5:1) passes; this is
+not a full third-party WCAG audit. No visual GPU or hardware FPS claim.

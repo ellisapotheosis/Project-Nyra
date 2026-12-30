@@ -27,3 +27,8 @@
 }
 
 .nextStep { display: flex; gap: .75rem; flex-wrap: wrap; max-width: 66rem; margin: 2rem auto 0; }
+
+.heroActions { margin-top:1.5rem;display:flex;flex-wrap:wrap;gap:.6rem; }
+.art { background:radial-gradient(ellipse at 50% 40%,#33244b,#100e1f 70%); }
+.art img {object-fit:contain;object-position:center;}
+.artCredit {font-size:.7rem;letter-spacing:.06em;color:#c4b5e8!important;}

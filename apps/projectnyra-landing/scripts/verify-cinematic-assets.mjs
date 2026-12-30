@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -53,4 +54,17 @@ if(rigPath){
   clip(rig,"NYRA_CHARACTER_32S");
   console.log("Character GLB structural gate passed (visual, deformation and GPU QA still required)");
 }else console.log("No approved character GLB configured; environment-only preview");
+const artwork=JSON.parse(readFileSync(new URL("../CANON-ART-PROVENANCE.json",import.meta.url),"utf8"));
+const expected=["nyra-identity.webp","nyra-operational.webp","nyra-turnaround.webp","nyra-eye.webp"];
+assert.deepEqual(artwork.map(item=>item.file),expected);
+let total=0;
+for(const item of artwork){
+  const file=readFileSync(root+"/cinematic/canon/"+item.file);
+  assert.ok(file.length===item.bytes&&/^[0-9a-f]{64}$/.test(item.source_sha256));
+  assert.equal(createHash("sha256").update(file).digest("hex"),item.asset_sha256);
+  assert.equal(file.toString("ascii",8,12),"WEBP");
+  total+=file.length;
+}
+assert.ok(total<=350000,"Canonical artwork exceeds initial web budget");
+console.log("Canonical artwork integrity passed:",total,"bytes");
 console.log("Embedded cinematic assets passed structural checks");

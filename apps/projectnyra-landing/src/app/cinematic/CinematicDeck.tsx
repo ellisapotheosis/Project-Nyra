@@ -4,6 +4,7 @@ import {useEffect,useRef} from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assetContract,validCharacterAsset } from "./asset-contract.mjs";
+import {buildFractal,signalPosition,signals} from "./signal-world.mjs";
 import styles from "./cinematic.module.css";
 
 type DeckStatus="loading"|"environment"|"character"|"unavailable";
@@ -38,11 +39,13 @@ function prepareClip(root:THREE.Object3D,clips:THREE.AnimationClip[],name:string
   return {seek(seconds:number){action.reset().play();mixer.setTime(seconds);},dispose(){mixer.stopAllAction();mixer.uncacheRoot(root);}};
 }
 
-export default function CinematicDeck({seconds,onStatus}:{seconds:number;onStatus:(status:DeckStatus)=>void}){
+export default function CinematicDeck({seconds,pointer,selected,onStatus}:{seconds:number;pointer:[number,number];selected:string;onStatus:(status:DeckStatus)=>void}){
   const element=useRef<HTMLDivElement>(null);
   const draw=useRef<null|(()=>void)>(null);
   const time=useRef(seconds);
-  useEffect(()=>{time.current=seconds;draw.current?.();},[seconds]);
+  const pointerRef=useRef(pointer);
+  const chosen=useRef(selected);
+  useEffect(()=>{time.current=seconds;pointerRef.current=pointer;chosen.current=selected;draw.current?.();},[seconds,pointer,selected]);
 
   useEffect(()=>{
     const host=element.current;
@@ -55,6 +58,8 @@ export default function CinematicDeck({seconds,onStatus}:{seconds:number;onStatu
     let deckClip:ReturnType<typeof prepareClip>|undefined;
     let rigClip:ReturnType<typeof prepareClip>|undefined;
     let observer:ResizeObserver|undefined;
+    let fractal:THREE.Group|undefined;
+    let renderWidth=0,renderHeight=0;
     let rendered=false;
     const fail=()=>{
       if(!stopped){draw.current=null;onStatus("unavailable");}
@@ -88,6 +93,17 @@ export default function CinematicDeck({seconds,onStatus}:{seconds:number;onStatu
         const camera=deck.getObjectByName(assetContract.environment.camera);
         if(!(camera instanceof THREE.PerspectiveCamera)||!anchor)throw new Error("Missing cinematic camera or root");
         deckClip=prepareClip(deck,asset.animations,assetContract.environment.clip);
+        fractal=new THREE.Group();
+        scene.add(fractal);
+        const network=new THREE.BufferGeometry();
+        network.setAttribute("position",new THREE.BufferAttribute(buildFractal(),3));
+        const networkMaterial=new THREE.LineBasicMaterial({color:"#9475dc",transparent:true,opacity:.28,depthWrite:false});
+        fractal.add(new THREE.LineSegments(network,networkMaterial));
+        const orbGeometry=new THREE.IcosahedronGeometry(.09,1);
+        const signalMeshes=signals.map(signal=>{
+          const mesh=new THREE.Mesh(orbGeometry,new THREE.MeshBasicMaterial({color:signal.color,wireframe:true}));
+          mesh.name=signal.id;fractal!.add(mesh);return mesh;
+        });
         // A rig is opt-in only; the current manifest has none.
         const character=assetContract.character as null|{url:string;clip:string};
         if(character&&validCharacterAsset(character)){
@@ -113,10 +129,19 @@ export default function CinematicDeck({seconds,onStatus}:{seconds:number;onStatu
           const seconds=Math.min(assetContract.seconds,Math.max(0,time.current));
           deckClip.seek(seconds);
           rigClip?.seek(seconds);
+          const [x,y]=pointerRef.current;
+          camera.rotateY(-x*.045);
+          camera.rotateX(-y*.035);
+          signalMeshes.forEach(mesh=>{
+            const position=signalPosition(mesh.name,seconds);
+            mesh.position.set(...position as [number,number,number]);
+            mesh.scale.setScalar(mesh.name===chosen.current?1.95:1);
+            mesh.rotation.set(seconds*.13,seconds*.2,0);
+          });
           camera.aspect=width/height;
           camera.updateProjectionMatrix();
           scene.updateMatrixWorld(true);
-          renderer.setSize(width,height,false);
+          if(width!==renderWidth||height!==renderHeight){renderer.setSize(width,height,false);renderWidth=width;renderHeight=height;}
           try{
             renderer.render(scene,camera);
             if(!rendered){rendered=true;onStatus(rig?"character":"environment");}
@@ -136,6 +161,12 @@ export default function CinematicDeck({seconds,onStatus}:{seconds:number;onStatu
       document.removeEventListener("visibilitychange",resume);
       deckClip?.dispose();rigClip?.dispose();
       if(deck)disposeTree(deck);
+      if(fractal){
+        fractal.traverse(node=>{
+          if(node instanceof THREE.LineSegments){node.geometry.dispose();(node.material as THREE.Material).dispose();}
+        });
+        disposeTree(fractal);
+      }
       if(renderer){renderer.domElement.removeEventListener("webglcontextlost",lost);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
     };
   },[onStatus]);

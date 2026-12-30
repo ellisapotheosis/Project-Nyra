@@ -37,8 +37,9 @@ export function verifyExport(root, { spatial = false } = {}) {
   if (!/<a\b[^>]*\bhref=["']\/["']/i.test(spatialHtml)) {
     throw new Error("Missing return link to the classic landing");
   }
-  for (let index = 1; index <= 4; index++) {
-    const file = join("characters", `cs${index}.png`);
+  const portraits=["nyra-identity.webp","nyra-operational.webp","nyra-eye.webp","nyra-turnaround.webp"];
+  for (let index = 1; index <= portraits.length; index++) {
+    const file = join("cinematic","canon",portraits[index-1]);
     const stat = lstatSync(join(root, file), { throwIfNoEntry: false });
     if (!stat?.isFile() || stat.size === 0) throw new Error(`Missing spatial portrait: ${file}`);
     // Parse attributes as tokens, including quoted values. Data attributes or
@@ -46,10 +47,10 @@ export function verifyExport(root, { spatial = false } = {}) {
     const attributes = [...spatialHtml.matchAll(/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)]
       .map(([tag]) => new Map([...tag.matchAll(/\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)]
         .map(([, name, double, single, bare]) => [name.toLowerCase(), double ?? single ?? bare ?? ""])))
-      .find((attrs) => attrs.get("src") === `/characters/cs${index}.png`);
+      .find((attrs) => attrs.get("src") === `/cinematic/canon/${portraits[index-1]}`);
     const loading = index <= 2 ? "eager" : "lazy";
     if (!attributes || attributes.get("loading") !== loading) {
-      throw new Error(`Unexpected spatial portrait loading for cs${index}.png; expected ${loading}`);
+      throw new Error(`Unexpected spatial portrait loading for ${portraits[index-1]}; expected ${loading}`);
     }
   }
   const cssDir = join(staticDir, "css");

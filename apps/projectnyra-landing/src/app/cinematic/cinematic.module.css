@@ -94,3 +94,44 @@
   .experience[data-deck="on"] .mobileFrame{display:none}
   .experience[data-deck="on"] .chapter{min-height:48vh;scroll-margin-top:clamp(240px,49vh,430px)}
 }
+
+/* High contrast, original canon art plus restrained dimensional HUD. */
+.intro{min-height:min(82vh,52rem);position:relative}
+.introArt{isolation:isolate;aspect-ratio:4/5;border-radius:1.6rem;background-image:radial-gradient(ellipse at 50% 40%,transparent 45%,#080710 98%),url("/cinematic/canon/nyra-identity.webp");background-position:center;background-size:cover,cover;max-height:40rem;box-shadow:0 30px 100px #0009,0 0 80px #6437a83b}
+.introArt::before{display:none}.introArt span{z-index:2;line-height:1.85;letter-spacing:.17em;inset:auto 1.3rem 1.15rem}
+.heroRings{position:absolute;inset:4%;border:1px solid #b692ff48;border-radius:50%;transform:rotate(-19deg);pointer-events:none;box-shadow:0 0 24px #aa70f633}
+.heroRings::after,.heroRings::before{content:"";position:absolute;inset:7%;border:1px dashed #a8dfff54;border-radius:50%;transform:rotate(38deg) scaleX(.84)}
+.heroRings::before{inset:-1%;transform:rotate(65deg) scaleX(.64)}
+.sceneFrame,.mobileFrame{background-size:contain;background-position:center;background-color:#12101d;background-repeat:no-repeat}
+.sceneFrame{will-change:auto}
+.viewport{background:radial-gradient(ellipse at 55% 48%,#3c2364 0%,#111020 50%,#080710 95%)}
+.vignette::before,.mobileFrame::before{display:none}
+.vignette{background:linear-gradient(180deg,#08061270,transparent 25%,transparent 56%,#080612b5 95%)}
+.hudRail{position:absolute;top:1rem;left:1rem;right:1rem;display:flex;justify-content:space-between;gap:.5rem;color:#eee5ff;font: .58rem/1.3 ui-monospace,monospace;letter-spacing:.12em;text-shadow:0 1px 5px #000;pointer-events:none}
+.hudRail span:last-child{color:#9cd4f2}
+.signalConsole{border:1px solid #9077cd55;background:linear-gradient(135deg,#171327,#0d111e);padding:clamp(1rem,2vw,1.5rem);border-radius:1rem;box-shadow:0 12px 55px #0005;margin-bottom:1.5rem}
+.signalHeader{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font: .58rem/1.4 ui-monospace,monospace;letter-spacing:.075em;color:#c6b2ff}
+.signalHeader p{margin:0}.signalHeader span{color:#95c9ea;white-space:nowrap}
+.signalConsole h2{font-size:clamp(1.45rem,2vw,2rem);line-height:1.12;margin:.7rem 0 .45rem;letter-spacing:-.04em}
+.signalConsole>p{font-size:.8rem;line-height:1.6;color:#ccc4db;margin:.5rem 0 .9rem}
+.signalChoices{display:flex;gap:.35rem;flex-wrap:wrap}
+.signalChoices button{cursor:pointer;min-height:44px;border:1px solid #8171ac66;border-radius:.5rem;background:#11101c;color:#cfc2ea;padding:.4rem .6rem;font-size:.73rem}
+.signalChoices button[aria-pressed="true"]{border-color:#b79fff;background:#432b6b;color:#fff;box-shadow:inset 0 0 15px #8a5bce36}
+.signalChoices button:disabled{cursor:default}
+.signalReadout{margin-top:.85rem;border-top:1px solid #b3a0ec25;padding-top:.85rem}
+.signalReadout>span,.exampleSignal>span{font:.62rem/1.45 ui-monospace,monospace;letter-spacing:.1em;color:#9ed8ee}
+.signalReadout blockquote{font-size:1rem;color:#f2edfc;line-height:1.55;margin:.5rem 0 1rem}
+.signalReadout dl{display:grid;gap:.55rem;margin:0 0 1rem}
+.signalReadout dl div{display:grid;gap:.15rem}
+.signalReadout dt{font:.62rem/1.4 ui-monospace,monospace;color:#b4a4d8;text-transform:uppercase}
+.signalReadout dd{font-size:.83rem;color:#eeebf7;margin:0}
+.exampleSignal{padding:.65rem .85rem;border-left:2px solid #936de0;background:#161224;line-height:1.6;font-size:.83rem;color:#d4c6ed;display:grid;gap:.4rem;margin:0 0 1rem}
+.exampleSignal strong{color:#aed5e9;font-size:.72rem;font-weight:550}
+@media(max-width:700px){.intro{min-height:0}.introArt{aspect-ratio:16/12;max-height:22rem;background-size:cover,contain;background-repeat:no-repeat}.signalConsole{margin-top:.2rem}.hudRail{font-size:.52rem;top:.6rem;left:.65rem;right:.65rem}.experience[data-deck="on"] .chapter{scroll-margin-top:1.5rem;min-height:0}.experience[data-deck="on"] .stickyScene{position:relative}.experience[data-deck="on"] .mobileFrame{display:block}}
+@media(prefers-reduced-motion:reduce){.sceneFrame,.sceneFrame[data-active="true"]{transform:none!important;transition:none!important}}
+.wordmark{margin:1.4rem 0 0;font-size:clamp(1.05rem,2.8vw,2.4rem);font-weight:900;letter-spacing:.24em;line-height:1;color:#e5dcff;text-shadow:0 0 24px #987affaa}
+.wordmark span{color:#c4abff;text-shadow:1px 0 #8de0ee,-1px 0 #ae82ff,0 0 15px #ad6cff}
+.characterPlate{position:absolute;right:1rem;bottom:3rem;width:clamp(68px,19%,145px);aspect-ratio:3/4;border:1px solid #b8a4ff88;border-radius:.65rem;background:linear-gradient(0deg,#0e081fba,transparent 40%),url("/cinematic/canon/nyra-identity.webp") center/cover;box-shadow:0 0 30px #7346b955;pointer-events:none}
+.characterPlate span{position:absolute;bottom:.4rem;left:.4rem;font: .53rem/1.3 ui-monospace,monospace;color:#f1e9ff;letter-spacing:.07em;text-shadow:0 1px 5px black}
+.chapter:nth-of-type(even) .exampleSignal{margin-left:clamp(0rem,3vw,2rem);border-left:0;border-right:2px solid #78c7df}
+@media(max-width:700px){.wordmark{margin-top:1rem}.characterPlate{bottom:2.5rem;right:.45rem}.characterPlate span{font-size:.45rem}}

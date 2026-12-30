@@ -1,0 +1,58 @@
+[
+  {
+    "file": "nyra-identity.webp",
+    "source": "image-gen-1(5)(1).png",
+    "source_sha256": "410d08ea947fef4de5590ae7a702d74d4074297150c0416d323b61178c0660fd",
+    "crop_xyxy": [
+      147,
+      6,
+      474,
+      440
+    ],
+    "role": "identity anchor",
+    "bytes": 39514,
+    "asset_sha256": "7d3572a5f49cf126aa25db5d12dff0e363dcd339220a9c0a4c8fe87b182a4bda"
+  },
+  {
+    "file": "nyra-operational.webp",
+    "source": "image-gen-5(1) (1).png",
+    "source_sha256": "ac6e9721f9feaa40e9107c580004bfe323951191742ff237271607e3a0d43cba",
+    "crop_xyxy": [
+      13,
+      82,
+      371,
+      709
+    ],
+    "role": "operational suit illustration",
+    "bytes": 43566,
+    "asset_sha256": "c475993814cbabdf051858ad0acdc863e3e6509052c5d83246f23c14fbc48ec8"
+  },
+  {
+    "file": "nyra-turnaround.webp",
+    "source": "image-gen-4(2) (1).png",
+    "source_sha256": "3dbe946153222771ca37a2a99e95d6379a298e22959e3c4e8cc807424d5ded47",
+    "crop_xyxy": [
+      12,
+      310,
+      1436,
+      1047
+    ],
+    "role": "clean five-view geometry reference illustration",
+    "bytes": 147764,
+    "asset_sha256": "0d3572ec3c525f2bcb617938d405aaebf29842727b2840ac04508d91cc7cdd2a"
+  },
+  {
+    "file": "nyra-eye.webp",
+    "source": "image-gen-1(5)(1).png",
+    "source_sha256": "410d08ea947fef4de5590ae7a702d74d4074297150c0416d323b61178c0660fd",
+    "crop_xyxy": [
+      966,
+      474,
+      1210,
+      658
+    ],
+    "role": "identity eye detail",
+    "bytes": 8576,
+    "asset_sha256": "64779baabfc77ca7f91c47ca457f76f836eb3f040abba9e2118abf1ce8a6467c"
+  }
+]
