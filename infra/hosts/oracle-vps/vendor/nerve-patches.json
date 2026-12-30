@@ -26,5 +26,14 @@
     }
   ],
   "verification": "Four exact patches verified in order on detached pinned upstream; dependency and voice patches previously built on ARM64. Native guard targeted 72 tests and server TypeScript build passed; separate actual private HTTPS acceptance passed.",
-  "distribution": "Tracked source patches under repository-root vendor/nerve/. Apply in order to isolated upstream Nerve checkout, never Project-Nyra."
+  "distribution": "Tracked source patches under repository-root vendor/nerve/. Apply in order to isolated upstream Nerve checkout, never Project-Nyra.",
+  "optional_prototypes": [
+    {
+      "name": "nerve-owner-handoff-preview.patch",
+      "sha256": "66ae286912ff1afab1579b0874d96118ab2f850f84605e7c160fbd7c310debe8",
+      "after": "all four ordered_patches",
+      "purpose": "offline explicit owner-reviewed handoff preview/export (no ledger or execution)",
+      "activation": "disabled unless both VITE_NYRA_OWNER_HANDOFF_PREVIEW=1 and VITE_NYRA_LOCAL_VOICE_ONLY=1; do not deploy until separately reviewed"
+    }
+  ]
 }
