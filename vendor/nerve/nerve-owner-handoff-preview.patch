@@ -1,0 +1,350 @@
+diff --git a/src/features/chat/InputBar.tsx b/src/features/chat/InputBar.tsx
+index 81113da..2523698 100644
+--- a/src/features/chat/InputBar.tsx
++++ b/src/features/chat/InputBar.tsx
+@@ -1,6 +1,7 @@
+ import { useRef, useEffect, useLayoutEffect, useState, useCallback, useImperativeHandle, forwardRef, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+ import { Mic, Paperclip, X, Loader2, ArrowUp, FileText, Command, Square, Sparkles } from 'lucide-react';
+ import { Pane } from '@/components/ui/Pane';
++import { OwnerHandoffDialog } from '@/features/owner-handoff/OwnerHandoffDialog';
+ import { useVoiceInput } from '@/features/voice/useVoiceInput';
+ import { useVoiceLanguage } from '@/features/voice/useVoiceLanguage';
+ import { useCoarsePointer } from '@/features/voice/useCoarsePointer';
+@@ -706,6 +707,9 @@ export const InputBar = forwardRef<InputBarHandle, InputBarProps>(function Input
+   const voicePreviewText = (liveTranscriptionPreview || showVoiceControls) && isRecording && !question?.secret ? interimTranscript : '';
+ 
+   const voiceCallActive = useSyncExternalStore(subscribeVoiceCallActive, isVoiceCallActive, () => false);
++  const [handoffOpen, setHandoffOpen] = useState(false);
++  const handoffEnabled = import.meta.env.VITE_NYRA_OWNER_HANDOFF_PREVIEW === '1' && import.meta.env.VITE_NYRA_LOCAL_VOICE_ONLY === '1';
++  useEffect(() => { setHandoffOpen(false); }, [currentSession, question?.id, backEnabled]);
+ 
+   const handleVoiceButton = useCallback(() => {
+     if (voiceIsStarting || voiceCallActive) return;
+@@ -1458,10 +1462,12 @@ export const InputBar = forwardRef<InputBarHandle, InputBarProps>(function Input
+         </div>
+       )}
+ 
++      {handoffEnabled && backEnabled && !question && !questionChanged && handoffOpen && <OwnerHandoffDialog onClose={() => setHandoffOpen(false)} />}
+       {/* Composer band: the foot of the column */}
+       <div className="nerve-composer-band shrink-0 px-3 pb-3 pt-1.5 sm:px-6">
+         {/* Same gutter as the transcript: the composer lines up with the plates above it */}
+         <div className="flex w-full flex-col gap-2 pl-6">
++          {handoffEnabled && backEnabled && !question && !questionChanged && !handoffOpen && <button type="button" className="min-h-11 self-start rounded border border-border px-3 text-sm" disabled={voiceCallActive || voiceIsStarting || voiceState === 'recording' || voiceState === 'transcribing'} onClick={() => setHandoffOpen(true)}>Prepare local review</button>}
+           {/* Staged attachments preview */}
+           {stagedAttachments.length > 0 && (
+             <div className="flex flex-wrap gap-2">
+diff --git a/src/features/owner-handoff/InputBarHandoff.test.tsx b/src/features/owner-handoff/InputBarHandoff.test.tsx
+new file mode 100644
+index 0000000..96bc463
+--- /dev/null
++++ b/src/features/owner-handoff/InputBarHandoff.test.tsx
+@@ -0,0 +1,41 @@
++import { fireEvent, render, screen } from '@testing-library/react';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { webcrypto } from 'node:crypto';
++import { InputBar, resetInputBarComposerSnapshotForTests } from '@/features/chat/InputBar';
++const room = vi.hoisted(() => ({ current: 'chat' }));
++vi.mock('@/contexts/SessionContext', () => {
++  const sessions = [{ label: 'Delta' }];
++  return { useSessionContext: () => ({ sessions, currentSession: room.current }) };
++});
++vi.mock('@/contexts/SettingsContext', () => ({ useSettings: () => ({}) }));
++vi.mock('@/features/voice/useVoiceInput', () => ({
++  useVoiceInput: () => ({ voiceState: 'idle', clearError: vi.fn(), discardRecording: vi.fn(), startRecording: vi.fn() }),
++}));
++vi.mock('@/features/voice/useVoiceLanguage', () => ({ useVoiceLanguage: () => ({ language: 'en', phrasesVersion: 0 }) }));
++describe('owner preview composer affordance', () => {
++  beforeEach(() => {
++    room.current = 'chat'; resetInputBarComposerSnapshotForTests();
++    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
++    vi.stubGlobal('crypto', webcrypto);
++  });
++  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
++  it('disabled by default and without local-only voice flag', () => {
++    vi.stubEnv('VITE_NYRA_OWNER_HANDOFF_PREVIEW', '1');
++    vi.stubEnv('VITE_NYRA_LOCAL_VOICE_ONLY', '0');
++    render(<InputBar onSend={vi.fn()} isGenerating={false} />);
++    expect(screen.queryByRole('button', {name: 'Prepare local review'})).toBeNull();
++  });
++  it('explicit dual flags show a blank separate dialog; no existing draft/session copied or sent; room change closes', () => {
++    vi.stubEnv('VITE_NYRA_OWNER_HANDOFF_PREVIEW', '1');
++    vi.stubEnv('VITE_NYRA_LOCAL_VOICE_ONLY', '1');
++    const onSend = vi.fn();
++    const { rerender } = render(<InputBar onSend={onSend} isGenerating={false} />);
++    fireEvent.input(screen.getByRole('textbox', { name: 'Message input' }), { target: { value: 'private composer data' } });
++    fireEvent.click(screen.getByRole('button', { name: 'Prepare local review' }));
++    expect(screen.getByRole('textbox', { name: 'Reviewed inline text' })).toHaveValue('');
++    expect(onSend).not.toHaveBeenCalled();
++    room.current = 'other'; rerender(<InputBar onSend={onSend} isGenerating={false} />);
++    expect(screen.queryByRole('dialog')).toBeNull();
++    expect(onSend).not.toHaveBeenCalled();
++  });
++});
+diff --git a/src/features/owner-handoff/OwnerHandoffDialog.test.tsx b/src/features/owner-handoff/OwnerHandoffDialog.test.tsx
+new file mode 100644
+index 0000000..b3597b0
+--- /dev/null
++++ b/src/features/owner-handoff/OwnerHandoffDialog.test.tsx
+@@ -0,0 +1,59 @@
++import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { webcrypto } from 'node:crypto';
++import { OwnerHandoffDialog } from './OwnerHandoffDialog';
++const voice = vi.hoisted(() => ({ callback: null as null | ((text: string) => void), args: [] as unknown[], start: vi.fn(), stop: vi.fn(), discard: vi.fn() }));
++vi.mock('@/features/voice/useVoiceInput', () => ({
++  useVoiceInput: (cb: (text: string) => void, ...args: unknown[]) => {
++    voice.callback = cb; voice.args = args;
++    return { voiceState: 'idle', isStarting: false, startRecording: voice.start, stopAndTranscribe: voice.stop, discardRecording: voice.discard };
++  },
++}));
++vi.mock('@/features/voice/useVoiceLanguage', () => ({ useVoiceLanguage: () => ({ language: 'en', phrasesVersion: 0 }) }));
++describe('standalone owner review preview', () => {
++  beforeEach(() => { vi.stubGlobal('crypto', webcrypto); vi.stubGlobal('fetch', vi.fn()); });
++  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
++  it('dictates to isolated draft; attest exact preview; edit invalidates; no network or chat dispatch', async () => {
++    const close = vi.fn();
++    render(<OwnerHandoffDialog onClose={close} />);
++    expect(screen.getByRole('textbox', { name: 'Reviewed inline text' })).toHaveValue('');
++    expect(voice.args).toEqual(['Nyra', 'en', 0, 'local', undefined, undefined, true, true]);
++    fireEvent.click(screen.getByRole('button', { name: 'Dictate locally' }));
++    expect(voice.start).toHaveBeenCalledOnce();
++    act(() => voice.callback?.('Synthetic review only'));
++    expect(screen.getByRole('textbox', { name: 'Reviewed inline text' })).toHaveValue('Synthetic review only');
++    fireEvent.click(screen.getByRole('button', { name: 'Preview exact manifest' }));
++    await screen.findByLabelText('Exact manifest');
++    expect(screen.getByRole('button', { name: 'Export reviewed intent (offline)' })).toBeDisabled();
++    fireEvent.click(screen.getByRole('checkbox'));
++    expect(screen.getByRole('button', { name: 'Export reviewed intent (offline)' })).toBeEnabled();
++    fireEvent.change(screen.getByRole('textbox', { name: 'Reviewed inline text' }), { target: { value: 'Changed synthetic text' } });
++    expect(screen.queryByLabelText('Exact manifest')).toBeNull();
++    expect(fetch).not.toHaveBeenCalled();
++    fireEvent.click(screen.getByRole('button', { name: 'Close and discard preview' }));
++    expect(voice.discard).toHaveBeenCalled(); expect(close).toHaveBeenCalled();
++  });
++  it('exports a local blob only after explicit attestation, no fetch', async () => {
++    const oldCreate = URL.createObjectURL, oldRevoke = URL.revokeObjectURL;
++    let blob: Blob | undefined;
++    const create = vi.fn((value: Blob) => { blob = value; return 'blob:synthetic'; });
++    Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: create });
++    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: vi.fn() });
++    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
++    try {
++      render(<OwnerHandoffDialog onClose={vi.fn()} />);
++      fireEvent.change(screen.getByRole('textbox', { name: 'Reviewed inline text' }), { target: { value: 'Synthetic public input' } });
++      fireEvent.click(screen.getByRole('button', { name: 'Preview exact manifest' }));
++      await screen.findByLabelText('Exact manifest');
++      fireEvent.click(screen.getByRole('checkbox'));
++      fireEvent.click(screen.getByRole('button', { name: 'Export reviewed intent (offline)' }));
++      await waitFor(() => expect(create).toHaveBeenCalledOnce());
++      expect(click).toHaveBeenCalledOnce(); expect(blob?.type).toBe('application/json');
++      expect(await screen.findByRole('status')).toHaveTextContent('No task was submitted');
++      expect(fetch).not.toHaveBeenCalled();
++    } finally {
++      Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: oldCreate });
++      Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: oldRevoke });
++    }
++  });
++});
+diff --git a/src/features/owner-handoff/OwnerHandoffDialog.tsx b/src/features/owner-handoff/OwnerHandoffDialog.tsx
+new file mode 100644
+index 0000000..fe0520f
+--- /dev/null
++++ b/src/features/owner-handoff/OwnerHandoffDialog.tsx
+@@ -0,0 +1,87 @@
++import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
++import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
++import { useVoiceInput } from '@/features/voice/useVoiceInput';
++import { useVoiceLanguage } from '@/features/voice/useVoiceLanguage';
++import { isVoiceCallActive, subscribeVoiceCallActive } from '@/features/voice-call/voiceCallActive';
++import { exportReviewIntent, prepareOwnerPreview, type OwnerPreview } from './manifest';
++
++// Only manually entered or explicitly dictated text. No access to chat/session/draft/history.
++export function OwnerHandoffDialog({ onClose }: { onClose: () => void }) {
++  const [task, setTask] = useState(() => 'review-' + crypto.randomUUID());
++  const [text, setText] = useState('');
++  const [findings, setFindings] = useState(1);
++  const [preview, setPreview] = useState<OwnerPreview | null>(null);
++  const [attested, setAttested] = useState(false);
++  const [busy, setBusy] = useState(false);
++  const [error, setError] = useState('');
++  const [exported, setExported] = useState(false);
++  const textRef = useRef('');
++  const revision = useRef(0);
++  const closed = useRef(false);
++  useEffect(() => { closed.current = false; return () => { closed.current = true; revision.current++; }; }, []);
++  const invalidate = () => { revision.current++; setPreview(null); setAttested(false); setError(''); setExported(false); };
++  const change = (next: string) => { textRef.current = next; setText(next); invalidate(); };
++  const { language, phrasesVersion } = useVoiceLanguage();
++  const voice = useVoiceInput((heard) => {
++    if (!closed.current) change([textRef.current, heard].filter(Boolean).join('\n'));
++  }, 'Nyra', language, phrasesVersion, 'local', undefined, undefined, true, true);
++  const callActive = useSyncExternalStore(subscribeVoiceCallActive, isVoiceCallActive, () => false);
++  const recording = voice.voiceState === 'recording';
++  const dictating = voice.isStarting || recording || voice.voiceState === 'transcribing';
++  const close = () => { closed.current = true; revision.current++; voice.discardRecording(); onClose(); };
++  const prepare = async () => {
++    if (busy || dictating) return;
++    const current = ++revision.current;
++    setBusy(true); setPreview(null); setAttested(false); setExported(false); setError('');
++    try {
++      const next = await prepareOwnerPreview(task, textRef.current, findings);
++      if (!closed.current && current === revision.current) setPreview(next);
++    } catch { if (!closed.current && current === revision.current) setError('Cannot prepare: check task ID, text and finding count.'); }
++    finally { if (!closed.current) setBusy(false); }
++  };
++  const download = async () => {
++    if (!preview || !attested || busy || dictating || exported) return;
++    const current = revision.current;
++    setBusy(true); setError('');
++    try {
++      // Recompute digest from same exact scope and text before export. Never send via network.
++      const exact = await prepareOwnerPreview(task, textRef.current, findings);
++      if (closed.current || current !== revision.current || exact.manifest_sha256 !== preview.manifest_sha256) return;
++      const data = await exportReviewIntent(exact, attested);
++      if (closed.current || current !== revision.current) return;
++      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' }));
++      try {
++        const a = document.createElement('a'); a.href = url; a.download = task + '-review-intent.json';
++        document.body.appendChild(a); a.click(); a.remove();
++      } finally { window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
++      setExported(true);
++    } catch { if (!closed.current) setError('Export failed; no task was submitted.'); }
++    finally { if (!closed.current) setBusy(false); }
++  };
++  return (
++    <Dialog open onOpenChange={open => { if (!open) close(); }}>
++      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-[40rem]">
++        <DialogTitle>Prepare a local review handoff</DialogTitle>
++        <DialogDescription className="text-sm text-muted-foreground">Public or sanitized text only. Nothing is sent to an agent or saved in chat. Export is an owner review intent, not task approval or execution. The trusted owner runner must separately verify and approve it.</DialogDescription>
++        <label>Task ID<input className="w-full rounded border px-2 py-2" value={task} onChange={e => { setTask(e.target.value); invalidate(); }} disabled={busy || dictating} /></label>
++        <label>Reviewed inline text<textarea rows={5} className="w-full rounded border px-2 py-2" value={text} onChange={e => change(e.target.value)} disabled={busy || dictating} /></label>
++        <div className="flex flex-wrap gap-2">
++          <button type="button" className="min-h-11 rounded border px-3" disabled={callActive || busy || voice.isStarting || voice.voiceState === 'transcribing'} onClick={() => { if (recording) voice.stopAndTranscribe(); else { invalidate(); void voice.startRecording(); } }}>{recording ? 'Stop and transcribe locally' : 'Dictate locally'}</button>
++          {dictating && <button type="button" className="min-h-11 rounded border px-3" onClick={() => voice.discardRecording()}>Cancel dictation</button>}
++          <label>Findings <select value={findings} disabled={busy || dictating} onChange={e => { setFindings(Number(e.target.value)); invalidate(); }}>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</select></label>
++        </div>
++        <button type="button" className="min-h-11 rounded border px-3" disabled={busy || dictating || !text.trim()} onClick={() => void prepare()}>Preview exact manifest</button>
++        {preview && <>
++          <p className="text-sm">Local-only • one attempt • 120 seconds • no tools, files, nesting or fallback.</p>
++          <pre aria-label="Exact manifest" className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded border p-2 text-xs">{JSON.stringify(preview.manifest, null, 2)}</pre>
++          <p className="break-all text-xs">SHA-256: {preview.manifest_sha256}</p>
++          <label className="flex items-start gap-2"><input type="checkbox" checked={attested} disabled={busy || dictating || exported} onChange={e => setAttested(e.target.checked)} />I reviewed the complete text and scope. It is public/sanitized and contains no secrets, borrower data, private code, desktop content or art.</label>
++          <button type="button" className="min-h-11 rounded border px-3" disabled={!attested || busy || dictating || exported} onClick={() => void download()}>Export reviewed intent (offline)</button>
++        </>}
++        {exported && <p role="status">Exported an offline intent only. No task was submitted.</p>}
++        {(error || voice.error) && <p role="alert">{error || 'Local dictation failed. No task was submitted.'}</p>}
++        <button type="button" className="min-h-11 rounded border px-3" onClick={close}>Close and discard preview</button>
++      </DialogContent>
++    </Dialog>
++  );
++}
+diff --git a/src/features/owner-handoff/manifest.test.ts b/src/features/owner-handoff/manifest.test.ts
+new file mode 100644
+index 0000000..ba636a4
+--- /dev/null
++++ b/src/features/owner-handoff/manifest.test.ts
+@@ -0,0 +1,31 @@
++import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
++import { webcrypto } from 'node:crypto';
++import { buildOwnerManifest, canonicalOwnerManifest, prepareOwnerPreview, exportReviewIntent } from './manifest';
++describe('owner handoff canonical preview', () => {
++  beforeEach(() => vi.stubGlobal('crypto', webcrypto));
++  afterEach(() => vi.unstubAllGlobals());
++  it.each([
++    ['Synthetic E17 is duplicated.', '57d8e3f328ea6bf1f399f2daea45a9c21a758b0a59c4aaffe88c39b12a2a54d3'],
++    ['Synthetic 你好. Café ✨\nline\tend', 'e6049b44c2e41f987fc3a799dbf51cb13427a03ed2dbca63716d54628b1482ba'],
++    ['Quote " and backslash \\ plus separator \u2028 and emoji 😀', '7660c48e5e8eb051af3b97c65d156257f4b32b56e7a72fd9f8c2d199513341bf'],
++  ])('matches independently computed pinned Python canonical SHA', async (text, hash) => {
++    expect((await prepareOwnerPreview('review-test', text, 2)).manifest_sha256).toBe(hash);
++  });
++  it('rejects invalid task, empty/control/unpaired surrogate/oversize text and scope mutation', () => {
++    for (const task of ['abc\n', 'a', '../x', 'ABC', 'a'.repeat(65)]) expect(() => buildOwnerManifest(task, 'x', 1)).toThrow();
++    for (const text of ['', '\u0085 ', 'a\r', '\ud800', 'é'.repeat(4097)]) expect(() => buildOwnerManifest('review-test', text, 1)).toThrow();
++    expect(() => buildOwnerManifest('review-test', 'x', 6)).toThrow();
++    const m = buildOwnerManifest('review-test', 'x', 1);
++    expect(() => canonicalOwnerManifest({ ...m, nested_agents: true })).toThrow();
++    expect(() => canonicalOwnerManifest({ ...m, model_alias: 'paid' })).toThrow();
++    expect(() => canonicalOwnerManifest({ ...m, data_class: 'laptop-local' })).toThrow();
++  });
++  it('only exports non-authoritative attested intent with exact digest; rejects tamper', async () => {
++    const v = await prepareOwnerPreview('review-test', 'synthetic', 1);
++    await expect(exportReviewIntent(v, false)).rejects.toThrow();
++    await expect(exportReviewIntent({ ...v, manifest_sha256: 'a'.repeat(64) }, true)).rejects.toThrow();
++    const out = await exportReviewIntent(v, true, 123);
++    expect(out).toMatchObject({ authoritative_approval: false, model_requests: 0, review_intent: { attested_data_class: 'public-sanitized', reviewed_at_ms: 123, manifest_sha256: v.manifest_sha256, requested_ttl_seconds: 300 } });
++    expect(out.manifest.credential_contract).toMatchObject({ admin: false, mcp: false, fallback: false });
++  });
++});
+diff --git a/src/features/owner-handoff/manifest.ts b/src/features/owner-handoff/manifest.ts
+new file mode 100644
+index 0000000..28bf3b6
+--- /dev/null
++++ b/src/features/owner-handoff/manifest.ts
+@@ -0,0 +1,67 @@
++// Browser-only preview of the canonical owner_handoff.py manifest (public-sanitized only).
++// No transport, credentials, ledger, private-mode or executable task API.
++const TASK_ID = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
++const utf8 = (text: string) => new TextEncoder().encode(text);
++function validUnicode(text: string): boolean {
++  for (let i = 0; i < text.length; i++) {
++    const unit = text.charCodeAt(i);
++    if (unit >= 0xd800 && unit <= 0xdbff) {
++      const next = text.charCodeAt(++i);
++      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
++    } else if (unit >= 0xdc00 && unit <= 0xdfff) return false;
++  }
++  return true;
++}
++export function buildOwnerManifest(task: string, text: string, findings: number) {
++  if (!TASK_ID.test(task) || /[^a-z0-9-]/.test(task) || task.length < 3 || task.length > 64) throw new Error('Invalid task ID');
++  if (!text.replace(/[\s\u0085]/gu, '') || !validUnicode(text) || utf8(text).byteLength > 8192 || /[\x00-\x08\x0b-\x1f]/.test(text)) throw new Error('Use reviewed inline UTF-8 text (max 8192 bytes, no control characters)');
++  if (!Number.isInteger(findings) || findings < 1 || findings > 5) throw new Error('Choose 1 to 5 findings');
++  return {
++    schema_version: 1, task_id: task, owner: 'codex',
++    data_class: 'public-sanitized', model_alias: 'nyra-local', execution_site: 'oracle-dev',
++    result_visibility: 'owner-reviewed-parent-only',
++    allowed_input: { kind: 'owner-reviewed-inline-text', text },
++    allowed_tools: [], nested_agents: false, repository_access: false, arbitrary_path_access: false,
++    provider_overrides: false, attempt_limit: 1, timeout_seconds: 120,
++    credential_contract: { models: ['nyra-local'], allowed_routes: ['/v1/chat/completions'],
++      max_parallel_requests: 1, rpm_limit: 1, duration_seconds_max: 1800,
++      admin: false, mcp: false, skills: false, a2a: false, fallback: false },
++    output_schema: { version: 'nyra-review-findings-v1', max_bytes: 16384, findings_count: findings,
++      finding_fields: ['id', 'finding', 'evidence', 'suggested_test'] },
++    acceptance_test: { kind: 'literal-evidence-v1', required_findings: findings,
++      evidence_must_quote_input: true, parent_or_local_owner_verifies_semantics: true, executes_tests: false },
++  };
++}
++type Manifest = ReturnType<typeof buildOwnerManifest>;
++function sorted(value: unknown): unknown {
++  if (Array.isArray(value)) return value.map(sorted);
++  if (value !== null && typeof value === 'object') {
++    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => [k, sorted(v)]));
++  }
++  return value;
++}
++export function canonicalOwnerManifest(manifest: Manifest): string {
++  // Rebuild expected scope, deny mutated object rather than digesting arbitrary fields.
++  const expected = buildOwnerManifest(manifest.task_id, manifest.allowed_input.text, manifest.output_schema.findings_count);
++  const canonical = JSON.stringify(sorted(expected));
++  if (JSON.stringify(sorted(manifest)) !== canonical) throw new Error('Manifest scope differs');
++  return canonical;
++}
++export async function prepareOwnerPreview(task: string, text: string, findings: number) {
++  const manifest = buildOwnerManifest(task, text, findings);
++  const canonical = canonicalOwnerManifest(manifest);
++  const hash = await crypto.subtle.digest('SHA-256', utf8(canonical));
++  const manifest_sha256 = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
++  return { manifest, canonical, manifest_sha256 };
++}
++export type OwnerPreview = Awaited<ReturnType<typeof prepareOwnerPreview>>;
++export async function exportReviewIntent(preview: OwnerPreview, attested: boolean, now = Date.now()) {
++  if (!attested || !Number.isSafeInteger(now) || now < 0) throw new Error('Owner review required');
++  const exact = await prepareOwnerPreview(preview.manifest.task_id, preview.manifest.allowed_input.text, preview.manifest.output_schema.findings_count);
++  if (canonicalOwnerManifest(preview.manifest) !== preview.canonical || exact.canonical !== preview.canonical || exact.manifest_sha256 !== preview.manifest_sha256) throw new Error('Invalid preview');
++  // Browser review is an untrusted intent record, never the actual owner ledger approval.
++  return { schema_version: 1, kind: 'nyra-owner-review-intent', authoritative_approval: false,
++    model_requests: 0, review_intent: { attested_data_class: 'public-sanitized', reviewed_at_ms: now,
++      manifest_sha256: preview.manifest_sha256, requested_ttl_seconds: 300 },
++    manifest: preview.manifest };
++}
