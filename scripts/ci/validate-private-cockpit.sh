@@ -40,3 +40,4 @@ PYHASH
   cd runtime
   python3 -m unittest -v test_runtime_hardening test_pressure_64k_proposal test_voice_latency_scorecard
 )
+(cd infra/hosts/worker-rtx5090/voice-cpu-pilot && python3 -m unittest -v test_kokoro_cpu_trial)
