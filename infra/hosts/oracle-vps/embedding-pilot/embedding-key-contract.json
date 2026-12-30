@@ -1,0 +1,22 @@
+{
+  "key_alias": "nyra-oracle-embedding-only",
+  "models": [
+    "nyra-embed-bge-mean-int8-v1"
+  ],
+  "allowed_routes": [
+    "/v1/embeddings",
+    "/v1/models"
+  ],
+  "duration": "30d",
+  "max_parallel_requests": 1,
+  "rpm_limit": 30,
+  "object_permission": {
+    "mcp_servers": [
+      "no-mcp-servers"
+    ],
+    "mcp_tool_permissions": {},
+    "agents": [],
+    "agent_access_groups": [],
+    "skills": []
+  }
+}

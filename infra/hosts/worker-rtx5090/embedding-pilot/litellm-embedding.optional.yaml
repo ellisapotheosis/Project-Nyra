@@ -1,0 +1,17 @@
+# OPTIONAL fragment for isolated DEV gateway only; do not include by default.
+# Exact private HTTPS route and separate edge credential must be verified first.
+model_list:
+  - model_name: nyra-embed-bge-mean-int8-v1
+    litellm_params:
+      model: openai/nyra-embed-bge-mean-int8-v1
+      api_base: os.environ/NYRA_EMBED_PILOT_API_BASE
+      api_key: os.environ/NYRA_EMBED_PILOT_EDGE_KEY
+      timeout: 15
+      max_retries: 0
+    model_info:
+      mode: embedding
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      output_vector_size: 768
+# Merge into the verified local-only DEV gateway policy; no automatic fallback.
+# Do not register the old nyra-embedding alias or allow other models/providers.

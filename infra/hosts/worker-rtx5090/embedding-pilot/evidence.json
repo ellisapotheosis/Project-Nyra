@@ -1,0 +1,93 @@
+{
+  "status": "verified synthetic CPU embedding; no memory qualification",
+  "download_bytes": 111028123,
+  "model_sha256": "c9729cc84cbd0e9fecc759505d2be65916c9fe05222d7ea26c65fcb3382af38d",
+  "preprocessing_sha256": "1cde7493ab93f51a69d87f608edc04b13da420dee92cec8d3e7602327d282e59",
+  "model_revision": "4d6cd88e18e51a5e020c2c305726d76ada9c03cf",
+  "runtime": "onnxruntime 1.25.0 CPUExecutionProvider",
+  "network_namespace": "loopback only",
+  "dimensions": 768,
+  "batch": 3,
+  "cold_load_seconds": 0.364,
+  "first_batch_ms": 14.024,
+  "repeat_batch_ms": 11.811,
+  "process_peak_rss_mib": 384.2,
+  "cpu_seconds": 1.067,
+  "duplicate_cosine": 1.0,
+  "distinct_cosine": 0.6782994866371155,
+  "repeatability_tolerance": 1e-06,
+  "before": {
+    "gpu_used_mib": 0,
+    "gpu_free_mib": 24137,
+    "gpu_temp_c": 45.06,
+    "windows_available_mib": 11920,
+    "page_out_per_sec": 0,
+    "wsl_pswpin": 651,
+    "wsl_pswpout": 2173
+  },
+  "after": {
+    "gpu_used_mib": 0,
+    "gpu_free_mib": 24137,
+    "gpu_temp_c": 44.94,
+    "windows_available_mib": 11814,
+    "page_out_per_sec": 0,
+    "wsl_pswpin": 651,
+    "wsl_pswpout": 2173
+  },
+  "memory_writes": 0,
+  "legacy_route_changed": false,
+  "service_started": false,
+  "owner_cache_retained": true,
+  "failed_attempts": [
+    "Initial acquisition resource guard refused before creating assets; resumed after stable memory.",
+    "Small metadata transfer failed under strict curl size limit; existing large model reverified, remaining metadata only fetched with safe 4096-byte minimum transport allowance and exact final size/hash checks."
+  ],
+  "qualification_limits": [
+    "No previous BAAI CLS or Nomic vector-space equivalence established.",
+    "No real memory/borrower data, collection, retrieval service, route changes or external inference calls.",
+    "Synthetic shape/repeatability only; semantic retrieval corpus and restore/authorization qualifications pending."
+  ],
+  "http_pilot": {
+    "status": "verified ephemeral HTTP embedding server; stopped",
+    "alias": "nyra-embed-bge-mean-int8-v1",
+    "port": 21437,
+    "network_namespace": "loopback only",
+    "embedding_requests": 1,
+    "batch": 3,
+    "dimensions": 768,
+    "latency_ms": 16.014,
+    "server_peak_rss_mib": 384.85,
+    "usage": {
+      "prompt_tokens": 18,
+      "total_tokens": 18
+    },
+    "duplicate_same": true,
+    "distinct_cosine": 0.67829947439379,
+    "negative_status": {
+      "missing_auth": 401,
+      "wrong_auth": 401,
+      "old_alias": 404,
+      "oversize_body": 413,
+      "batch_limit": 400,
+      "token_limit": 400,
+      "provider_override": 400
+    },
+    "host_before": {
+      "gpu_used_mib": 0,
+      "gpu_free_mib": 24137,
+      "gpu_temp_c": 44.03,
+      "windows_available_mib": 11994,
+      "page_out": 0
+    },
+    "host_after": {
+      "gpu_used_mib": 0,
+      "gpu_free_mib": 24137,
+      "gpu_temp_c": 43.97,
+      "windows_available_mib": 12017,
+      "page_out": 0,
+      "wsl_swap_unchanged": true
+    },
+    "no_listener_after": true,
+    "legacy_alias_or_collection_changed": false
+  }
+}

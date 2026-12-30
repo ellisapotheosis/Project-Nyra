@@ -1,0 +1,18 @@
+# Optional verified Oracle CPU embedding standby; private bridge only, no model or memory service created here.
+services:
+  model-gateway:
+    environment:
+      NYRA_EMBEDDING_RELAY_KEY: ${NYRA_EMBEDDING_RELAY_KEY:?Independent private embedding relay key}
+    volumes:
+      - type: bind
+        source: ${NYRA_EMBEDDING_RENDERED_CONFIG:?Reviewed combined config plus embedding alias}
+        target: /app/nyra-dev-litellm.yaml
+        read_only: true
+        bind: {create_host_path: false}
+    networks:
+      embedding-private:
+        aliases: [nyra-embedding-gateway]
+networks:
+  embedding-private:
+    name: nyra-aio-dev-gateway_embedding-private
+    external: true
