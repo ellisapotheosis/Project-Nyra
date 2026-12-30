@@ -74,3 +74,33 @@ class HTTPProbeTests(unittest.TestCase):
                 self.assertEqual(seen, [{'server_id':'nyra_pilot','name':'fixture_status','arguments':{}}]*2)
             finally:
                 server.shutdown(); thread.join(3)
+
+
+class PinnedLegacyDenyTests(unittest.TestCase):
+    def test_exact_legacy_denial_requires_explicit_single_server_403(self):
+        from unittest.mock import patch
+        from mcp_pilot_probe import LocalGateway
+        g = LocalGateway()
+        body = {'tools': [], 'error': 'unexpected_error', 'message': "An unexpected error occurred: {'error': 'access_denied', 'message': 'The key is not allowed to access any MCP servers.'}"}
+        with patch.object(g, 'request', side_effect=[body, ProbeDenied('explicit key policy denial')]) as request:
+            with self.assertRaises(ProbeDenied):
+                g.list_tools('deny')
+            self.assertEqual([c.args[0] for c in request.call_args_list],
+                             ['/mcp-rest/tools/list', '/mcp-rest/tools/list?server_id=nyra_pilot'])
+        for second in ({'tools': [], 'error': None}, ProbeFailure('transport unavailable')):
+            with patch.object(g, 'request', side_effect=[body, second]):
+                with self.assertRaises(ProbeFailure) as err:
+                    g.list_tools('deny')
+                self.assertNotIsInstance(err.exception, ProbeDenied)
+
+    def test_generic_or_leaked_aggregate_error_is_never_denial(self):
+        from unittest.mock import patch
+        from mcp_pilot_probe import LocalGateway
+        g = LocalGateway()
+        for body in ({'tools': [], 'error': 'unexpected_error', 'message': 'connection refused'},
+                     {'tools': [{'name': 'secret'}], 'error': 'unexpected_error',
+                      'message': "An unexpected error occurred: {'error': 'access_denied', 'message': 'The key is not allowed to access any MCP servers.'}"}):
+            with patch.object(g, 'request', return_value=body):
+                with self.assertRaises(ProbeFailure) as err:
+                    g.list_tools('deny')
+                self.assertNotIsInstance(err.exception, ProbeDenied)

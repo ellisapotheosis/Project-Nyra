@@ -1,0 +1,9 @@
+# Explicit replacement upstream only after the approved serial model switch.
+services:
+  inference-edge:
+    volumes:
+      - type: bind
+        source: ./Caddyfile.glimmer-pilot
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: {create_host_path: false}

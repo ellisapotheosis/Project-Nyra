@@ -1,0 +1,10 @@
+# Opt-in isolated assistant network. Create only with --internal and isolated gateway mode.
+services:
+  model-gateway:
+    networks:
+      assistant-private:
+        aliases: [nyra-dev-model-gateway]
+networks:
+  assistant-private:
+    name: nyra-aio-dev-gateway_assistant-private
+    external: true

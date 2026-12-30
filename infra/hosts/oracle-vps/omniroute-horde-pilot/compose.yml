@@ -1,0 +1,62 @@
+# Deliberately no external networking or published port: mock qualification only.
+name: nyra-omniroute-hardcap
+services:
+  omniroute:
+    profiles: [offline-horde-qualification]
+    image: docker.io/cheaperinference/omniroute@sha256:13cbf8398a44407217c833a6528537ef68fe4d1000197121029fae3cfbf2c681
+    platform: linux/arm64
+    network_mode: none
+    user: "1000:1000"
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: {driver: none}
+    mem_limit: 2g
+    cpus: 1.0
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700
+      - /app/data:uid=1000,gid=1000,mode=0700
+    environment:
+      DATA_DIR: /app/data
+      PORT: "20128"
+      OMNIROUTE_SERVER_HOST: 127.0.0.1
+      HOSTNAME: 127.0.0.1
+      BASE_URL: http://127.0.0.1:20128
+      NEXT_PUBLIC_BASE_URL: http://127.0.0.1:20128
+      CLOUD_URL: ""
+      REQUIRE_API_KEY: "true"
+      JWT_SECRET: ${NYRA_OMNI_OFFLINE_JWT_SECRET:?Use fresh trial-only value}
+      API_KEY_SECRET: ${NYRA_OMNI_OFFLINE_API_KEY_SECRET:?Use distinct trial-only value}
+      INITIAL_PASSWORD: ${NYRA_OMNI_OFFLINE_INITIAL_PASSWORD:?Use distinct trial-only value}
+      PROXY_FAIL_OPEN: "false"
+      OMNIROUTE_AUTO_FREE_FALLBACK_TO_FULL_POOL: "false"
+      OMNIROUTE_AUTO_SYNC_CODEX_PROFILES: "false"
+      OMNIROUTE_AUTO_SYNC_CLAUDE_PROFILES: "false"
+      FREE_PROXY_AUTO_SYNC_ENABLED: "false"
+      CODEBUDDY_TELEMETRY_ENABLED: "false"
+      OMNIROUTE_ANTIGRAVITY_TIMING_TELEMETRY: "false"
+      ENABLE_TLS_FINGERPRINT: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      HTTP_PROXY: http://127.0.0.1:3128
+      HTTPS_PROXY: http://127.0.0.1:3128
+      NO_PROXY: localhost,127.0.0.1,::1
+      PROXY_STRICT_POST_REPLAY_ENABLED: "true"
+      OMNIROUTE_EMERGENCY_FALLBACK: "false"
+      OMNIROUTE_CONTROL_PLANE_PROXY_DIRECT_FALLBACK: "false"
+      STREAM_READINESS_STALL_RETRY: "false"
+      FLUSH_EMPTY_RETRY_ENABLED: "false"
+      AIHORDE_CATALOG_BACKGROUND_REFRESH_ENABLED: "false"
+      NYRA_RELAY_SOCKET: /run/nyra-relay/aihorde.sock
+    volumes:
+      - type: bind
+        source: ${NYRA_HORDE_RELAY_DIR:?Owner socket dir}
+        target: /run/nyra-relay
+        read_only: true
+        bind: {create_host_path: false}
+      - ./omni-fixture-guard.mjs:/app/omni-fixture-guard.mjs:ro
+      - ./omni-hardcap.mjs:/app/omni-hardcap.mjs:ro
+      - ./omni_lease_sender.mjs:/app/omni_lease_sender.mjs:ro
+      - ./horde-request-contract.mjs:/app/horde-request-contract.mjs:ro
+      - ../tools/horde_request_contract.json:/tools/horde_request_contract.json:ro
+      - ./provision_lease.mjs:/app/provision_lease.mjs:ro

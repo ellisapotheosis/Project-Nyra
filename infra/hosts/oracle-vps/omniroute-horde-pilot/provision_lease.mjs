@@ -1,0 +1,14 @@
+import fs from 'node:fs';import {MODEL,MAX_LEASE_BYTES,requestBody,readBoundedInput} from './horde-request-contract.mjs';import {spawn} from 'node:child_process';import {randomBytes} from 'node:crypto';
+let raw,lease;
+try{
+ raw=readBoundedInput(MAX_LEASE_BYTES);lease=JSON.parse(raw);
+ if(!lease||Array.isArray(lease)||lease.model!==MODEL||lease.data_class!=='public'||lease.owner_reviewed!==true||!Number.isSafeInteger(lease.expires_at)||Date.now()>=lease.expires_at*1000)throw Error('invalid lease');
+ requestBody({model:lease.model,messages:lease.messages,max_tokens:lease.max_tokens,stream:false});
+}catch{process.stderr.write('Horde lease denied\n');process.exit(2)}
+const base='http://127.0.0.1:20128';let cookies=[];
+async function req(path,method='GET',body){const headers={origin:base,referer:base+'/dashboard',cookie:cookies.join('; ')};if(body)headers['content-type']='application/json';const r=await fetch(base+path,{method,headers,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});cookies.push(...r.headers.getSetCookie().map(x=>x.split(';')[0]));let j={};try{j=await r.json()}catch{};return [r.status,j]}
+let [status,j]=await req('/api/auth/login','POST',{password:process.env.INITIAL_PASSWORD});if(status!==200)throw Error('login');
+const settings={freeAccessPolicy:'strict',excludeTosAvoid:true,hidePaidModels:true,requireLogin:true,cloudEnabled:false,requestRetry:0,maxRetryIntervalSec:0};[status,j]=await req('/api/settings','PATCH',{...settings,currentPassword:process.env.INITIAL_PASSWORD});if(status!==200)throw Error('settings');[status,j]=await req('/api/settings');if(status!==200||Object.keys(settings).some(k=>j[k]!==settings[k]))throw Error('settings mismatch');
+[status,j]=await req('/api/providers');if(status!==200||j.total!==0||!Array.isArray(j.connections)||j.connections.length!==0)throw Error('provider credentials/connections not empty');
+const model=lease.model;let [ks,k]=await req('/api/keys','POST',{name:'nyra-horde-public-lease',modelAccessMode:'restricted',allowedModels:[model],allowedCombos:[],noLog:true,allowUsageCommand:false,scopes:[]});if(ks!==201||!k.key||k.modelAccessMode!=='restricted'||k.allowedModels?.length!==1||k.allowedModels[0]!==model||k.allowedCombos?.length!==0||!k.noLog)throw Error('key policy');
+fs.writeFileSync('/dev/shm/nyra-approved-lease.json',raw,{mode:0o600,flag:'wx'});const ingress=randomBytes(32).toString('hex');fs.writeFileSync('/dev/shm/nyra-hardcap-ingress',ingress,{mode:0o600,flag:'wx'});const out=fs.openSync('/dev/shm/nyra-hardcap-lease-counts','wx',0o600);const child=spawn(process.execPath,['/app/omni-hardcap.mjs'],{detached:true,stdio:['ignore',out,out],env:{NYRA_HARDCAP_LISTEN:'1',NYRA_HORDE_LEASE_FILE:'/dev/shm/nyra-approved-lease.json',NYRA_RELAY_SOCKET:'/run/nyra-relay/aihorde.sock',NYRA_OMNI_INGRESS_KEY:ingress,NYRA_OMNI_ROUTER_KEY:k.key}});child.unref();console.log('Lease wrapper prepared, no inference.');

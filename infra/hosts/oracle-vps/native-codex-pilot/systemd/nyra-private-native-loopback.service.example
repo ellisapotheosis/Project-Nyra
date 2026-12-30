@@ -1,0 +1,33 @@
+[Unit]
+Description=Nyra private native gateway fixed loopback UDS relay
+Requires=nyra-private-native-gateway.service
+After=nyra-private-native-gateway.service
+[Service]
+Type=simple
+User=@OWNER_USER@
+Group=@OWNER_GROUP@
+Environment=HOME=@OWNER_HOME@
+Environment=NYRA_NATIVE_PILOT_DIR=@PILOT_DIR@
+ExecStart=/usr/bin/python3 -B @PILOT_DIR@/native-gateway-loopback-relay.py
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+IPAddressAllow=::1/128
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=96M
+TasksMax=32
+CPUQuota=50%
+Restart=on-failure
+RestartSec=10
+StandardOutput=null
+StandardError=null
+[Install]
+WantedBy=multi-user.target

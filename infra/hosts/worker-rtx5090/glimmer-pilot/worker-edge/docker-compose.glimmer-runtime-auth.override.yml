@@ -1,0 +1,11 @@
+# Separate backend credential for the isolated Glimmer runtime. Original files preserved.
+services:
+  inference-edge:
+    environment:
+      NYRA_GLIMMER_RUNTIME_KEY: ${NYRA_GLIMMER_RUNTIME_KEY:?Inject the dedicated runtime key}
+    volumes:
+      - type: bind
+        source: ./Caddyfile.glimmer-runtime-auth-pilot
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: {create_host_path: false}

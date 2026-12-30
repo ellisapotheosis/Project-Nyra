@@ -1,0 +1,19 @@
+[Unit]
+Description=Nyra private native Codex isolated gateway
+Requires=docker.service nyra-private-dev-gateway.service nyra-private-native-proxy.service
+After=docker.service nyra-private-dev-gateway.service nyra-private-native-proxy.service
+[Service]
+Type=oneshot
+User=@OWNER_USER@
+Group=@OWNER_GROUP@
+Environment=HOME=@OWNER_HOME@
+Environment=NYRA_NATIVE_PILOT_DIR=@PILOT_DIR@
+ExecStart=/usr/bin/bash @PILOT_DIR@/boot/start-native.sh
+ExecStop=/usr/bin/bash @PILOT_DIR@/boot/stop-native.sh
+RemainAfterExit=yes
+TimeoutStopSec=30
+TimeoutStartSec=180
+UMask=0077
+NoNewPrivileges=yes
+[Install]
+WantedBy=multi-user.target

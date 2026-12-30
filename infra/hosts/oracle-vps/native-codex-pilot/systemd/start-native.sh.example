@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+base=@PILOT_DIR@
+cd "$base"
+n=nyra-aio-dev-gateway_native-assistant-private
+g=nyra-aio-dev-gateway-model-gateway-1
+source boot/native-container.sh
+c=$native_name
+test "$(stat -c %a .env.native-gateway.local)" = 600
+test "$(stat -c %a proxy/auth.sock)" = 600
+test "$(docker --context default inspect "$g" --format '{{index .Config.Labels "com.docker.compose.project"}}')" = nyra-aio-dev-gateway
+if ! docker --context default network inspect "$n" >/dev/null 2>&1;then docker --context default network create --internal --ipv6=false --opt com.docker.network.bridge.gateway_mode_ipv4=isolated "$n" >/dev/null;fi
+docker --context default network inspect "$n" | python3 -c 'import json,sys; d=json.load(sys.stdin)[0]; assert d["Internal"] and not d["EnableIPv6"] and d["Options"].get("com.docker.network.bridge.gateway_mode_ipv4")=="isolated"; assert all(x["Name"] in ["nyra-aio-dev-gateway-model-gateway-1","nyra-native-codex-private-pilot"] for x in d["Containers"].values())'
+if ! docker --context default inspect "$g" --format '{{json .NetworkSettings.Networks}}' | python3 -c 'import json,sys; assert "nyra-aio-dev-gateway_native-assistant-private" in json.load(sys.stdin)' 2>/dev/null;then docker --context default network connect --alias nyra-native-model-gateway "$n" "$g";fi
+if docker --context default container inspect "$c" >/dev/null 2>&1;then
+ id=$(native_owned_id)
+ if test "$(docker --context default inspect "$id" --format '{{.State.Running}}')" = true;then python3 -B boot/wait-native.py; exit 0;fi
+ docker --context default rm "$id" >/dev/null
+fi
+python3 -B boot/clean-socket.py gateway-relay/gateway.sock
+docker --context default run -d --name "$c" --label nyra.private.native=v1 --network "$n" --dns 127.0.0.1 --read-only --cap-drop ALL --security-opt no-new-privileges --user @OWNER_UID@:@OWNER_GID@ --cpus 1 --memory 2g --pids-limit 256 --init --restart=on-failure:3 --tmpfs /tmp:rw,nodev,nosuid,size=128m --env-file "$base/.env.native-gateway.local" -e HOME=/home/nyra -e OPENCLAW_STATE_DIR=/home/nyra/.openclaw -e OPENCLAW_CONFIG_PATH=/app/native-pilot.json -e OPENCLAW_CONFIG_READONLY=1 -e HTTPS_PROXY=http://127.0.0.1:18080 -e HTTP_PROXY=http://127.0.0.1:18080 -e NODE_USE_ENV_PROXY=1 -e NO_PROXY=127.0.0.1,localhost,nyra-native-model-gateway --mount type=bind,source="$base/home",target=/home/nyra --mount type=bind,source="$base/home/openclaw.native-live.candidate.json",target=/app/native-pilot.json,readonly --mount type=bind,source="$base/argv-guard",target=/guard,readonly --mount type=bind,source="$base/codex-package",target=/opt/codex,readonly --mount type=bind,source="$base/proxy",target=/proxy,readonly --mount type=bind,source="$base/gateway-relay",target=/relay --mount type=bind,source="$base/codex-auth-relay.mjs",target=/app/codex-auth-relay.mjs,readonly --mount type=bind,source="$base/native-gateway-uds-relay.mjs",target=/app/native-gateway-uds-relay.mjs,readonly --mount type=bind,source="$base/native-gateway-supervisor.mjs",target=/app/native-gateway-supervisor.mjs,readonly --entrypoint node "$native_image" /app/native-gateway-supervisor.mjs >/dev/null
+if ! python3 -B boot/wait-native.py;then bash boot/stop-native.sh;exit 1;fi

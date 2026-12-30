@@ -1,0 +1,29 @@
+# Independent edge-only synthetic pilot; does not start or manage any model.
+name: nyra-vllm-edge-pilot
+services:
+  inference-edge:
+    profiles: [vllm-edge-pilot]
+    image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    pull_policy: never
+    environment:
+      NYRA_AIO_EDGE_TOKEN: ${NYRA_AIO_EDGE_TOKEN:?Inject the dedicated worker inference token}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        case "$$NYRA_AIO_EDGE_TOKEN" in
+          *[!a-zA-Z0-9_-]*|'') exit 1 ;;
+        esac
+        [ "$${#NYRA_AIO_EDGE_TOKEN}" -ge 32 ] || exit 1
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports: ["127.0.0.1:21435:8080"]
+    volumes:
+      - type: bind
+        source: ./Caddyfile.vllm-pilot
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: {create_host_path: false}
+    mem_limit: 256m
+    cpus: 0.5
+    restart: "no"
+    security_opt: [no-new-privileges:true]
+    logging: {driver: none}

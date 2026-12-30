@@ -1,0 +1,176 @@
+{
+  "gateway": {
+    "mode": "local",
+    "bind": "loopback",
+    "port": 19190,
+    "auth": {
+      "mode": "token",
+      "token": "${NYRA_OPENCLAW_NATIVE_TOKEN}",
+      "allowTailscale": false
+    },
+    "tailscale": {
+      "mode": "off"
+    },
+    "uploads": {
+      "enabled": false
+    },
+    "cliAgents": {
+      "enabled": false
+    },
+    "terminal": {
+      "enabled": false
+    },
+    "controlUi": {
+      "enabled": true
+    }
+  },
+  "models": {
+    "mode": "replace",
+    "providers": {
+      "litellm": {
+        "baseUrl": "http://127.0.0.1:14001/v1",
+        "apiKey": "${NYRA_OPENCLAW_NATIVE_LOCAL_KEY}",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "nyra-local",
+            "name": "Nyra local",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "contextWindow": 4096,
+            "maxTokens": 1024
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "litellm/nyra-local",
+        "fallbacks": []
+      },
+      "heartbeat": {
+        "every": "0m"
+      },
+      "sandbox": {
+        "mode": "all",
+        "workspaceAccess": "none"
+      },
+      "utilityModel": {
+        "primary": "litellm/nyra-local",
+        "fallbacks": []
+      },
+      "fastModeDefault": false,
+      "models": {
+        "litellm/nyra-local": {
+          "agentRuntime": {
+            "id": "openclaw"
+          }
+        },
+        "openai/gpt-REPLACE-WITH-VERIFIED-OWNER-CATALOG-MODEL": {
+          "agentRuntime": {
+            "id": "codex"
+          }
+        }
+      },
+      "modelPolicy": {
+        "allow": [
+          "litellm/nyra-local"
+        ]
+      }
+    },
+    "ownership": "explicit",
+    "entries": {
+      "main": {
+        "name": "Nyra local",
+        "model": {
+          "primary": "litellm/nyra-local",
+          "fallbacks": []
+        },
+        "modelPolicy": {
+          "allow": [
+            "litellm/nyra-local"
+          ]
+        }
+      },
+      "codex": {
+        "name": "Codex subscription",
+        "model": {
+          "primary": "openai/gpt-REPLACE-WITH-VERIFIED-OWNER-CATALOG-MODEL",
+          "fallbacks": []
+        },
+        "modelPolicy": {
+          "allow": [
+            "openai/gpt-REPLACE-WITH-VERIFIED-OWNER-CATALOG-MODEL"
+          ]
+        }
+      }
+    }
+  },
+  "tools": {
+    "profile": "minimal",
+    "deny": [
+      "*"
+    ],
+    "exec": {
+      "security": "deny",
+      "ask": "always"
+    },
+    "elevated": {
+      "enabled": false
+    }
+  },
+  "plugins": {
+    "allow": [
+      "litellm",
+      "openai",
+      "codex"
+    ],
+    "slots": {
+      "memory": "none"
+    },
+    "entries": {
+      "codex": {
+        "enabled": true,
+        "config": {
+          "appServer": {
+            "transport": "stdio",
+            "command": "/REPLACE-WITH-VERIFIED-ABSOLUTE-PATH/codex",
+            "homeScope": "agent",
+            "mode": "guardian",
+            "approvalPolicy": "on-request",
+            "approvalsReviewer": "user",
+            "sandbox": "read-only",
+            "serviceTier": null,
+            "cyberFailover": {
+              "mode": "off"
+            },
+            "clearEnv": [
+              "CODEX_API_KEY",
+              "OPENAI_API_KEY",
+              "CODEX_ACCESS_TOKEN",
+              "OPENROUTER_API_KEY",
+              "NYRA_OPENCLAW_NATIVE_LOCAL_KEY",
+              "NYRA_OPENCLAW_NATIVE_TOKEN",
+              "NYRA_VOICE_TTS_KEY",
+              "LITELLM_MASTER_KEY",
+              "KOKORO_BACKEND_KEY"
+            ],
+            "enableUltrafast": false
+          }
+        }
+      }
+    }
+  },
+  "channels": {},
+  "auth": {
+    "order": {
+      "openai": [
+        "openai:nyra-owner-subscription"
+      ]
+    }
+  }
+}

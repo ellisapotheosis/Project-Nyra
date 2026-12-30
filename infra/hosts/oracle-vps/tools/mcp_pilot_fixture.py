@@ -7,7 +7,11 @@ import hmac
 import os
 import re
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.mcpserver import MCPServer  # SDK 2.x
+except ImportError:
+    from mcp.server.fastmcp import FastMCP  # SDK 1.x
+    MCPServer = None
 from mcp.types import ToolAnnotations
 from starlette.responses import Response
 
@@ -17,14 +21,16 @@ UPSTREAM_TOKEN_ENV = 'NYRA_MCP_FIXTURE_TOKEN'
 def create_app(token):
     if not re.fullmatch(r'[A-Za-z0-9_-]{32,128}', token):
         raise ValueError('Invalid dedicated upstream synthetic token')
-    wrapper = FastMCP('nyra_pilot', stateless_http=True, json_response=True, log_level='ERROR')
+    wrapper = (MCPServer('nyra_pilot', log_level='ERROR') if MCPServer is not None else
+               FastMCP('nyra_pilot', stateless_http=True, json_response=True, log_level='ERROR'))
 
     @wrapper.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False), structured_output=False)
     def fixture_status() -> str:
         """Read a fixed, fabricated fixture marker. Nothing is queried or changed."""
         return 'nyra-fixture-ok'
 
-    app = wrapper.streamable_http_app()
+    app = (wrapper.streamable_http_app(stateless_http=True, json_response=True)
+           if MCPServer is not None else wrapper.streamable_http_app())
     expected = ('Bearer ' + token).encode('ascii')
 
     async def authenticated(scope, receive, send):

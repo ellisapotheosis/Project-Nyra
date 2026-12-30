@@ -1,0 +1,2 @@
+# Unified-diff context blanks are intentional; preserve every reviewed byte.
+*.patch -text whitespace=-blank-at-eol

@@ -28,13 +28,31 @@ class RunnerTests(unittest.TestCase):
                 "HTTP_PROXY":"http://other.example", "NYRA_LOCAL_WORKER_KEY":"local-key"}):
             command, env = worker_runner.invocation(self.root, self.task, self.binary, self.digest)
         self.assertEqual(command[:3], [str(self.binary), "--standalone", "run"])
-        self.assertEqual(command[3], handoff.prompt(self.task))
+        self.assertEqual(command[3:-1], ["--format", "json", "--model", "nyra/nyra-local", "--archived", "--title", self.task])
+        self.assertEqual(command[-1], handoff.prompt(self.task))
         self.assertEqual(env["NYRA_LOCAL_WORKER_KEY"], "local-key")
         self.assertNotIn("OPENAI_API_KEY", env)
         self.assertNotIn("HTTP_PROXY", env)
         self.assertNotIn("CANARY_SECRET", json.dumps(command))
         self.assertNotIn("local-key", json.dumps(command))
         self.assertEqual(env["HOME"], str(self.root/"home"))
+
+    def test_pinned_ndjson_one_step(self):
+        events = self.root/"events.ndjson"
+        def event(kind, **extra):
+            return {"type": kind, "sessionID": "synthetic", "part": {
+                "sessionID": "synthetic", "messageID": "m", **extra}}
+        rows = [event("step_start"), event("text", type="text",
+            text=json.dumps(handoff.example_response(self.task))),
+            event("step_finish", reason="stop")]
+        events.write_text("\n".join(map(json.dumps, rows)))
+        events.chmod(0o600)
+        self.assertEqual(worker_runner._event_response(events), handoff.example_response(self.task))
+        for extra in [event("retry"), event("tool_use"), event("step_start"),
+                {"type":"text","sessionID":"other","part":{"sessionID":"other","messageID":"m","type":"text","text":"test"}}]:
+            events.write_text("\n".join(map(json.dumps, rows+[extra])))
+            with self.assertRaises(ValueError):
+                worker_runner._event_response(events)
 
     def test_wrong_binary_hash_blocks_before_launch(self):
         with patch.dict("os.environ", {"NYRA_LOCAL_WORKER_KEY":"local-key"}):

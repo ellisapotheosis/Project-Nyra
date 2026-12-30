@@ -1,0 +1,511 @@
+--- /dev/null
++++ b/server/lib/nyra-local-voice.ts
+@@ -0,0 +1,47 @@
++// Optional, fail-closed Nyra voice pilot. No external speech providers.
++export function localVoiceOnly(): boolean {
++  return process.env.NYRA_LOCAL_VOICE_ONLY === '1';
++}
++const SPEECH_URL = 'http://127.0.0.1:14001/v1/audio/speech';
++type SpeechChoice = { provider?: string; model?: string; voice?: string };
++
++export function localSpeechChoiceAllowed({ provider, model, voice }: SpeechChoice): boolean {
++  return (provider === undefined || provider === 'openai') &&
++    (model === undefined || model === 'tts-1' || model === 'nyra-voice-tts') &&
++    (voice === undefined || voice === 'af_heart');
++}
++
++export async function localSpeech(text: string): Promise<Response> {
++  const key = process.env.NYRA_VOICE_TTS_KEY;
++  if (!key || !key.trim()) return new Response('Local speech unavailable', { status: 503 });
++  try {
++    const response = await fetch(SPEECH_URL, {
++      method: 'POST', redirect: 'error', cache: 'no-store',
++      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
++      body: JSON.stringify({ model: 'nyra-voice-tts', voice: 'af_heart', input: text, response_format: 'mp3' }),
++      signal: AbortSignal.timeout(30_000),
++    });
++    if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'audio/mpeg' || !response.body) {
++      await response.body?.cancel();
++      return new Response('Local speech unavailable', { status: 503 });
++    }
++    const reader = response.body.getReader();
++    const chunks: Uint8Array[] = [];
++    let size = 0;
++    for (;;) {
++      const { value, done } = await reader.read();
++      if (done) break;
++      size += value.byteLength;
++      if (size > 16 * 1024 * 1024) {
++        await reader.cancel();
++        return new Response('Local speech response too large', { status: 502 });
++      }
++      chunks.push(value);
++    }
++    return new Response(Buffer.concat(chunks), {
++      headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },
++    });
++  } catch {
++    return new Response('Local speech unavailable', { status: 503 });
++  }
++}
+--- a/server/routes/tts.ts
++++ b/server/routes/tts.ts
+@@ -16,6 +16,7 @@
+  */
+ 
+ import { Hono } from 'hono';
++import { localVoiceOnly, localSpeechChoiceAllowed, localSpeech } from '../lib/nyra-local-voice.js';
+ import { zValidator } from '@hono/zod-validator';
+ import { z } from 'zod';
+ import crypto from 'node:crypto';
+@@ -64,6 +65,14 @@
+   async (c) => {
+     try {
+       const { text, voice: rawVoice, provider: rawProvider, model: rawModel } = c.req.valid('json');
++
++      if (localVoiceOnly()) {
++        if (!localSpeechChoiceAllowed({ provider: rawProvider, model: rawModel, voice: rawVoice })) {
++          return c.text('Only local speech is enabled', 403);
++        }
++        // Never enter the legacy provider fallback or shared audio cache.
++        return localSpeech(text);
++      }
+ 
+       // Normalize "qwen" → "replicate" + model "qwen-tts" for backward compat
+       const isLegacyQwen = rawProvider === 'qwen';
+@@ -88,7 +97,7 @@
+           : useReplicate
+             ? 'replicate'
+             : 'openai';
+-      console.log(`[tts] provider=${effectiveProvider} voice=${voice} text="${text.slice(0, 50)}..."`);
++      console.log(`[tts] provider=${effectiveProvider}`);
+ 
+       const xiaomiConfig = effectiveProvider === 'xiaomi' ? getTTSConfig().xiaomi : null;
+       const xiaomiStyle = xiaomiConfig?.style || '';
+@@ -145,7 +154,7 @@
+       setTtsCache(hash, result.buf);
+       return audioResponse(result.buf, ct);
+     } catch (err) {
+-      console.error('[tts] error:', (err as Error).message || err);
++      console.error('[tts] request failed');
+       return c.text('TTS failed', 500);
+     }
+   },
+@@ -157,6 +166,7 @@
+ 
+ /** GET /api/tts/config — return current TTS voice config */
+ app.get('/api/tts/config', rateLimitGeneral, (c) => {
++  if (localVoiceOnly()) return c.json({ ...getTTSConfig(), localOnly: true, openai: { model: 'tts-1', voice: 'af_heart', realtimeVoice: '', instructions: '' } });
+   return c.json(getTTSConfig());
+ });
+ 
+@@ -191,6 +201,7 @@
+ /** PUT /api/tts/config — partial update TTS voice config */
+ app.put('/api/tts/config', rateLimitGeneral, async (c) => {
+   try {
++    if (localVoiceOnly()) return c.text('Local voice configuration is locked', 403);
+     const patch = await c.req.json();
+     const err = validateTTSPatch(patch);
+     if (err) return c.text(err, 400);
+--- a/server/routes/transcribe.ts
++++ b/server/routes/transcribe.ts
+@@ -7,6 +7,7 @@
+  */
+ 
+ import { Hono } from 'hono';
++import { localVoiceOnly } from '../lib/nyra-local-voice.js';
+ import { config, updateConfig } from '../lib/config.js';
+ import { SUPPORTED_LANGUAGES } from '../lib/constants.js';
+ import { writeEnvKey } from '../lib/env-file.js';
+@@ -35,6 +36,9 @@
+ 
+ app.post('/api/transcribe', rateLimitTranscribe, async (c) => {
+   try {
++    if (localVoiceOnly() && (config.sttProvider !== 'local' || getActiveModel() !== 'base')) {
++      return c.text('Local transcription unavailable', 503);
++    }
+     const body = await c.req.parseBody();
+     const file = body['file'];
+ 
+@@ -52,7 +56,7 @@
+ 
+     const arrayBuf = await file.arrayBuffer();
+     const fileData = Buffer.from(arrayBuf);
+-    const filename = file.name || 'audio.webm';
++    const filename = localVoiceOnly() ? 'voice-input' : (file.name || 'audio.webm');
+ 
+     // Route to configured STT provider (pass language hint)
+     const lang = config.language;
+@@ -67,12 +71,12 @@
+     }
+ 
+     if (!result.ok) {
+-      return c.text(result.message, result.status as 400 | 500);
++      return c.text(localVoiceOnly() ? 'Local transcription failed' : result.message, result.status as 400 | 500);
+     }
+ 
+     return c.json({ text: result.text });
+   } catch (err) {
+-    console.error('[transcribe] error:', (err as Error).message || err);
++    console.error('[transcribe] request failed');
+     return c.text('Transcription failed', 500);
+   }
+ });
+@@ -115,6 +119,7 @@
+  */
+ app.put('/api/transcribe/config', async (c) => {
+   try {
++    if (localVoiceOnly()) return c.text('Local transcription configuration is locked', 403);
+     const body = await c.req.json() as { model?: string; provider?: string; language?: string };
+     const messages: string[] = [];
+ 
+--- a/server/services/whisper-local.ts
++++ b/server/services/whisper-local.ts
+@@ -14,6 +14,7 @@
+ import { initWhisper } from '@fugood/whisper.node';
+ import type { WhisperContext, TranscribeOptions } from '@fugood/whisper.node';
+ import { config } from '../lib/config.js';
++import { localVoiceOnly } from '../lib/nyra-local-voice.js';
+ import { WHISPER_MODEL_FILES, WHISPER_MODELS_BASE_URL } from '../lib/constants.js';
+ import { resolveLanguage } from '../lib/language.js';
+ 
+@@ -77,7 +78,7 @@
+   // gate — it returns true on CUDA-only NVIDIA containers where nvidia-smi
+   // works but no Vulkan ICD is installed, and forcing 'vulkan' in that case
+   // makes initWhisper throw at context init.
+-  const useGpu = process.platform !== 'linux' || hasVulkanBackend();
++  const useGpu = !localVoiceOnly() && (process.platform !== 'linux' || hasVulkanBackend());
+   const backend = process.platform === 'linux' && useGpu ? 'vulkan' : undefined;
+ 
+   // initWhisper throws synchronously inside the promise if the requested
+@@ -474,7 +475,7 @@
+ 
+   try {
+     // 1. Save uploaded audio to temp file
+-    writeFileSync(inputTmp, fileData);
++    writeFileSync(inputTmp, fileData, { mode: 0o600 });
+ 
+     // 2. Convert to 16kHz mono WAV
+     try {
+@@ -492,7 +493,7 @@
+       // availableParallelism honors cgroup CPU quota on Linux (libuv reads
+       // cgroup v1/v2 CFS limits + sched_getaffinity); cpus().length over-allocates
+       // worker threads inside containers with a CPU quota smaller than the host.
+-      maxThreads: availableParallelism(),
++      maxThreads: localVoiceOnly() ? Math.min(2, availableParallelism()) : availableParallelism(),
+     };
+     const { promise } = ctx.transcribeFile(wavTmp, transcribeOpts);
+ 
+--- a/server/routes/voice-call.ts
++++ b/server/routes/voice-call.ts
+@@ -20,6 +20,7 @@
+  */
+ 
+ import { Hono } from 'hono';
++import { localVoiceOnly } from '../lib/nyra-local-voice.js';
+ import { randomBytes } from 'node:crypto';
+ import { z } from 'zod';
+ import { config } from '../lib/config.js';
+@@ -28,6 +29,10 @@
+ import { rateLimitGeneral } from '../middleware/rate-limit.js';
+ 
+ const app = new Hono();
++app.use('/api/voice-call/*', async (c, next) => {
++  if (localVoiceOnly()) return c.text('Realtime voice calls are disabled', 403);
++  await next();
++});
+ 
+ const CATALOG_TIMEOUT_MS = 15_000;
+ const CREATE_TIMEOUT_MS = 30_000;
+--- a/server/services/openai-tts.ts
++++ b/server/services/openai-tts.ts
+@@ -68,9 +68,9 @@
+   });
+ 
+   if (!resp.ok) {
+-    const errBody = await resp.text();
+-    console.error('[tts:openai] API error:', resp.status, errBody);
+-    return { ok: false, status: resp.status, message: errBody };
++    await resp.body?.cancel();
++    console.error('[tts:openai] API error:', resp.status);
++    return { ok: false, status: resp.status, message: 'Speech provider failed' };
+   }
+ 
+   const buf = Buffer.from(await resp.arrayBuffer());
+--- a/server/routes/api-keys.ts
++++ b/server/routes/api-keys.ts
+@@ -7,6 +7,7 @@
+  */
+ 
+ import { Hono } from 'hono';
++import { localVoiceOnly } from '../lib/nyra-local-voice.js';
+ import { config } from '../lib/config.js';
+ import { writeEnvKey } from '../lib/env-file.js';
+ import { rateLimitGeneral } from '../middleware/rate-limit.js';
+@@ -25,6 +26,7 @@
+ /** PUT /api/keys — save API keys to .env and update runtime config */
+ app.put('/api/keys', rateLimitGeneral, async (c) => {
+   try {
++    if (localVoiceOnly()) return c.text('Provider keys are locked in local voice mode', 403);
+     const body = await c.req.json() as Record<string, string>;
+     const results: string[] = [];
+ 
+--- a/src/contexts/SettingsContext.tsx
++++ b/src/contexts/SettingsContext.tsx
+@@ -66,6 +66,7 @@
+   toggleShowSystemResources: () => void;
+ }
+ 
++const LOCAL_VOICE_ONLY = import.meta.env.VITE_NYRA_LOCAL_VOICE_ONLY === '1';
+ const SettingsContext = createContext<SettingsContextValue | null>(null);
+ const FONT_REFRESH_STORAGE_KEY = 'nerve:font-refresh-20261031';
+ const KANBAN_VISIBILITY_STORAGE_KEY = 'nerve:workspace:kanban-visible';
+@@ -164,21 +165,24 @@
+ export function SettingsProvider({ children }: { children: ReactNode }) {
+   const [soundEnabled, setSoundEnabled] = useState(() => readStorage('oc-sound') === 'true');
+   const [uiSoundVolume, setUiSoundVolumeState] = useState(resolveInitialUiSoundVolume);
+-  const [ttsProvider, setTtsProvider] = useState<TTSProvider>(() => migrateTTSProvider(readStorage('oc-tts-provider') || 'edge'));
+-  const [ttsModel, setTtsModelState] = useState(() => readStorage('oc-tts-model') || '');
++  const [ttsProvider, setTtsProvider] = useState<TTSProvider>(() => LOCAL_VOICE_ONLY ? 'openai' : migrateTTSProvider(readStorage('oc-tts-provider') || 'edge'));
++  const [ttsModel, setTtsModelState] = useState(() => LOCAL_VOICE_ONLY ? 'tts-1' : readStorage('oc-tts-model') || '');
+   const [sttProvider, setSttProviderState] = useState<STTProvider>(() => {
++    if (LOCAL_VOICE_ONLY) return 'local';
+     const saved = readStorage('oc-stt-provider') as STTProvider | null;
+     return saved === 'openai' ? 'openai' : 'local';
+   });
+   const [sttInputMode, setSttInputModeState] = useState<STTInputMode>(() => {
++    if (LOCAL_VOICE_ONLY) return 'local';
+     const saved = readStorage('nerve:sttInputMode') as STTInputMode | null;
+     return saved === 'browser' || saved === 'local' || saved === 'hybrid' ? saved : 'hybrid';
+   });
+-  const [sttModel, setSttModelState] = useState(() => readStorage('oc-stt-model') || 'base');
++  const [sttModel, setSttModelState] = useState(() => LOCAL_VOICE_ONLY ? 'base' : readStorage('oc-stt-model') || 'base');
+   const [wakeWordEnabled, setWakeWordEnabled] = useState(() => (
+-    getWakeWordSupport().supported && readStorage(WAKE_WORD_STORAGE_KEY) === 'true'
++    !LOCAL_VOICE_ONLY && getWakeWordSupport().supported && readStorage(WAKE_WORD_STORAGE_KEY) === 'true'
+   ));
+   const [liveTranscriptionPreview, setLiveTranscriptionPreview] = useState(() => {
++    if (LOCAL_VOICE_ONLY) return false;
+     const saved = readStorage('nerve:liveTranscriptionPreview');
+     return saved === 'true';
+   });
+@@ -282,6 +286,7 @@
+   }, []);
+ 
+   const toggleLiveTranscriptionPreview = useCallback(() => {
++    if (LOCAL_VOICE_ONLY) return;
+     setLiveTranscriptionPreview(prev => {
+       const next = !prev;
+       writeStorage('nerve:liveTranscriptionPreview', String(next));
+@@ -290,6 +295,7 @@
+   }, []);
+ 
+   const changeTtsProvider = useCallback((provider: TTSProvider) => {
++    if (LOCAL_VOICE_ONLY) return;
+     setTtsProvider(provider);
+     writeStorage('oc-tts-provider', provider);
+     // Reset model when switching providers because models are provider-specific
+@@ -298,6 +304,7 @@
+   }, []);
+ 
+   const changeTtsModel = useCallback((model: string) => {
++    if (LOCAL_VOICE_ONLY) return;
+     setTtsModelState(model);
+     writeStorage('oc-tts-model', model);
+   }, []);
+@@ -308,6 +315,7 @@
+   // pushing its own stored or default values. Only an explicit change in
+   // Settings (changeSttProvider / changeSttModel) sets the server.
+   useEffect(() => {
++    if (LOCAL_VOICE_ONLY) return;
+     fetch('/api/transcribe/config')
+       .then(resp => resp.ok ? resp.json() : null)
+       .then(data => {
+@@ -336,6 +344,7 @@
+   }, []);
+ 
+   const changeSttProvider = useCallback((provider: STTProvider) => {
++    if (LOCAL_VOICE_ONLY) return;
+     setSttProviderState(provider);
+     writeStorage('oc-stt-provider', provider);
+     // Notify server to switch provider
+@@ -347,11 +356,13 @@
+   }, []);
+ 
+   const changeSttInputMode = useCallback((mode: STTInputMode) => {
++    if (LOCAL_VOICE_ONLY) return;
+     setSttInputModeState(mode);
+     writeStorage('nerve:sttInputMode', mode);
+   }, []);
+ 
+   const changeSttModel = useCallback((model: string) => {
++    if (LOCAL_VOICE_ONLY) return;
+     setSttModelState(model);
+     writeStorage('oc-stt-model', model);
+     // Notify server to switch model
+@@ -363,11 +374,13 @@
+   }, []);
+ 
+   const handleWakeWordState = useCallback((enabled: boolean, toggle: () => void) => {
++    if (LOCAL_VOICE_ONLY) return;
+     setWakeWordEnabled(enabled);
+     wakeWordToggleRef.current = toggle;
+   }, []);
+ 
+   const handleToggleWakeWord = useCallback(() => {
++    if (LOCAL_VOICE_ONLY) return;
+     if (wakeWordToggleRef.current) {
+       wakeWordToggleRef.current();
+       return;
+--- a/src/features/voice/useVoiceInput.ts
++++ b/src/features/voice/useVoiceInput.ts
+@@ -64,6 +64,8 @@
+ 
+ /** Get SpeechRecognition constructor with webkit prefix fallback. */
+ function getSpeechRecognition(): SpeechRecognitionConstructor | undefined {
++  // Web Speech recognition can send audio to a remote vendor. Never instantiate it in the private build.
++  if (import.meta.env.VITE_NYRA_LOCAL_VOICE_ONLY === '1') return undefined;
+   const w = window as WindowWithSpeechRecognition;
+   return w.SpeechRecognition || w.webkitSpeechRecognition;
+ }
+@@ -272,6 +274,7 @@
+   privatePrompt = false,
+   dictationOnly = false,
+ ) {
++  if (import.meta.env.VITE_NYRA_LOCAL_VOICE_ONLY === '1') sttInputMode = 'local';
+   const [micOwner] = useState(() => Symbol('voice-input'));
+   const [state, setState] = useState<VoiceState>('idle');
+   const stateRef = useRef<VoiceState>('idle');
+--- a/src/features/settings/AudioSettings.tsx
++++ b/src/features/settings/AudioSettings.tsx
+@@ -635,6 +635,14 @@
+     return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+   }, [activeWakePhrase, agentName, langState?.language]);
+ 
++  if (import.meta.env.VITE_NYRA_LOCAL_VOICE_ONLY === '1') return (
++    <div className="space-y-4">
++      <h3 className="settings-heading">Private local voice</h3>
++      <p>Push-to-talk uses CPU Whisper base. Speech uses the private Nyra voice route. Cloud providers, browser recognition, wake words and realtime calls are disabled.</p>
++      {showOutput && <label className="settings-row">Read replies aloud <Switch checked={soundEnabled} onCheckedChange={onToggleSound} /></label>}
++    </div>
++  );
++
+   return (
+     <div className="space-y-4">
+       <div className="space-y-1.5">
+--- /dev/null
++++ b/server/lib/nyra-local-voice.test.ts
+@@ -0,0 +1,41 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { localSpeech, localSpeechChoiceAllowed } from './nyra-local-voice.js';
++describe('Nyra local voice', () => {
++  beforeEach(() => vi.stubEnv('NYRA_VOICE_TTS_KEY','synthetic-voice-key'));
++  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
++  it.each(['edge','replicate','xiaomi','qwen','unknown'])('rejects provider %s', provider => {
++    expect(localSpeechChoiceAllowed({provider})).toBe(false);
++  });
++  it.each(['gpt-realtime-2.1-mini','gpt-4o-mini-tts','arbitrary'])('rejects model %s', model => {
++    expect(localSpeechChoiceAllowed({model})).toBe(false);
++  });
++  it('resolves omitted choices and tts-1 to exactly one fixed route', async () => {
++    expect(localSpeechChoiceAllowed({})).toBe(true);
++    expect(localSpeechChoiceAllowed({provider:'openai',model:'tts-1'})).toBe(true);
++    const fetchMock=vi.fn(async () => new Response('synthetic', {headers:{'content-type':'audio/mpeg'}}));
++    vi.stubGlobal('fetch',fetchMock);
++    const result=await localSpeech('synthetic phrase');
++    expect(result.status).toBe(200);
++    expect(result.headers.get('cache-control')).toBe('no-store');
++    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:14001/v1/audio/speech', expect.objectContaining({
++      redirect:'error', cache:'no-store', body:JSON.stringify({model:'nyra-voice-tts',voice:'af_heart',input:'synthetic phrase',response_format:'mp3'}),
++      headers:{Authorization:'Bearer synthetic-voice-key','Content-Type':'application/json'}
++    }));
++  });
++  it('does not use generic keys if dedicated key absent', async () => {
++    vi.stubEnv('NYRA_VOICE_TTS_KEY','');vi.stubEnv('OPENAI_API_KEY','synthetic-generic');
++    const fetchMock=vi.fn();vi.stubGlobal('fetch',fetchMock);
++    expect((await localSpeech('synthetic')).status).toBe(503);
++    expect(fetchMock).not.toHaveBeenCalled();
++  });
++  it('does not expose rejected upstream response body or retry', async () => {
++    const fetchMock=vi.fn(async () => new Response('private-canary', {status:500}));vi.stubGlobal('fetch',fetchMock);
++    const result=await localSpeech('synthetic');expect(result.status).toBe(503);
++    expect(await result.text()).not.toContain('private-canary');expect(fetchMock).toHaveBeenCalledTimes(1);
++  });
++  it('rejects custom voices and non-audio response', async () => {
++    expect(localSpeechChoiceAllowed({voice:'custom'})).toBe(false);
++    vi.stubGlobal('fetch',vi.fn(async () => new Response('synthetic')));
++    expect((await localSpeech('synthetic')).status).toBe(503);
++  });
++});
+--- a/server/routes/tts.test.ts
++++ b/server/routes/tts.test.ts
+@@ -95,6 +95,27 @@
+     return app;
+   }
+ 
++  it('local-only rejects external choices, ignores unsafe defaults and never calls legacy cache', async () => {
++    vi.stubEnv('NYRA_LOCAL_VOICE_ONLY','1');
++    vi.stubEnv('NYRA_VOICE_TTS_KEY','synthetic-key');
++    const fetchMock=vi.fn(async () => new Response('synthetic-audio',{headers:{'content-type':'audio/mpeg'}}));
++    vi.stubGlobal('fetch',fetchMock);
++    try {
++      mockDeps({openaiKey:'generic-key',replicateToken:'generic-replicate',realCache:true});
++      const app=await buildApp();
++      const post=(body:object)=>app.request('/api/tts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:'synthetic-canary',...body})});
++      for (const provider of ['edge','xiaomi','qwen','replicate']) expect((await post({provider})).status).toBe(403);
++      expect((await post({provider:'openai',model:'gpt-realtime-2.1-mini'})).status).toBe(403);
++      expect((await post({})).status).toBe(200);
++      expect((await post({})).status).toBe(200);
++      expect(fetchMock).toHaveBeenCalledTimes(2);
++      const cache=await import('../services/tts-cache.js');
++      expect(cache.getTtsCache).not.toHaveBeenCalled();
++      expect(cache.setTtsCache).not.toHaveBeenCalled();
++      expect((await app.request('/api/tts/config',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({openai:{model:'gpt-realtime-2.1-mini'}})})).status).toBe(403);
++    } finally {vi.unstubAllEnvs();vi.unstubAllGlobals();}
++  });
++
+   describe('POST /api/tts', () => {
+     it('returns 400 when text is missing', async () => {
+       mockDeps();
+--- a/server/routes/transcribe.test.ts
++++ b/server/routes/transcribe.test.ts
+@@ -72,6 +72,20 @@
+     return app;
+   }
+ 
++  it('local voice blocks nonlocal provider and configuration writes', async () => {
++    vi.stubEnv('NYRA_LOCAL_VOICE_ONLY','1');
++    try {
++      mockDeps({sttProvider:'openai',openaiKey:'synthetic'});
++      const app=await buildApp();
++      expect((await app.request('/api/transcribe',{method:'POST'})).status).toBe(503);
++      const openai=await import('../services/openai-whisper.js');
++      expect(openai.transcribe).not.toHaveBeenCalled();
++      expect((await app.request('/api/transcribe/config',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({provider:'openai',model:'small'})})).status).toBe(403);
++      const local=await import('../services/whisper-local.js');
++      expect(local.setWhisperModel).not.toHaveBeenCalled();
++    } finally {vi.unstubAllEnvs();}
++  });
++
+   describe('GET /api/transcribe/config', () => {
+     it('returns current STT config', async () => {
+       mockDeps();
+--- a/server/routes/voice-call.test.ts
++++ b/server/routes/voice-call.test.ts
+@@ -52,6 +52,16 @@
+   afterEach(() => {
+     vi.restoreAllMocks();
+     vi.unstubAllGlobals();
++  });
++
++  it('local-only denies every realtime route before gateway RPC', async () => {
++    vi.stubEnv('NYRA_LOCAL_VOICE_ONLY','1');
++    try {
++      const {app,gatewayRpcCall}=await buildApp();
++      for(const suffix of ['catalog','create','offer','tool-call','wait','steer','transcript','close'])
++        expect((await post(app,'/api/voice-call/'+suffix,{sessionKey:SESSION_KEY})).status).toBe(403);
++      expect(gatewayRpcCall).not.toHaveBeenCalled();
++    } finally {vi.unstubAllEnvs();}
+   });
+ 
+   it('requires the normal /api auth session when auth is enabled', async () => {

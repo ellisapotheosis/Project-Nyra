@@ -1,0 +1,139 @@
+diff --git a/server/app.ts b/server/app.ts
+index c580334..259cf62 100644
+--- a/server/app.ts
++++ b/server/app.ts
+@@ -86,6 +86,13 @@ app.use(
+ );
+ // Authentication — after bodyLimit (reject oversized before auth), before compress/routes
+ app.use('*', authMiddleware);
++// In the optional native pilot, only text/voice and owner authentication may mutate HTTP state.
++app.use('/api/*', async (c,next) => {
++  if (process.env.NYRA_NATIVE_PILOT === '1' && !['GET','HEAD','OPTIONS'].includes(c.req.method)
++    && !['/api/auth/login','/api/auth/logout','/api/tts','/api/transcribe'].includes(c.req.path))
++    return c.json({error:'Private native pilot HTTP mutation denied'},403);
++  await next();
++});
+ // Apply compression to all routes except SSE (compression buffers chunks and breaks streaming)
+ app.use('*', async (c, next) => {
+   if (c.req.path === '/api/events' || c.req.path === '/api/files/raw' || c.req.path === '/api/chat-attachment') return next();
+diff --git a/server/lib/nyra-native-pilot.test.ts b/server/lib/nyra-native-pilot.test.ts
+new file mode 100644
+index 0000000..4b594c5
+--- /dev/null
++++ b/server/lib/nyra-native-pilot.test.ts
+@@ -0,0 +1,23 @@
++import { describe, it, expect } from 'vitest';
++import {nativePilotDenial as deny} from './nyra-native-pilot.js';
++const req=(method:string,params:Record<string,unknown>={})=>({type:'req',method,params});
++const chat=(sessionKey:string,message:string,extra:Record<string,unknown>={})=>req('chat.send',{sessionKey,message,deliver:false,idempotencyKey:'test',...extra});
++describe('private native owner gate',()=>{
++ it('local default text and explicit public Codex text/voice allowed',()=>{
++   expect(deny(chat('agent:main:main','local'))).toBeUndefined();
++   expect(deny(chat('agent:codex:main','[public] synthetic'))).toBeUndefined();
++   expect(deny(chat('agent:codex:main','[voice] [public] synthetic'))).toBeUndefined();
++ });
++ it('rejects accidental private cloud, unknown agents, missing/unsafe controls and attachments',()=>{
++   for(const p of [chat('agent:codex:main','private'),chat('agent:codex:main','[public] '),chat('agent:other:main','[public] synthetic'),chat('agent:main:main','/model openai/gpt-6.3-astra'),chat('agent:codex:main','[public] /fast on'),chat('agent:codex:main','[public] synthetic',{attachments:[{}]}),chat('agent:main:main','local',{model:'openai/gpt-6.3-astra'}),chat('agent:codex:main','[public] synthetic',{fastMode:true}),chat('agent:codex:main','[public] synthetic',{serviceTier:'priority'})]) expect(deny(p)).toBeTruthy();
++ });
++ it('exact agent selector and pinned session models only',()=>{
++   expect(deny(req('agents.list'))).toBeUndefined();
++   expect(deny(req('sessions.create',{key:'agent:codex:main',model:'openai/gpt-6.3-astra'}))).toBeUndefined();
++   expect(deny(req('sessions.patch',{key:'agent:main:main',model:'litellm/nyra-local'}))).toBeUndefined();
++   for(const p of [req('sessions.patch',{key:'agent:main:main',model:'openai/gpt-6.3-astra'}),req('sessions.patch',{key:'agent:codex:main',thinkingLevel:'ultra'}),req('sessions.patch',{key:'agent:codex:main',fastMode:true}),req('sessions.create',{key:'agent:codex:child',parentSessionKey:'agent:main:main'}),req('sessions.patch',{key:'agent:codex:main',authProfileId:'other'})]) expect(deny(p)).toBeTruthy();
++ });
++ it('denies privileged arbitrary tools/agents/scheduler/config/approval routing',()=>{
++   for(const m of ['agents.create','agents.delete','agent','sessions.send','cron.add','config.set','tools.invoke','exec.approval.resolve','device.pair.list','gateway.restart.request','chat.steerNow','plugin.approval.resolve']) expect(deny(req(m))).toBeTruthy();
++ });
++});
+diff --git a/server/lib/nyra-native-pilot.ts b/server/lib/nyra-native-pilot.ts
+new file mode 100644
+index 0000000..281e9d8
+--- /dev/null
++++ b/server/lib/nyra-native-pilot.ts
+@@ -0,0 +1,58 @@
++// Opt-in owner public-task cockpit. No automatic cloud fallback or arbitrary tools.
++const READ_METHODS = new Set([
++  'health','status','system-presence','agents.list','models.list','chat.history','chat.message.get',
++  'sessions.list','sessions.subscribe','sessions.messages.subscribe','sessions.messages.unsubscribe',
++  'progressCard.get','progressCard.refresh',
++]);
++const LOW_THINK = new Set(['off','minimal','low','medium','high',null]);
++const MODELS: Record<string,string> = {main:'litellm/nyra-local',codex:'openai/gpt-6.3-astra'};
++export const nativePilotEnabled = () => process.env.NYRA_NATIVE_PILOT === '1';
++const record = (x: unknown): Record<string,unknown> | undefined => x && typeof x==='object' && !Array.isArray(x) ? x as Record<string,unknown> : undefined;
++function targetAgent(p: Record<string,unknown>): 'main'|'codex'|undefined {
++  const key=p.sessionKey ?? p.key;
++  if (typeof key !== 'string') return undefined;
++  const m=/^agent:(main|codex):[A-Za-z0-9._:-]+$/.exec(key);
++  return m?.[1] as 'main'|'codex'|undefined;
++}
++function unsafeSpeed(o:unknown):boolean {
++  if (Array.isArray(o)) return o.some(unsafeSpeed);
++  const r=record(o); if (!r) return false;
++  for (const [key,v] of Object.entries(r)) {
++    const k=key.toLowerCase().replace(/[_-]/g,'');
++    if (['fast','fastmode','ultrafast','servicetier','priority','speedtier','speed'].includes(k)
++      && v!==false && v!==null && v!=='off' && v!=='normal' && v!=='standard') return true;
++    if (typeof v==='object' && unsafeSpeed(v)) return true;
++  }
++  return false;
++}
++function knownModel(agent:string,p:Record<string,unknown>):boolean {
++  return p.model===undefined || p.model===null || p.model===MODELS[agent];
++}
++/** Returns denial reason; undefined permits exactly the examined RPC. */
++export function nativePilotDenial(input:unknown):string|undefined {
++  const r=record(input); if (!r || r.type!=='req' || typeof r.method!=='string') return 'Invalid private cockpit request';
++  const p=record(r.params)??{};
++  if (unsafeSpeed(p)) return 'Fast, priority and ultrafast are disabled';
++  if (READ_METHODS.has(r.method)) return undefined;
++  const agent=targetAgent(p);
++  if (r.method==='chat.send') {
++    if (!agent || !knownModel(agent,p) || typeof p.message!=='string') return 'Select an existing local or Codex agent';
++    if (p.deliver!==false || p.attachments!==undefined || Object.keys(p).some(k=>!['sessionKey','message','deliver','idempotencyKey','model'].includes(k))) return 'Text-only private cockpit; no attachments or overrides';
++    let text=p.message.trimStart();
++    if (text.startsWith('[voice] ')) text=text.slice(8).trimStart();
++    if (agent==='codex') {
++      if (!text.startsWith('[public] ')) return 'Codex subscription requires [public] before sanitized text';
++      text=text.slice(9).trimStart();
++    }
++    if (!text || text.startsWith('/')) return 'Slash control commands are disabled';
++    return undefined;
++  }
++  if (r.method==='sessions.create' || r.method==='sessions.patch') {
++    if (!agent || !knownModel(agent,p) || p.parentSessionKey!==undefined) return 'Only existing agent roots and pinned models are allowed';
++    if (Object.keys(p).some(k=>!['key','sessionKey','model','label','thinkingLevel'].includes(k))) return 'Session overrides are not allowed';
++    if (p.thinkingLevel!==undefined && !LOW_THINK.has(p.thinkingLevel as string|null)) return 'Unsupported reasoning mode';
++    return undefined;
++  }
++  if (r.method==='chat.abort' && agent && typeof p.sessionId==='string' && typeof p.runId==='string') return undefined;
++  return 'Method not allowed in the private native pilot';
++}
+diff --git a/server/lib/ws-proxy.ts b/server/lib/ws-proxy.ts
+index 4a58943..cee5be6 100644
+--- a/server/lib/ws-proxy.ts
++++ b/server/lib/ws-proxy.ts
+@@ -26,6 +26,7 @@ import { createDeviceBlock, getDeviceIdentity } from './device-identity.js';
+ import { canInjectGatewayToken } from './trust-utils.js';
+ import { isAllowedOrigin, isLocalHost } from './origin-utils.js';
+ import { BoundedWebSocketSender } from './ws-backpressure.js';
++import { nativePilotEnabled, nativePilotDenial } from './nyra-native-pilot.js';
+ import type { Session, SessionListPrefix } from '../../src/session.js';
+ 
+ /** @internal — exported for test overrides */
+@@ -463,6 +464,15 @@ function createGatewayRelay(
+     // Check at dispatch (including buffered requests and the device retry).
+     // Parse the actual frame, not a substring: escaped methods and binary JSON
+     // have the same authority as text.
++    if (nativePilotEnabled() && handshakeComplete) {
++      let req: { id?: unknown } = {};
++      try { req = JSON.parse(data.toString()); } catch { return false; }
++      const denial = nativePilotDenial(req);
++      if (denial) {
++        sendToClient(JSON.stringify({ type:'res', id:req.id, ok:false, error:{code:'FORBIDDEN', message:denial} }), false);
++        return true;
++      }
++    }
+     if (serviceAuth && handshakeComplete) {
+       try {
+         const req = JSON.parse(data.toString());

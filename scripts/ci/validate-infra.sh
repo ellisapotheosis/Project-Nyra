@@ -12,6 +12,7 @@ done
 
 bash scripts/infra/assert-compose-source-of-truth.sh
 bash scripts/ci/test-repository-policy.sh
+bash scripts/ci/validate-private-cockpit.sh
 make validate
 make -C infra/hosts/worker-rtx5090-aio config
 echo "Infrastructure policy and the two staged Compose contracts passed offline."

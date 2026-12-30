@@ -1,0 +1,25 @@
+# Additional mock-only overlay; keep original network_mode:none, no ports.
+services:
+  omniroute:
+    environment:
+      HTTP_PROXY: http://127.0.0.1:3128
+      HTTPS_PROXY: http://127.0.0.1:3128
+      NO_PROXY: localhost,127.0.0.1,::1
+      PROXY_FAIL_OPEN: "false"
+      NYRA_RELAY_SOCKET: /run/nyra-relay/aihorde.sock
+    volumes:
+      - type: bind
+        source: ${NYRA_HORDE_RELAY_DIR:?Set owner-only short socket path}
+        target: /run/nyra-relay
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/omni-unix-relay.mjs
+        target: /app/nyra-unix-relay.mjs
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./tools/omni-fixture-guard.mjs
+        target: /app/nyra-fixture-guard.mjs
+        read_only: true
+        bind: {create_host_path: false}

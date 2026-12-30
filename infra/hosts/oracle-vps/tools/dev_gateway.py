@@ -19,6 +19,7 @@ CONFIG_FILE = ".env.dev-gateway-config.local"
 MODES = {"local", "subscription"}
 FIELDS = {
     "NYRA_DEV_MODE",
+    "NYRA_DEV_LOCAL_ALIAS",
     "NYRA_DEV_MASTER_KEY",
     "NYRA_DEV_SALT_KEY",
     "NYRA_DEV_DB_PASSWORD",
@@ -46,7 +47,8 @@ def parse_env(text):
 
 
 def validate_env(env):
-    if set(env) != FIELDS or env["NYRA_DEV_MODE"] not in MODES:
+    required = FIELDS - {"NYRA_DEV_LOCAL_ALIAS"}
+    if not required <= env.keys() <= FIELDS or env["NYRA_DEV_MODE"] not in MODES:
         raise ValueError("Unknown, missing or invalid gateway mode/fields.")
     master = env["NYRA_DEV_MASTER_KEY"]
     salt = env["NYRA_DEV_SALT_KEY"]
@@ -69,6 +71,10 @@ def validate_env(env):
     if (not re.fullmatch(r"openai/[A-Za-z0-9][A-Za-z0-9_.:-]{1,95}", model)
             or ".." in model or model.endswith((":", "."))):
         raise ValueError("Use the exact OpenAI-compatible model on the verified worker.")
+    alias = env.get("NYRA_DEV_LOCAL_ALIAS", "")
+    if alias not in {"", "local-glimmer"} or (alias and
+            (env["NYRA_DEV_MODE"] != "local" or "glimmer" not in model.casefold())):
+        raise ValueError("Only the reviewed Glimmer backend may opt in to the local-glimmer alias.")
     free_model, free_key, attestation = (env["NYRA_DEV_OR_FREE_MODEL"],
                                         env["NYRA_DEV_OR_FREE_KEY"],
                                         env["NYRA_DEV_OR_FREE_ACCOUNT_ATTESTATION"])
@@ -87,6 +93,10 @@ def build_config(env):
         "api_key": "os.environ/NYRA_AIO_EDGE_TOKEN",
         "drop_params": True,
     }}]
+    if env.get("NYRA_DEV_LOCAL_ALIAS") == "local-glimmer":
+        # Same exact backend, no second model process or fallback.
+        model_list.append({"model_name": "local-glimmer",
+                           "litellm_params": dict(model_list[0]["litellm_params"])})
     if env["NYRA_DEV_MODE"] != "local":
         for wildcard in ("chatgpt/gpt-*", "chatgpt/codex-*"):
             model_list.append({"model_name": wildcard, "litellm_params": {"model": wildcard},
@@ -104,10 +114,16 @@ def build_config(env):
             "disable_error_logs": True,
             "require_key_mcp_access_defined": True,
             "enable_mcp_registry": False,
+            "enable_public_model_hub": False,
+            "user_mcp_management_mode": "restricted",
+            "disable_requester_ip_address_logging": True,
+            "enable_chat_ui": True,
+            "enable_new_chat_ui": False,
             "agent_access_default_deny": True,
         },
         "litellm_settings": {
             "request_timeout": 60, "telemetry": False,
+            "public_model_groups": [],
             "turn_off_message_logging": True,
             "redact_user_api_key_info": True,
             "redact_messages_in_exceptions": True,

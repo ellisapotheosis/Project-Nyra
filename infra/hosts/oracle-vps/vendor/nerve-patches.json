@@ -1,0 +1,30 @@
+{
+  "upstream": "https://github.com/daggerhashimoto/openclaw-nerve",
+  "tag": "v1.7.0",
+  "commit": "bfab1d9a88743a450418fde6f8ae734913f6c973",
+  "activation": "optional private pilot only; no services are started by this manifest",
+  "ordered_patches": [
+    {
+      "name": "nerve-security.patch",
+      "sha256": "be7669aad5bcdf84244ea950efe713a13f13f6ca01ee6b237f810fe4ef20c9a6",
+      "purpose": "reviewed dependency security upgrade"
+    },
+    {
+      "name": "nyra-local-voice.patch",
+      "sha256": "71bc83534460e972abec7c7109a800736acc625e7a632d3287531acd214af8ae",
+      "purpose": "fail-closed local-only speech"
+    },
+    {
+      "name": "nerve-private.patch",
+      "sha256": "03d975c737fe254d60dea8908ba8b882dfe0ae800cadd33aee4f71cc236c611b",
+      "purpose": "private exact-origin, gateway scope and secure session guards"
+    },
+    {
+      "name": "nerve-native-owner-guard.patch",
+      "sha256": "084914c4210bd47ffd95c2907d32af74f5bb2c0bffa158339d5724724b0e74b9",
+      "purpose": "opt-in exact owner agent and public subscription guard"
+    }
+  ],
+  "verification": "Four exact patches verified in order on detached pinned upstream; dependency and voice patches previously built on ARM64. Native guard targeted 72 tests and server TypeScript build passed; separate actual private HTTPS acceptance passed.",
+  "distribution": "Tracked source patches under repository-root vendor/nerve/. Apply in order to isolated upstream Nerve checkout, never Project-Nyra."
+}

@@ -1,0 +1,319 @@
+diff --git a/server/lib/gateway-rpc.ts b/server/lib/gateway-rpc.ts
+index 604c5a8..527881b 100644
+--- a/server/lib/gateway-rpc.ts
++++ b/server/lib/gateway-rpc.ts
+@@ -259,7 +259,7 @@ function buildConnectParams(nonce: string) {
+   const clientId = 'openclaw-control-ui';
+   const clientMode = 'webchat';
+   const role = 'operator';
+-  const scopes = ['operator.admin', 'operator.read', 'operator.write'];
++  const scopes = process.env.NYRA_PRIVATE_PILOT === '1' ? ['operator.read', 'operator.write'] : ['operator.admin', 'operator.read', 'operator.write'];
+   const token = config.gatewayToken;
+ 
+   return {
+diff --git a/server/lib/origin-utils.ts b/server/lib/origin-utils.ts
+index 255a036..ef44195 100644
+--- a/server/lib/origin-utils.ts
++++ b/server/lib/origin-utils.ts
+@@ -39,7 +39,7 @@ export function isAllowedOrigin(origin: string | null | undefined): boolean {
+ 
+   try {
+     const parsed = new URL(origin);
+-    if (isLocalHost(parsed.hostname)) return true;
++    if (process.env.NYRA_PRIVATE_PILOT !== '1' && isLocalHost(parsed.hostname)) return true;
+     return ALLOWED_ORIGINS.has(parsed.origin);
+   } catch {
+     return false;
+diff --git a/server/lib/session-cookie.ts b/server/lib/session-cookie.ts
+index 28b4c55..136ecd0 100644
+--- a/server/lib/session-cookie.ts
++++ b/server/lib/session-cookie.ts
+@@ -8,15 +8,34 @@
+ 
+ import type { Context } from 'hono';
+ import { setCookie } from 'hono/cookie';
++import { getConnInfo } from '@hono/node-server/conninfo';
+ import { config, SESSION_COOKIE_NAME } from './config.js';
+ import { createSession } from './session.js';
+ 
++/** Trust HTTPS offload only for the exact private pilot origin and local relay. */
++export function isPrivateProxyHttps(remoteAddress: string | undefined, host: string | undefined, forwardedProto: string | undefined, forwardedHost: string | undefined, publicOrigin: string): boolean {
++  if (!remoteAddress || !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remoteAddress)) return false;
++  if (forwardedProto !== 'https') return false;
++  try {
++    const origin = new URL(publicOrigin);
++    return origin.protocol === 'https:' && origin.pathname === '/' && !origin.search && !origin.hash
++      && host === origin.host && forwardedHost === origin.host;
++  } catch { return false; }
++}
++
+ /** Set a freshly signed session cookie: HttpOnly, SameSite=Strict, and Secure when the request came over HTTPS. */
+ export function setSessionCookie(c: Context): void {
++  let proxyHttps = false;
++  if (process.env.NYRA_PRIVATE_PILOT === '1') {
++    try {
++      proxyHttps = isPrivateProxyHttps(getConnInfo(c).remote.address, c.req.header('host'),
++        c.req.header('x-forwarded-proto'), c.req.header('x-forwarded-host'), config.publicOrigin);
++    } catch { /* no trusted transport metadata */ }
++  }
+   setCookie(c, SESSION_COOKIE_NAME, createSession(config.sessionSecret, config.sessionTtlMs), {
+     httpOnly: true,
+     sameSite: 'Strict',
+-    secure: c.req.url.startsWith('https'),
++    secure: c.req.url.startsWith('https') || proxyHttps,
+     path: '/',
+     maxAge: Math.floor(config.sessionTtlMs / 1000),
+   });
+diff --git a/server/lib/ws-proxy.test.ts b/server/lib/ws-proxy.test.ts
+index eccb25d..63987ac 100644
+--- a/server/lib/ws-proxy.test.ts
++++ b/server/lib/ws-proxy.test.ts
+@@ -48,7 +48,7 @@ vi.mock('./openclaw-bin.js', () => ({
+   resolveOpenclawBin: vi.fn(() => '/usr/bin/echo'),
+ }));
+ 
+-import { setupWebSocketProxy, closeAllWebSockets, isConfiguredGatewayTarget, gatewayRelayUrl, _internals } from './ws-proxy.js';
++import { setupWebSocketProxy, closeAllWebSockets, isConfiguredGatewayTarget, isPrivateGatewayTarget, gatewayRelayUrl, _internals } from './ws-proxy.js';
+ import { config, WS_ALLOWED_HOSTS } from './config.js';
+ import { verifySession, parseSessionCookie } from './session.js';
+ import { createDeviceBlock } from './device-identity.js';
+@@ -221,6 +221,39 @@ describe('ws-proxy', () => {
+       });
+     });
+ 
++    it('private pilot rejects other loopback ports and requires explicit browser origin', async () => {
++      vi.stubEnv('NYRA_PRIVATE_PILOT', '1');
++      const previous = mockedConfig.gatewayUrl;
++      try {
++        mockedConfig.gatewayUrl = mockGw.httpUrl;
++        for (const headers of [{}, { Origin: 'http://127.0.0.1:14001' }, { Origin: 'https://evil.example' }]) {
++          const denied = new WebSocket(`ws://127.0.0.1:${proxyPort}/ws?target=${encodeURIComponent(mockGw.url)}`, { headers });
++          const status = await new Promise<number | undefined>((resolve, reject) => {
++            denied.once('unexpected-response', (_request, response) => {
++              response.resume();
++              resolve(response.statusCode);
++              denied.on('error', () => undefined);
++              denied.terminate();
++            });
++            denied.once('error', reject);
++          });
++          expect(status).toBe(403);
++        }
++        const wrong = new WebSocket(`ws://127.0.0.1:${proxyPort}/ws?target=${encodeURIComponent('ws://127.0.0.1:14001')}`, {
++          headers: { Origin: 'http://127.0.0.1:3080' },
++        });
++        expect(await waitForClose(wrong)).toEqual({code:1008,reason:'Target not allowed'});
++        const exact = new WebSocket(`ws://127.0.0.1:${proxyPort}/ws?target=${encodeURIComponent(mockGw.url)}`, {
++          headers: { Origin: 'http://127.0.0.1:3080' },
++        });
++        expect(JSON.parse(await waitForMessage(exact)).event).toBe('connect.challenge');
++        exact.close();
++      } finally {
++        mockedConfig.gatewayUrl = previous;
++        vi.unstubAllEnvs();
++      }
++    });
++
+     it('allows root path for gateway target', async () => {
+       const ws = new WebSocket(
+         `ws://127.0.0.1:${proxyPort}/ws?target=${encodeURIComponent(mockGw.url)}`,
+@@ -1019,10 +1052,10 @@ describe('ws-proxy', () => {
+     let frameCounter = 0;
+ 
+     /** Connect as a trusted loopback client and return the connect params the gateway received. */
+-    async function forwardedConnectParams(target: string, params: Record<string, unknown>): Promise<Record<string, unknown>> {
++    async function forwardedConnectParams(target: string, params: Record<string, unknown>, origin?: string): Promise<Record<string, unknown>> {
+       mockGw.clearReceived();
+       const id = `c-target-${++frameCounter}`;
+-      const ws = new WebSocket(`ws://127.0.0.1:${proxyPort}/ws?target=${encodeURIComponent(target)}`);
++      const ws = new WebSocket(`ws://127.0.0.1:${proxyPort}/ws?target=${encodeURIComponent(target)}`, origin ? {headers:{Origin:origin}} : undefined);
+       try {
+         await new Promise<void>((resolve) => ws.on('open', resolve));
+         const response = new Promise<void>((resolve, reject) => {
+@@ -1089,6 +1122,25 @@ describe('ws-proxy', () => {
+       expect(authOf(params).token).toBe('');
+     });
+ 
++    it('private pilot pins server token, client role and minimum scopes despite browser overrides', async () => {
++      vi.stubEnv('NYRA_PRIVATE_PILOT', '1');
++      const previous = mockedConfig.gatewayUrl;
++      try {
++        mockedConfig.gatewayUrl = mockGw.httpUrl;
++        const params = await forwardedConnectParams(mockGw.url + '/ws', {
++          auth: { token: 'client-override' }, client: { id: 'untrusted-client', mode: 'node' },
++          role: 'node', scopes: ['operator.admin', 'operator.pairing', 'operator.approvals'],
++        }, 'http://127.0.0.1:3080');
++        expect(authOf(params).token).toBe('test-token');
++        expect(params.role).toBe('operator');
++        expect(params.scopes).toEqual(['operator.read','operator.write']);
++        expect(params.client).toMatchObject({id:'openclaw-control-ui',mode:'webchat',platform:'web'});
++      } finally {
++        mockedConfig.gatewayUrl = previous;
++        vi.unstubAllEnvs();
++      }
++    });
++
+     it('forwards the client token unchanged toward another allowed host', async () => {
+       mockedConfig.gatewayUrl = `http://gateway.example:${mockGw.port}`;
+       const params = await forwardedConnectParams(mockGw.url + '/ws', {
+@@ -1166,6 +1218,19 @@ describe('isConfiguredGatewayTarget', () => {
+     expect(isConfiguredGatewayTarget(new URL('ws://127.0.0.2:18789/ws'))).toBe(false);
+   });
+ 
++  it('private pilot accepts only exact configured host/port/scheme with safe WS path', () => {
++    mockedGatewayConfig.gatewayUrl = 'http://127.0.0.1:19189';
++    for (const target of ['ws://127.0.0.1:19189', 'ws://127.0.0.1:19189/ws']) {
++      expect(isPrivateGatewayTarget(new URL(target))).toBe(true);
++    }
++    for (const target of [
++      'ws://localhost:19189', 'ws://[::1]:19189', 'ws://127.0.0.1:14001',
++      'wss://127.0.0.1:19189', 'ws://evil.example:19189', 'http://127.0.0.1:19189',
++      'ws://user:pass@127.0.0.1:19189', 'ws://127.0.0.1:19189/admin',
++      'ws://127.0.0.1:19189/?token=synthetic', 'ws://127.0.0.1:19189/#fragment',
++    ]) expect(isPrivateGatewayTarget(new URL(target))).toBe(false);
++  });
++
+   it('rejects every target when GATEWAY_URL does not parse', () => {
+     mockedGatewayConfig.gatewayUrl = 'not a url';
+     expect(isConfiguredGatewayTarget(new URL('ws://127.0.0.1:18789/ws'))).toBe(false);
+diff --git a/server/lib/ws-proxy.ts b/server/lib/ws-proxy.ts
+index 612a52d..4a58943 100644
+--- a/server/lib/ws-proxy.ts
++++ b/server/lib/ws-proxy.ts
+@@ -73,6 +73,21 @@ export function isConfiguredGatewayTarget(targetUrl: URL): boolean {
+  * the listener the server's own gateway calls use, never another process on a
+  * different loopback address. Every other target is returned unchanged.
+  */
++/** Private pilot: the relay must never become a general localhost/remote proxy. */
++export function isPrivateGatewayTarget(targetUrl: URL): boolean {
++  try {
++    const configured = new URL(config.gatewayUrl);
++    return ['ws:', 'wss:'].includes(targetUrl.protocol)
++      && targetUrl.hostname === configured.hostname
++      && isConfiguredGatewayTarget(targetUrl)
++      && !targetUrl.username && !targetUrl.password
++      && !targetUrl.search && !targetUrl.hash
++      && ['/', '/ws'].includes(targetUrl.pathname);
++  } catch {
++    return false;
++  }
++}
++
+ export function gatewayRelayUrl(targetUrl: URL): URL {
+   if (!isConfiguredGatewayTarget(targetUrl)) return targetUrl;
+   const gatewayHost = new URL(config.gatewayUrl).hostname;
+@@ -204,7 +219,7 @@ export function setupWebSocketProxy(server: HttpServer | HttpsServer): void {
+   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+     if (req.url?.startsWith('/ws')) {
+       const originHeader = Array.isArray(req.headers.origin) ? req.headers.origin[0] : req.headers.origin;
+-      if (!isAllowedOrigin(originHeader)) {
++      if (!isAllowedOrigin(originHeader) || (process.env.NYRA_PRIVATE_PILOT === '1' && !originHeader)) {
+         socket.write('HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\n\r\nOrigin not allowed');
+         socket.destroy();
+         return;
+@@ -231,7 +246,7 @@ export function setupWebSocketProxy(server: HttpServer | HttpsServer): void {
+     const url = new URL(req.url || '/', 'https://localhost');
+     const target = url.searchParams.get('target');
+ 
+-    console.log(`${tag} New connection: target=${target}`);
++    console.log(process.env.NYRA_PRIVATE_PILOT === "1" ? `${tag} New private connection` : `${tag} New connection: target=${target}`);
+ 
+     if (!target) {
+       clientWs.close(1008, 'Missing ?target= param');
+@@ -250,11 +265,14 @@ export function setupWebSocketProxy(server: HttpServer | HttpsServer): void {
+     // them bare (::1), so accept either form. The configured gateway always
+     // passes, so a remote GATEWAY_URL works without a WS_ALLOWED_HOSTS entry.
+     const bareHostname = targetUrl.hostname.replace(/^\[(.*)\]$/, '$1');
+-    const hostAllowed = WS_ALLOWED_HOSTS.has(targetUrl.hostname)
+-      || WS_ALLOWED_HOSTS.has(bareHostname)
+-      || isConfiguredGatewayTarget(targetUrl);
++    const privatePilot = process.env.NYRA_PRIVATE_PILOT === '1';
++    const hostAllowed = privatePilot
++      ? isPrivateGatewayTarget(targetUrl)
++      : WS_ALLOWED_HOSTS.has(targetUrl.hostname)
++        || WS_ALLOWED_HOSTS.has(bareHostname)
++        || isConfiguredGatewayTarget(targetUrl);
+     if (!['ws:', 'wss:'].includes(targetUrl.protocol) || !hostAllowed) {
+-      console.warn(`${tag} Rejected: target not allowed: ${target}`);
++      console.warn(privatePilot ? `${tag} Rejected: private target not allowed` : `${tag} Rejected: target not allowed: ${target}`);
+       clientWs.close(1008, 'Target not allowed');
+       return;
+     }
+@@ -403,8 +421,15 @@ function createGatewayRelay(
+     clearChallengeTimer();
+ 
+     let modified = savedConnectMsg;
+-    // Inject gateway token proxy-side for trusted clients if not provided by browser
+-    if (injectToken && config.gatewayToken && !(modified.params as ConnectParams)?.auth?.token) {
++    const privatePilot = process.env.NYRA_PRIVATE_PILOT === '1';
++    if (privatePilot && (!injectToken || !config.gatewayToken || !useDeviceIdentity || !nonce)) {
++      clientWs.close(1008, 'Private gateway identity required');
++      gwWs.close();
++      return;
++    }
++    // Private cockpit always uses its fixed server credential, not browser overrides.
++    // Default upstream behavior remains unchanged outside the opt-in pilot.
++    if (injectToken && config.gatewayToken && (privatePilot || !(modified.params as ConnectParams)?.auth?.token)) {
+       serviceAuth = true;
+       modified = {
+         ...modified,
+@@ -492,6 +517,7 @@ function createGatewayRelay(
+ 
+     gwWs = new WebSocket(targetUrl.toString(), {
+       headers: { Origin: clientOrigin },
++      followRedirects: false,
+     });
+     gwSender = new BoundedWebSocketSender(gwWs, {
+       label: `${tag} client->gateway`,
+@@ -690,10 +716,11 @@ interface ConnectParams {
+ 
+ function injectDeviceIdentity(msg: Record<string, unknown>, nonce: string, logTag = '[ws-proxy]'): Record<string, unknown> {
+   const params = (msg.params || {}) as ConnectParams;
+-  const clientId = params.client?.id || 'nerve-ui';
+-  const clientMode = params.client?.mode || 'webchat';
+-  const role = params.role || 'operator';
+-  const scopes = params.scopes || ['operator.admin', 'operator.read', 'operator.write'];
++  const privatePilot = process.env.NYRA_PRIVATE_PILOT === '1';
++  const clientId = privatePilot ? 'openclaw-control-ui' : (params.client?.id || 'nerve-ui');
++  const clientMode = privatePilot ? 'webchat' : (params.client?.mode || 'webchat');
++  const role = privatePilot ? 'operator' : (params.role || 'operator');
++  const scopes = privatePilot ? ['operator.read', 'operator.write'] : (params.scopes || ['operator.admin', 'operator.read', 'operator.write']);
+   const token = params.auth?.token || '';
+ 
+   const scopeSet = new Set(scopes);
+@@ -716,6 +743,7 @@ function injectDeviceIdentity(msg: Record<string, unknown>, nonce: string, logTa
+     ...msg,
+     params: {
+       ...params,
++      ...(privatePilot ? { role, client: { ...params.client, id: clientId, mode: clientMode, platform: 'web' } } : {}),
+       scopes: finalScopes,
+       device,
+     },
+diff --git a/server/lib/session-cookie.test.ts b/server/lib/session-cookie.test.ts
+new file mode 100644
+index 0000000..b3489d9
+--- /dev/null
++++ b/server/lib/session-cookie.test.ts
+@@ -0,0 +1,22 @@
++import { describe, it, expect } from 'vitest';
++import { isPrivateProxyHttps } from './session-cookie.js';
++
++describe('private proxy HTTPS cookie', () => {
++  const host = 'oracle-vps.example.ts.net';
++  const origin = 'https://' + host;
++  it('accepts exact HTTPS host forwarded by the direct local relay', () => {
++    for (const address of ['127.0.0.1','::1','::ffff:127.0.0.1'])
++      expect(isPrivateProxyHttps(address, host, 'https', host, origin)).toBe(true);
++  });
++  it('rejects missing/mismatched/untrusted transport metadata', () => {
++    expect(isPrivateProxyHttps('100.64.1.2',host,'https',host,origin)).toBe(false);
++    expect(isPrivateProxyHttps(undefined,host,'https',host,origin)).toBe(false);
++    expect(isPrivateProxyHttps('127.0.0.1',host,'http',host,origin)).toBe(false);
++    expect(isPrivateProxyHttps('127.0.0.1',host,'https,http',host,origin)).toBe(false);
++    expect(isPrivateProxyHttps('127.0.0.1','other.example','https',host,origin)).toBe(false);
++    expect(isPrivateProxyHttps('127.0.0.1',host,'https','other.example',origin)).toBe(false);
++    expect(isPrivateProxyHttps('127.0.0.1',host,'https',undefined,origin)).toBe(false);
++    expect(isPrivateProxyHttps('127.0.0.1',host,'https',host,'http://'+host)).toBe(false);
++    expect(isPrivateProxyHttps('127.0.0.1',host,'https',host,'https://'+host+'/unexpected')).toBe(false);
++  });
++});
