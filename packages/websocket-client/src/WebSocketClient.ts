@@ -23,12 +23,17 @@ export class WebSocketClient extends EventEmitter {
   constructor(url: string, options: WebSocketClientOptions = {}) {
     super();
 
+    const maxReconnectAttempts = options.maxReconnectAttempts ?? 5;
+    if (!Number.isSafeInteger(maxReconnectAttempts) || maxReconnectAttempts < 0) {
+      throw new RangeError('maxReconnectAttempts must be a non-negative safe integer');
+    }
+
     this.url = url;
     this.options = {
       token: options.token || '',
       reconnect: options.reconnect ?? true,
       reconnectInterval: options.reconnectInterval || 1000,
-      maxReconnectAttempts: options.maxReconnectAttempts || 5,
+      maxReconnectAttempts,
       heartbeatInterval: options.heartbeatInterval || 30000,
       debug: options.debug || false,
     };
@@ -37,14 +42,35 @@ export class WebSocketClient extends EventEmitter {
   async connect(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
+        if (this.reconnectTimer) {
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = null;
+        }
         // Build URL with token
-        const wsUrl = this.options.token
-          ? `${this.url}?token=${this.options.token}`
-          : this.url;
+        let wsUrl = this.url;
+        if (this.options.token) {
+          const url = new URL(this.url, typeof location !== 'undefined' ? location.href : undefined);
+          url.searchParams.set('token', this.options.token);
+          wsUrl = url.toString();
+        }
 
-        this.ws = new WebSocket(wsUrl);
+        const ws = new WebSocket(wsUrl);
+        const previous = this.ws;
+        // Transfer ownership before closing the previous transport, so its
+        // delayed events cannot clear the new socket or schedule another retry.
+        this.ws = ws;
+        this.stopHeartbeat();
+        this.sessionId = null;
+        this.connectionInfo = null;
+        if (previous && previous.readyState <= WebSocket.OPEN) {
+          previous.close(1000, 'Client replacing connection');
+        }
 
-        this.ws.onopen = () => {
+        ws.onopen = () => {
+          if (this.ws !== ws) {
+            reject(new Error('WebSocket connection was replaced'));
+            return;
+          }
           this.log('Connected to WebSocket');
           this.reconnectAttempts = 0;
           this.startHeartbeat();
@@ -52,19 +78,25 @@ export class WebSocketClient extends EventEmitter {
           resolve();
         };
 
-        this.ws.onmessage = (event) => {
-          this.handleMessage(event.data);
+        ws.onmessage = (event) => {
+          if (this.ws === ws) this.handleMessage(event.data);
         };
 
-        this.ws.onerror = (error) => {
+        ws.onerror = (error) => {
+          reject(error);
+          if (this.ws !== ws) return;
           this.log('WebSocket error:', error);
           this.emit('error', new Error('WebSocket error'));
-          reject(error);
         };
 
-        this.ws.onclose = (event) => {
+        ws.onclose = (event) => {
+          reject(new Error('WebSocket closed before connection opened'));
+          if (this.ws !== ws) return;
+          this.ws = null;
           this.log('WebSocket closed:', event.code, event.reason);
           this.stopHeartbeat();
+          this.sessionId = null;
+          this.connectionInfo = null;
           this.emit('connection', false);
           this.handleDisconnect();
         };
@@ -120,17 +152,19 @@ export class WebSocketClient extends EventEmitter {
       this.log(`Reconnecting... (attempt ${this.reconnectAttempts})`);
 
       this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = null;
         this.connect().catch((error) => {
           this.log('Reconnection failed:', error);
         });
       }, this.options.reconnectInterval * this.reconnectAttempts);
-    } else if (this.reconnectAttempts >= this.options.maxReconnectAttempts) {
+    } else if (this.options.reconnect && this.reconnectAttempts >= this.options.maxReconnectAttempts) {
       this.log('Max reconnection attempts reached');
       this.emit('error', new Error('Failed to reconnect'));
     }
   }
 
   private startHeartbeat() {
+    this.stopHeartbeat();
     this.heartbeatTimer = setInterval(() => {
       if (this.isConnected()) {
         this.ping();
@@ -191,14 +225,19 @@ export class WebSocketClient extends EventEmitter {
   }
 
   disconnect() {
-    if (this.ws) {
-      this.options.reconnect = false; // Prevent auto-reconnect
-      this.stopHeartbeat();
-      if (this.reconnectTimer) {
-        clearTimeout(this.reconnectTimer);
-      }
-      this.ws.close(1000, 'Client disconnecting');
-      this.ws = null;
+    this.options.reconnect = false; // Prevent auto-reconnect
+    this.stopHeartbeat();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    const ws = this.ws;
+    this.ws = null;
+    this.sessionId = null;
+    this.connectionInfo = null;
+    if (ws) {
+      ws.close(1000, 'Client disconnecting');
+      this.emit('connection', false);
     }
   }
 

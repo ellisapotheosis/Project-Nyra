@@ -49,12 +49,10 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       select: false,
     },
-    roles: [
-      {
-        type: String,
-        default: ["user"],
-      },
-    ],
+    roles: {
+      type: [String],
+      default: ["user"],
+    },
     permissions: [
       {
         type: String,
