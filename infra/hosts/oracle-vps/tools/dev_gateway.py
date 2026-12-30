@@ -167,6 +167,8 @@ def main(argv=None):
         if args.action == "init":
             template = (ROOT / ".env.dev-gateway.example").read_text(encoding="utf-8")
             raw = parse_env(template)
+            if raw.get("NYRA_AIO_WORKER_MODEL") != "":
+                raise ValueError("Worker model template must require explicit selection.")
             raw["NYRA_DEV_MASTER_KEY"] = "sk-" + secrets.token_hex(32)
             raw["NYRA_DEV_SALT_KEY"] = secrets.token_hex(32)
             raw["NYRA_DEV_DB_PASSWORD"] = secrets.token_hex(32)

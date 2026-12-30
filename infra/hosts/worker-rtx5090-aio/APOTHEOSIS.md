@@ -1,5 +1,7 @@
 # Operation Apotheosis: temporary AIO audit, implementation, and runbook
 
+> **Superseded model guidance (Dec 29):** The Qwen download/benchmark commands and model selection below preserve a historical audit, not a current start instruction. Qwen is retired from the active pilot. The owner-selected Glimmer llama.cpp GGUF identity is documented in [Glimmer pilot source](../worker-rtx5090/glimmer-pilot/README.md); verify actual authenticated worker catalog, resource/thermal guards and current readiness separately. Do not load a model automatically or substitute an Ollama/vLLM tag. See the [current runbook](../README.md).
+
 > **Follow-up:** This report describes the missing-manifest baseline. The new staged split is now defined. Use the [current two-host runbook](../README.md) for commands and status. The actual laptop checkout and host state are still unverified.
 
 **Baseline:** GitHub `main` at `89636788b32e890205254fc83806d6cfdeb3dcf8`, audited December 16, 2026 in a clean isolated cloud worktree. A different cloud worktree held the CI draft edits and was preserved. The only available computer was the cloud executor, not the laptop or Oracle daemon. The workstation checkout, Tailscale identity/ACLs, actual containers/digests, storage, GPU/CPU, NPU, and current account quotas are **unverified**. No services were started or stopped. No secrets, customer records, model downloads, paid calls, or provider sessions were used.

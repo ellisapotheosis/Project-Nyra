@@ -11,7 +11,6 @@ from compose_split import locked_images
 
 HOSTS = Path(__file__).resolve().parents[2]
 DEST = ".env.aio.local"
-MODEL = "openai/qwen3.8:27b"
 FIELDS = {
     "oracle-vps": (
         "NYRA_AIO_LITELLM_IMAGE", "NYRA_AIO_LITELLM_MASTER_KEY",
@@ -43,7 +42,7 @@ def bootstrap(hosts, role, hostname):
     template = template_path.read_text(encoding="utf-8")
     pairs = [line.split("=", 1) for line in template.splitlines() if line and not line.startswith("#")]
     images = locked_images(hosts / "worker-rtx5090-aio" / "image-lock.aio.json")
-    expected = {k: MODEL if k == "NYRA_AIO_WORKER_MODEL" else images.get(k, "") for k in FIELDS[role]}
+    expected = {k: images.get(k, "") for k in FIELDS[role]}
     if len(pairs) != len(expected) or dict(pairs) != expected:
         raise ValueError("Unexpected canary template.")
     fd = os.open(host_dir / DEST, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)

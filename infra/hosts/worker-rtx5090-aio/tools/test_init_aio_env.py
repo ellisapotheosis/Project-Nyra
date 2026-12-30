@@ -41,10 +41,25 @@ class BootstrapTests(unittest.TestCase):
                 bootstrap(self.root, role, HOST)
             output = self.env(role).read_text()
             self.assertIn("NYRA_AIO_EDGE_TOKEN=\n", output)
+            self.assertEqual("NYRA_AIO_WORKER_MODEL=\n" in output, role == "oracle-vps")
             self.assertEqual(stat.S_IMODE(self.env(role).stat().st_mode), 0o600)
             self.assertEqual("sk-fixture-not-a-key" in output, role == "oracle-vps")
             for key, ref in locked_images().items():
                 self.assertEqual(f"{key}={ref}" in output, (key == "NYRA_AIO_LITELLM_IMAGE") == (role == "oracle-vps"))
+
+    def test_root_aio_schema_template_requires_explicit_model(self):
+        template = Path(__file__).resolve().parents[1] / ".env.aio.example"
+        rows = [line for line in template.read_text().splitlines()
+                if line.startswith("NYRA_AIO_WORKER_MODEL=")]
+        self.assertEqual(rows, ["NYRA_AIO_WORKER_MODEL="])
+
+    def test_retired_prefilled_model_template_rejected(self):
+        template = self.root / "oracle-vps" / ".env.aio.example"
+        template.write_text(template.read_text().replace(
+            "NYRA_AIO_WORKER_MODEL=\n", "NYRA_AIO_WORKER_MODEL=openai/qwen3.8:27b\n"))
+        with self.assertRaises(ValueError):
+            bootstrap(self.root, "oracle-vps", HOST)
+        self.assertFalse(self.env("oracle-vps").exists())
 
     def test_tampered_or_symlink_template_rejected(self):
         template = self.root / "oracle-vps" / ".env.aio.example"

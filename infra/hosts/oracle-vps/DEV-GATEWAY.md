@@ -66,6 +66,11 @@ python3 tools/dev_gateway.py init
 # Privately edit .env.dev-gateway.local:
 # set independently verified worker MagicDNS HTTPS /v1 URL and existing
 # dedicated worker token; default local mode only.
+# NYRA_AIO_WORKER_MODEL is blank by design; set openai/<exact authenticated
+# worker /v1/models id> only after verifying catalog and healthy inference.
+# Recorded Glimmer llama.cpp identity (not an Ollama/vLLM pull tag):
+# openai/Muse-Glimmer-1.5-30B-Abliterated-INT4-Q4_K
+# Leave closed when worker unavailable. Do not start retired Qwen as fallback.
 python3 tools/dev_gateway.py render
 python3 tools/dev_gateway.py check
 ```

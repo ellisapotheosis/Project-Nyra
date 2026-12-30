@@ -8,7 +8,7 @@ from unittest.mock import patch
 import os
 import stat
 
-from dev_gateway import build_config, parse_env, validate_env, create_new, read_env
+from dev_gateway import build_config, parse_env, validate_env, create_new, read_env, main
 
 ROOT = Path(__file__).resolve().parents[1]
 SYNTHETIC = {
@@ -27,6 +27,28 @@ SYNTHETIC = {
 
 
 class DevGatewayTests(unittest.TestCase):
+    def test_default_requires_explicit_backend_model(self):
+        template = (ROOT / ".env.dev-gateway.example").read_text()
+        self.assertEqual(parse_env(template)["NYRA_AIO_WORKER_MODEL"], "")
+        with self.assertRaises(ValueError):
+            build_config({**SYNTHETIC, "NYRA_AIO_WORKER_MODEL": ""})
+        exact = "openai/Muse-Glimmer-1.5-30B-Abliterated-INT4-Q4_K"
+        cfg = build_config({**SYNTHETIC, "NYRA_AIO_WORKER_MODEL": exact,
+                            "NYRA_DEV_LOCAL_ALIAS": "local-glimmer"})
+        self.assertEqual([m["litellm_params"]["model"] for m in cfg["model_list"]],
+                         [exact, exact])
+
+    def test_init_rejects_stale_prefilled_template(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            template = (ROOT / ".env.dev-gateway.example").read_text()
+            (root / ".env.dev-gateway.example").write_text(template.replace(
+                "NYRA_AIO_WORKER_MODEL=\n", "NYRA_AIO_WORKER_MODEL=openai/qwen3.8:27b\n"))
+            with patch("dev_gateway.ROOT", root), patch("dev_gateway.create_new") as write:
+                with self.assertRaises(SystemExit):
+                    main(["init"])
+                write.assert_not_called()
+
     def test_local_only_default(self):
         config = build_config(SYNTHETIC)
         self.assertEqual([m["model_name"] for m in config["model_list"]], ["nyra-local"])

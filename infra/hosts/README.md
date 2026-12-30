@@ -65,7 +65,17 @@ The Oracle helper generates a **dedicated canary** LiteLLM administrator key, no
 replacement for any live key. Use the same new worker-edge token in both host
 files via your approved secret store; the script deliberately does not transfer
 or generate mismatched tokens. Verify the prefilled immutable image digests against the lock and fill the
-worker model/address locally. Then pass the destination explicitly as the
+worker model/address locally. The worker model is intentionally unset; the
+operator must verify the current authenticated worker /v1/models catalog and
+set NYRA_AIO_WORKER_MODEL explicitly to openai/<exact backend id>. The recorded
+Glimmer llama.cpp pilot alias is Muse-Glimmer-1.5-30B-Abliterated-INT4-Q4_K
+(see [source snapshot](worker-rtx5090/glimmer-pilot/README.md)); use
+openai/Muse-Glimmer-1.5-30B-Abliterated-INT4-Q4_K only after the exact identity
+is actually present and healthy. AIO Ollama is a separate runtime, not a way
+to automatically load the llama.cpp GGUF. Historical Qwen vLLM/Ollama
+configuration is not the active model and must not be started automatically.
+If the model is unavailable or the worker offline, leave the route closed.
+Then pass the destination explicitly as the
 relevant `ORACLE_ENV_FILE` or `WORKER_ENV_FILE` to the make target. This starts
 nothing and does not configure optional OpenClaw, cloud-provider, or Skills Hub
 credentials.
