@@ -1,0 +1,4 @@
+# Only inside separately isolated developer runtime, never overwrite host.
+allowed_sandbox_modes = ["read-only", "workspace-write"]
+allowed_approval_policies = ["on-request"]
+allowed_approvals_reviewers = ["user"]

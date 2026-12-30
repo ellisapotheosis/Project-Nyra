@@ -19,6 +19,7 @@ python3 infra/hosts/worker-rtx5090/agent-pilot/preflight.py
 python3 -m unittest discover -s infra/hosts/worker-rtx5090/agent-pilot/tests -v
 (cd infra/hosts/worker-rtx5090/agent-pilot/owner-handoff && python3 -m unittest -v)
 (cd infra/hosts/tools && python3 -m unittest -v test_local_env_audit)
+(cd infra/hosts/oracle-vps/codex-development-profile && python3 -m unittest -v test_profile)
 (cd infra/hosts/worker-rtx5090/glimmer-pilot/guard-policy-proposal && python3 -m unittest -v test_resource_guard_policy_proposal test_admission_shim_proposal)
 (
   cd infra/hosts/worker-rtx5090/glimmer-pilot

@@ -1,0 +1,117 @@
+{
+  "tools": {
+    "profile": "minimal",
+    "deny": [
+      "*"
+    ],
+    "exec": {
+      "mode": "ask"
+    },
+    "elevated": {
+      "enabled": false
+    }
+  },
+  "acp": {
+    "enabled": false
+  },
+  "mcp": {
+    "servers": {}
+  },
+  "plugins": {
+    "allow": [
+      "openai",
+      "codex"
+    ],
+    "slots": {
+      "memory": "none"
+    },
+    "entries": {
+      "codex": {
+        "enabled": true,
+        "config": {
+          "appServer": {
+            "transport": "stdio",
+            "command": "/guard/codex-developer-fixed",
+            "homeScope": "agent",
+            "mode": "guardian",
+            "approvalPolicy": "on-request",
+            "approvalsReviewer": "user",
+            "sandbox": "workspace-write",
+            "serviceTier": null,
+            "cyberFailover": {
+              "mode": "off"
+            },
+            "enableUltrafast": false,
+            "clearEnv": [
+              "ANTHROPIC_API_KEY",
+              "AWS_ACCESS_KEY_ID",
+              "AWS_SECRET_ACCESS_KEY",
+              "AWS_SESSION_TOKEN",
+              "AZURE_OPENAI_API_KEY",
+              "CODEX_ACCESS_TOKEN",
+              "CODEX_API_KEY",
+              "GH_TOKEN",
+              "GITHUB_TOKEN",
+              "LITELLM_MASTER_KEY",
+              "NYRA_OPENCLAW_NATIVE_TOKEN",
+              "NYRA_OPENCLAW_NATIVE_LOCAL_KEY",
+              "OPENAI_API_KEY",
+              "OPENAI_API_BASE",
+              "OPENAI_BASE_URL",
+              "OPENROUTER_API_KEY",
+              "SSH_AUTH_SOCK",
+              "DOCKER_HOST",
+              "KUBECONFIG",
+              "INFISICAL_TOKEN"
+            ],
+            "args": [
+              "app-server",
+              "--strict-config",
+              "--forced-login-method",
+              "chatgpt",
+              "--listen",
+              "stdio://",
+              "-c",
+              "sandbox_mode=\"workspace-write\"",
+              "-c",
+              "approval_policy=\"on-request\"",
+              "-c",
+              "sandbox_workspace_write.network_access=false",
+              "-c",
+              "web_search=\"disabled\"",
+              "-c",
+              "mcp_servers={}",
+              "-c",
+              "features.shell_tool=true",
+              "-c",
+              "features.apps=false",
+              "-c",
+              "features.plugins=false",
+              "-c",
+              "features.multi_agent=false",
+              "-c",
+              "features.multi_agent_v2=false",
+              "-c",
+              "features.computer_use=false"
+            ]
+          },
+          "discovery": {
+            "enabled": false
+          },
+          "sessionCatalog": {
+            "enabled": false
+          },
+          "supervision": {
+            "enabled": false
+          },
+          "codexPlugins": {
+            "enabled": false
+          },
+          "computerUse": {
+            "enabled": false
+          }
+        }
+      }
+    }
+  }
+}
