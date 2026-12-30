@@ -1,9 +1,10 @@
-# Legacy gateway migration (source-only candidate)
+# Legacy gateway migration and denial-only quarantine
 
-Status: **not deployed**. The isolated DEV gateway is the qualified pilot;
-the older live gateway is a distinct compatibility surface. No production route,
-firewall, credential, collection, service, database or account change is made by
-this document or the dry-run code.
+Status: the isolated DEV gateway is the qualified inference pilot. The dry-run
+route policy below remains source-only. A separately approved denial-only
+compatibility quarantine has been tested on the target host; it is not an
+inference backend and cannot activate a provider. This source does not start
+containers or alter deployment defaults.
 
 ## Observed risks and compatibility mapping
 
@@ -108,3 +109,53 @@ consumer-specific configuration, verify old private reachability, revoke only
 new pilot keys, stop only disposable candidate services. Do not restore stale
 privacy consent, delete collections, run database migrations, remove persistent
 volumes, or touch unrelated services.
+
+## Denial-only compatibility quarantine
+
+When none of the historical backends can be independently qualified, the
+safest migration stage is to preserve the original gateway stopped, with its
+restart policy disabled, retaining the exact config and database for rollback.
+The tiny standard-library HTTP compatibility process in
+`tools/legacy_denial_guard.py` has no provider routes, database, credentials,
+external HTTP client, or memory writer. All requests except exact GET/HEAD
+`/health/liveliness` return an OpenAI-style 503; even the model catalog,
+embedding, subscription, admin and MCP paths are unavailable. Liveness is not
+inference readiness. No prompts or request body are recorded or replayed.
+
+The target test used the already verified immutable Python ARM64 runtime
+with libseccomp. A process-level Linux seccomp filter is added *after* binding
+the listening socket; new IPv4/IPv6 and datagram sockets, connect, socketpair,
+io_uring setup and exec are denied. Startup fails if the enforced syscall
+checks fail. Container restrictions: nonroot, read-only filesystem, all
+capabilities dropped, no-new-privileges, bounded CPU/RAM/PIDs, no Docker socket,
+no mounted production config or data, no provider keys, pinned local image,
+no image pull, and Watchtower opt-out. The compatibility port is published
+only at 127.0.0.1; the service is attached only to the existing required Docker
+networks. Do not expose it via public ingress.
+
+Verified with synthetic probes on the actual target: five existing legacy
+consumer containers resolved the isolated candidate and then the final
+compatibility name; model, embedding, paid override, MCP, and admin requests
+failed closed. Original database backup restored in a disposable network-none
+Postgres container. The existing database, volumes and historical collections
+were retained unchanged. Two indirect consumer bases use an owner-domain
+proxy; anonymous external access was denied, but authenticated end-to-end
+memory operations are deliberately not qualified. The independent private DEV
+gateway and Nexus remained healthy. No real model call, paid inference, new
+memory writer or database migration was made. Details and backups are kept
+owner-private; public source contains no credentials or host identifiers.
+
+Tests (Linux libseccomp required for the subprocess egress test):
+
+```sh
+(cd infra/hosts/oracle-vps/tools && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_legacy_denial_guard test_legacy_route_policy)
+```
+
+Recovery: preserve the stopped original container and protected backup; stop
+only the exact failed quarantine instance if necessary. Do not automatically
+restart the original wildcard/paid-fallback router or restore its broad bind.
+If the old gateway name must be restored, keep the original container stopped.
+A new private route requires separate qualification of consumer identity, local
+model, exact historical embedding lineage, authorization and egress tests.
+The current independent BGE route is not a replacement for a historical
+collection. Keep existing application/CRM stores and memory data untouched.
