@@ -6,7 +6,7 @@ cd "$ROOT_DIR"
 export PYTHONDONTWRITEBYTECODE=1
 (
   cd infra/hosts/oracle-vps/tools
-  python3 -m unittest -v test_dev_gateway test_nexus_plugin_setup test_dev_voice_gateway test_dev_voice_free_gateway test_dev_free_gateway test_fixed_connect test_fixed_connect_omni test_free_guard test_mcp_pilot_probe test_omniroute_horde_contract test_legacy_route_policy test_legacy_denial_guard test_free_alternate_proposal
+  python3 -m unittest -v test_dev_gateway test_nexus_plugin_setup test_dev_voice_gateway test_dev_voice_free_gateway test_dev_free_gateway test_fixed_connect test_fixed_connect_omni test_free_guard test_mcp_pilot_probe test_omniroute_horde_contract test_legacy_route_policy test_legacy_denial_guard test_free_alternate_proposal test_glimmer_context_profile
 )
 (
   cd infra/hosts/oracle-vps/omniroute-horde-pilot
@@ -38,5 +38,5 @@ for line in Path("SHA256SUMS.txt").read_text().splitlines():
     print(f"{path}: OK")
 PYHASH
   cd runtime
-  python3 -m unittest -v test_runtime_hardening
+  python3 -m unittest -v test_runtime_hardening test_pressure_64k_proposal test_voice_latency_scorecard
 )
