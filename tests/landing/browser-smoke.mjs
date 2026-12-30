@@ -6,7 +6,7 @@ import { resolve, extname, sep } from "node:path";
 
 const mime = {".html":"text/html", ".css":"text/css", ".js":"text/javascript",
   ".json":"application/json", ".png":"image/png", ".jpg":"image/jpeg",
-  ".jpeg":"image/jpeg", ".svg":"image/svg+xml", ".woff2":"font/woff2",
+  ".jpeg":"image/jpeg", ".webp":"image/webp", ".svg":"image/svg+xml", ".woff2":"font/woff2",
   ".txt":"text/plain", ".ico":"image/x-icon"};
 async function start(rootPath) {
   const root = resolve(rootPath);
@@ -74,9 +74,12 @@ try {
       await expect(page.getByRole("region",{name:"Workflow constellation"}).locator("[data-renderer]")).toHaveAttribute("data-renderer","fallback");
       await expect(page.getByRole("button",{name:"Rotate scene"})).toBeDisabled();
       await noOverflow(page);
-      const images = page.locator("img[src^='/characters/']");
-      await expect(images).toHaveCount(4);
-      for (const image of await images.all()) {
+      const images = page.getByRole("region",{name:"Workflow tour"}).locator("img");
+      const canonicalArt = ["nyra-identity.webp","nyra-operational.webp","nyra-eye.webp","nyra-turnaround.webp"];
+      await expect(images).toHaveCount(canonicalArt.length);
+      for (const [index, name] of canonicalArt.entries()) {
+        const image = images.nth(index);
+        await expect(image).toHaveAttribute("src", "/cinematic/canon/" + name);
         await image.scrollIntoViewIfNeeded();
         await expect.poll(()=>image.evaluate(el=>el.complete && el.naturalWidth>0)).toBe(true);
       }
