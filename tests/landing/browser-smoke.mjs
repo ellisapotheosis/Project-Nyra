@@ -63,14 +63,29 @@ try {
       const errors = [];
       page.on("pageerror",err=>errors.push(err.message));
       await page.goto(nyra.origin+"/");
-      await expect(page.getByRole("heading",{level:1})).toBeVisible();
-      await expect(page.getByRole("link",{name:"Classic",exact:true})).toHaveAttribute("aria-current","page");
+      await expect(page.getByRole("heading",{level:1,name:/Reality is a protocol/})).toBeVisible();
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href","https://projectnyra.com/");
+      const navigation=page.getByRole("navigation",{name:"Project Nyra",exact:true});
+      await expect(navigation.getByRole("link",{name:"Experience",exact:true})).toHaveAttribute("aria-current","page");
+      await expect(navigation.getByRole("link",{name:"Experience",exact:true})).toHaveAttribute("href","/");
+      await expect(navigation.getByRole("link",{name:"Overview",exact:true})).toHaveCount(1);
+      await expect(page.getByRole("button",{name:"Enable 3D command deck"})).toHaveCount(0);
+      await expect(page.locator('div[class*="deckLayer"] canvas')).toHaveCount(0);
+      const enter=page.getByRole("link",{name:/Enter the experience/});
+      await expect(enter).toBeVisible();
+      await expect(enter).toHaveAttribute("href","#awaken");
+      if(width<=390){
+        const rect=await enter.boundingBox();
+        expect(rect).not.toBeNull();
+        expect(rect.y+rect.height).toBeLessThanOrEqual(820);
+      }
       await noOverflow(page);
       await skipLink(page);
-      await page.getByRole("link",{name:"Spatial",exact:true}).click();
+      await navigation.getByRole("link",{name:"Overview",exact:true}).click();
       await expect(page).toHaveURL(nyra.origin+"/3d/");
-      await expect(page.getByRole("link",{name:"Spatial",exact:true})).toHaveAttribute("aria-current","page");
-      await expect(page.getByRole("heading",{name:"See the whole pipeline."})).toBeVisible();
+      await expect(page.getByRole("navigation",{name:"Project Nyra",exact:true}).getByRole("link",{name:"Overview",exact:true})).toHaveAttribute("aria-current","page");
+      await expect(page.getByRole("heading",{name:"The neural command deck for modern brokers."})).toBeVisible();
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href","https://projectnyra.com/3d/");
       await expect(page.getByRole("region",{name:"Workflow constellation"}).locator("[data-renderer]")).toHaveAttribute("data-renderer","fallback");
       await expect(page.getByRole("button",{name:"Rotate scene"})).toBeDisabled();
       await noOverflow(page);
@@ -83,10 +98,18 @@ try {
         await image.scrollIntoViewIfNeeded();
         await expect.poll(()=>image.evaluate(el=>el.complete && el.naturalWidth>0)).toBe(true);
       }
-      await page.getByRole("link",{name:"Return to classic view"}).click();
+      await page.getByRole("link",{name:"Return to the cinematic experience"}).click();
+      await expect(page).toHaveURL(nyra.origin+"/");
+      await page.goto(nyra.origin+"/cinematic/");
+      await expect(page.getByRole("heading",{level:1,name:/Reality is a protocol/})).toBeVisible();
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href","https://projectnyra.com/");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content",/noindex/);
+      const aliasNavigation=page.getByRole("navigation",{name:"Project Nyra",exact:true});
+      await expect(aliasNavigation.getByRole("link",{name:"Overview",exact:true})).toHaveAttribute("href","/3d/");
+      await aliasNavigation.getByRole("link",{name:"Experience",exact:true}).click();
       await expect(page).toHaveURL(nyra.origin+"/");
       expect(errors).toEqual([]);
-      console.log(`Nyra classic/spatial: ${width}px, navigation, focus, and four rendered images passed.`);
+      console.log(`Nyra cinematic/overview/alias: ${width}px, navigation, focus, and four rendered images passed.`);
     } finally { await context.close(); }
     const spatial = await contextFor(browser,ratehunter.origin,width);
     try {
@@ -154,6 +177,15 @@ try {
       await expect(page.getByRole("heading",{name:"Lead intake"})).toBeVisible();
       await noOverflow(page);
       console.log("Nyra spatial: no-WebGL fallback preserves content and navigation.");
+      await page.goto(nyra.origin+"/");
+      await page.getByRole("button",{name:"Enable 3D command deck"}).click();
+      await expect(page.getByText("3D unavailable. Storyboard retained.",{exact:true})).toBeVisible();
+      await expect(page.locator('div[class*="deckLayer"] canvas')).toHaveCount(0);
+      await expect(page.getByRole("heading",{name:"Meet Nyra."})).toBeVisible();
+      await page.getByRole("button",{name:"Email",exact:true}).click();
+      await expect(page.getByText("Document question",{exact:true})).toBeVisible();
+      await noOverflow(page);
+      console.log("Nyra primary experience: no-WebGL fallback retains storyboard and interactive signals.");
     } finally { await fallback.close(); }
     const rateGpu = await contextFor(spatialGpu,ratehunter.origin,390,"no-preference");
     try {
