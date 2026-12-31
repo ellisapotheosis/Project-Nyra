@@ -1,7 +1,7 @@
 import { KeyRound, Network, ShieldCheck, ServerCog } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { BrokerSessionPanel } from "@/components/broker-session-panel";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const platformNotes = [
@@ -57,7 +57,12 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <BrokerSessionPanel />
+      <Card className="border-primary/25">
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div><p className="font-semibold">Operator session</p><p className="text-sm text-muted-foreground">Sign in or sign out using the dedicated login route.</p></div>
+          <Link href="/login" className="rounded-md border border-primary/45 px-4 py-2 text-sm font-medium hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring">Open login</Link>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
         {platformNotes.map(({ title, icon: Icon, status, detail }) => (

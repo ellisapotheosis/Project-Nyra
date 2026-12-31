@@ -7,36 +7,35 @@ import { ChevronDown, ExternalLink, Landmark, Settings } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { NERVE_URL, PUBLIC_SITE_LINKS, TWENTY_URL } from "@/lib/broker-navigation";
 
-type NavLink = { href: string; label: string; external?: boolean };
+type NavLink = { href: string; label: string; external?: boolean; children?: NavLink[] };
 const groups: { title: string; links: NavLink[] }[] = [
   { title: "Mortgage operations", links: [
     { href: "/", label: "Workspace home" },
     { href: "/leads", label: "Leads" },
-    { href: "/pipeline", label: "Pipeline" },
     { href: "/quotes", label: "Quotes" },
     { href: "/applications", label: "Applications" },
-    { href: "/crm", label: "Mortgage CRM" },
-    { href: "/campaigns", label: "Campaigns" },
-    { href: "/campaigns/builder", label: "Campaign builder" },
+    { href: "/crm", label: "Mortgage CRM", children: [
+      { href: "/crm/pipeline", label: "Pipeline" },
+      { href: TWENTY_URL, label: "Open Twenty CRM", external: true },
+    ] },
+    { href: "/campaigns", label: "Campaigns", children: [
+      { href: "/campaigns/builder", label: "Campaign builder" },
+    ] },
   ] },
   { title: "Intelligence & administration", links: [
-    { href: "/assistant", label: "Assistant" },
-    { href: "/tools/openclaw", label: "OpenClaw readiness" },
-    { href: "/admin", label: "Admin" },
+    { href: NERVE_URL, label: "Nerve", external: true },
     { href: "/settings", label: "Settings" },
+    { href: "/login", label: "Operator login" },
     { href: "https://nexus.projectnyra.com", label: "Nexus control center", external: true },
     { href: process.env.NEXT_PUBLIC_LITELLM_URL ?? "https://litellm.projectnyra.com", label: "LiteLLM gateway", external: true },
-    { href: process.env.NEXT_PUBLIC_TWENTY_URL ?? "https://twenty.projectnyra.com", label: "Twenty CRM", external: true },
   ] },
-  { title: "Public sites", links: [
-    { href: "https://projectnyra.com", label: "Project Nyra landing", external: true },
-    { href: "https://ratehunter.net", label: "RateHunter", external: true },
-    { href: "https://3d.ratehunter.net", label: "RateHunter spatial", external: true },
-  ] },
+  { title: "Public sites", links: [...PUBLIC_SITE_LINKS] },
 ];
 
-const quickLinks = groups[0].links.filter(({ href }) => ["/leads", "/pipeline", "/quotes", "/campaigns"].includes(href));
+const quickLinks = groups[0].links.filter(({ href }) => ["/leads", "/crm", "/quotes", "/campaigns"].includes(href));
+const toolLinks = groups.flatMap(({ links }) => links.flatMap(link => [link, ...(link.children ?? [])]));
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -54,9 +53,19 @@ export function SiteHeader() {
       )
       .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   const primaryRoute = closestRoute(quickLinks);
-  const toolsRoute = closestRoute(groups.flatMap(({ links }) => links));
+  const toolsRoute = closestRoute(toolLinks);
   const current = (href: string, route: string | undefined) =>
     route === href ? (currentPath === href ? "page" : "location") : undefined;
+  function renderToolLink({ href, label, external }: NavLink) {
+    return (
+      <Link href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
+        aria-current={!external ? current(href, toolsRoute) : undefined}
+        onClick={() => { if (menu.current) menu.current.open = false; }}
+        className={cn("flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", !external && current(href, toolsRoute) && "bg-muted font-semibold")}>
+        <span>{label}</span>{external && <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
+      </Link>
+    );
+  }
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-[60] focus:rounded-md focus:bg-background focus:px-4 focus:py-3 focus:text-foreground focus:ring-2 focus:ring-primary">Skip to main content</a>
@@ -89,14 +98,14 @@ export function SiteHeader() {
                   <section key={title} aria-label={title} className="space-y-2">
                     <h2 className="px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
                     <ul className="space-y-0.5">
-                      {links.map(({ href, label, external }) => (
-                        <li key={href}>
-                          <Link href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
-                            aria-current={!external ? current(href, toolsRoute) : undefined}
-                            onClick={() => { if (menu.current) menu.current.open = false; }}
-                            className={cn("flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", !external && current(href, toolsRoute) && "bg-muted font-semibold")}>
-                            <span>{label}</span>{external && <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
-                          </Link>
+                      {links.map(link => (
+                        <li key={link.href}>
+                          {renderToolLink(link)}
+                          {link.children?.length ? (
+                            <ul className="ml-3 space-y-0.5 border-l border-border/70 pl-2" aria-label={link.label + " subpages"}>
+                              {link.children.map(child => <li key={child.href}>{renderToolLink(child)}</li>)}
+                            </ul>
+                          ) : null}
                         </li>
                       ))}
                     </ul>

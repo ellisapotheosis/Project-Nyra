@@ -12,11 +12,8 @@ import {
   FileSpreadsheet,
   Gauge,
   GitBranch,
-  LayoutDashboard,
   LockKeyhole,
-  MessageSquareText,
   Sparkles,
-  UsersRound,
   Workflow,
 } from "lucide-react";
 
@@ -24,15 +21,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { applications, campaigns, crmOverview, leads } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { NERVE_URL, PUBLIC_SITE_LINKS } from "@/lib/broker-navigation";
 
 const primarySurfaces = [
-  {
-    title: "Admin Console",
-    href: "/admin",
-    description: "Operator controls, platform status, and owner workflows.",
-    icon: LayoutDashboard,
-    access: "Internal",
-  },
   {
     title: "Nexus Control Center",
     href: "https://nexus.projectnyra.com",
@@ -50,34 +41,19 @@ const primarySurfaces = [
     external: true,
   },
   {
-    title: "Twenty CRM",
-    href:
-      process.env.NEXT_PUBLIC_TWENTY_URL ?? "https://twenty.projectnyra.com",
-    description: "System-of-record contact, company, loan, and activity data.",
-    icon: UsersRound,
-    access: "Protected entrypoint",
-    external: true,
-  },
-  {
     title: "Mortgage CRM",
     href: "/crm",
-    description: "Broker-facing CRM mirror, lead context, and pipeline views.",
+    description: "Broker CRM overview, nested read-only pipeline and direct Twenty access.",
     icon: FileSpreadsheet,
     access: "App route",
   },
   {
-    title: "Campaign Builder",
-    href: "/campaigns/builder",
-    description: "Campaign drafting, channel previews, and sequence setup.",
-    icon: GitBranch,
-    access: "App route",
-  },
-  {
-    title: "Assistant",
-    href: "/assistant",
-    description: "Assistant navigation and private-inference readiness. No live inference is verified.",
+    title: "Nerve",
+    href: NERVE_URL,
+    description: "Protected assistant and OpenClaw workspace. A link is not proof of readiness.",
     icon: Bot,
-    access: "App route",
+    access: "Protected entrypoint",
+    external: true,
   },
 ];
 
@@ -93,7 +69,7 @@ const productAreas = [
     title: "Campaigns",
     href: "/campaigns",
     description:
-      "Sequence management, active lead enrollment, and campaign analytics.",
+      "Sequence management and campaign builder. Live enrollment requires separate qualification.",
     icon: Workflow,
   },
   {
@@ -104,24 +80,11 @@ const productAreas = [
     icon: Calculator,
   },
   {
-    title: "Pipeline",
-    href: "/pipeline",
-    description:
-      "Operational mortgage pipeline, status aging, and value snapshots.",
-    icon: BarChart3,
-  },
-  {
     title: "Applications",
     href: "/applications",
     description:
       "Application intake, status review, and document collection handoff.",
     icon: BriefcaseBusiness,
-  },
-  {
-    title: "OpenClaw Tools",
-    href: "/tools/openclaw",
-    description: "OpenClaw readiness and qualification requirements.",
-    icon: MessageSquareText,
   },
 ];
 
@@ -160,12 +123,6 @@ const platformLinks = [
     description: "Monitoring dashboards for the platform stack.",
     icon: BarChart3,
   },
-  {
-    title: "RateHunter Landing",
-    href: "https://ratehunter.net",
-    description: "Personal mortgage brokerage website, separate from Nyra.",
-    icon: ExternalLink,
-  },
 ];
 
 const kpis = [
@@ -195,15 +152,15 @@ export default function HomePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link href="/admin" className={cn(buttonVariants({}))}>
-              Open Admin
+            <Link href="/login" className={cn(buttonVariants({}))}>
+              Operator login
               <ArrowRight className="size-4" />
             </Link>
             <Link
-              href="/campaigns/builder"
+              href="/campaigns"
               className={cn(buttonVariants({ variant: "outline" }))}
             >
-              Campaign Builder
+              Campaigns
             </Link>
             <Link
               href={
@@ -371,6 +328,11 @@ export default function HomePage() {
             </Link>
           ))}
         </div>
+      </section>
+
+      <section aria-label="Public sites" className="flex flex-wrap items-center gap-3">
+        <h2 className="mr-2 text-sm font-medium text-muted-foreground">Public sites</h2>
+        {PUBLIC_SITE_LINKS.map(({ href, label }) => <Link key={href} href={href} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline" }))}>{label}<ExternalLink aria-hidden="true" className="size-4" /></Link>)}
       </section>
 
       <Card className="border-border/70 bg-card/80">
