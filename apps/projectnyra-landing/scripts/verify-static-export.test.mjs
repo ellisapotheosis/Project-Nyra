@@ -53,7 +53,7 @@ test("spatial builds require a separate HTML route and both navigation links", (
   const root = spatialFixture(t);
   verifyExport(root, { spatial: true });
   writeFileSync(join(root, "3d", "index.html"), "<html>No return link</html>");
-  assert.throws(() => verifyExport(root, { spatial: true }), /classic/i);
+  assert.throws(() => verifyExport(root, { spatial: true }), /cinematic/i);
 });
 
 test("a spatial export cannot publish with a missing portrait", (t) => {
@@ -91,3 +91,4 @@ test("data attributes and quoted attribute text cannot masquerade as real image 
     assert.throws(() => verifyExport(root, { spatial: true }), /portrait loading/i);
   }
 });
+

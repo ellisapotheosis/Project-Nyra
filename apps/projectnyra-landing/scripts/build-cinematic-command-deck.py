@@ -2,7 +2,6 @@
 No character mesh, third-party assets, or external data are included."""
 import bpy, math, os, struct, json
 from mathutils import Vector
-from itertools import combinations
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent
@@ -17,7 +16,7 @@ scene.unit_settings.scale_length=1.0
 def collection(name):
     c=bpy.data.collections.new(name);scene.collection.children.link(c);return c
 C=collection("01 | Obsidian Stage")
-P=collection("02 | Sacred Geometry Portal")
+P=collection("02 | Signal Aperture")
 D=collection("03 | Data Orbs")
 R=collection("04 | Review and Consent")
 A=collection("05 | Camera and Light")
@@ -127,31 +126,33 @@ for i in range(4):
         a+=j*.043
         line("Floor | circuit path",[(r0*math.cos(a),r0*math.sin(a),-.454),(r1*math.cos(a),r1*math.sin(a),-.454)],.005,violet_dim,C)
 
-# Portal placed behind character; back = +Y in Blender.
+# Asymmetric signal aperture: open angular rails and branching transmission traces.
+# No ceremonial motif, concentric rosette, radial symbol, or fixed religious pattern.
 portal=empty("PORTAL_ROOT",(0,1.44,1.84),P)
-outer=ring("Portal | machined outer halo",(0,0,0),1.55,.047,metal,P,True);outer.parent=portal
-inner=ring("Portal | luminous outer radius",(0,-.04,0),1.51,.018,violet,P,True);inner.parent=portal
-inner2=ring("Portal | thin orbit",(0,.015,0),1.36,.009,violet_dim,P,True);inner2.parent=portal
-# Sacred geometry: 13 centers, one central plus six each at r=.50 and 1.00,
-# all radial and perimeter segments, plus alternating equilateral triangles.
-pts=[Vector((0,0,0))]
-for rad in [.48,.96]:
-    for i in range(6):
-        aa=math.pi/3*i+math.pi/6
-        pts.append(Vector((rad*math.cos(aa),0,rad*math.sin(aa))))
-geo=empty("METATRON_LINEWORK",(0,-.013,0),P);geo.parent=portal
-for i,p in enumerate(pts):
-    o=sphere("Metatron | node %02d"%i,p,.025 if i else .034,violet,P,12,6);o.parent=geo
-    if i:
-        o=ring("Metatron | node orbit %02d"%i,p,.105,.005,violet_dim,P,True,36);o.parent=geo
-# Render 13-node classical Metatron lattice with shared restrained emissive material.
-for i,j in combinations(range(len(pts)),2):
-    o=line("Metatron | edge %02d-%02d"%(i,j),[pts[i],pts[j]],.0036,violet_dim,P);o.parent=geo
-for i in range(12):
-    a=i*math.pi/6
-    p1=(1.42*math.sin(a),-.015,1.42*math.cos(a))
-    p2=(1.50*math.sin(a),-.015,1.50*math.cos(a))
-    o=line("Portal | hour marker %02d"%i,[p1,p2],.011,white if i%3==0 else violet_dim,P);o.parent=portal
+for i,(w,h,dx,dz) in enumerate([(1.58,1.23,-.06,.08),(1.37,1.03,.14,-.08)]):
+    pts=[(-w,0,-h+.23),(-w,0,h-.25),(-w+.38,0,h),(.37,0,h)]
+    pts=[(x+dx,y+.065*i,z+dz) for x,y,z in pts]
+    o=line("Aperture | upper-left machine rail %02d"%i,pts,.018 if i==0 else .008,metal if i==0 else violet_dim,P);o.parent=portal
+    pts=[(w,0,h-.18),(w,0,-h+.21),(w-.30,0,-h),(-.44,0,-h)]
+    pts=[(x+dx,y+.065*i,z+dz) for x,y,z in pts]
+    o=line("Aperture | lower-right machine rail %02d"%i,pts,.020 if i==0 else .009,metal if i==0 else cyan_dim,P);o.parent=portal
+geo=empty("SIGNAL_FLOW_FIELD",(0,-.013,0),P);geo.parent=portal
+# Rectilinear recurrence: asymmetrical lanes split into smaller directional edges.
+# Keep the middle mostly empty for the eventual approved rig, and cap depth.
+def trace(x,z,side,length,depth,lane):
+    end=(x+side*length,0,z+.13*length*(1 if lane%2 else -1))
+    bend=(x+side*length*.57,0,z)
+    o=line("Flow | trace %d depth %d"%(lane,depth),[(x,0,z),bend,end],.0045 if depth>0 else .003,cyan_dim if lane%3==0 else violet_dim,P);o.parent=geo
+    if depth==0:return
+    for scale,shift in [(0.59,.18),(0.44,-.24)]:
+        trace(end[0],end[2]+shift*length,side,length*scale,depth-1,lane)
+for i,z in enumerate([-.78,-.38,.13,.57,.89]):
+    side=1 if i%2 else -1
+    trace(-side*1.35,z,side,.40,2,i)
+for i in range(8):
+    x=-1.22+i*.34;z=-1.0+.09*math.sin(i*1.7)
+    o=line("Flow | lower timing slot %02d"%i,[(x,0,z),(x+.13,0,z+.04)],.0055,white if i%3==0 else violet_dim,P);o.parent=portal
+animate_scale(geo,[(0,.82),(4,1),(11,1.02),(18,.93),(26,1.04),(32,1)])
 animate_scale(portal,[(0,.68),(4,1),(9,1),(21,1.04),(28,1),(32,1)])
 
 # Empty + reference scale metadata. No stand-in body or copyrighted model.
@@ -161,15 +162,13 @@ anchor["asset_status"]="Empty integration point. Import and parent approved rigg
 anchor["facing_blender"]="-Y (glTF +Z)"
 anchor["ground_plane_m"]=0.0
 
-# Signal orbs with concentric rings and a cyan center.
+# Individual data nodes: faceted light core plus open angular cage.
 for i in range(3):
     root=empty("DATA_ORB_%02d_ROOT"%(i+1),(0,0,0),D)
-    core=sphere("Data %d | luminous core"%(i+1),(0,0,0),.077,cyan,D);core.parent=root
-    o=sphere("Data %d | gunmetal casing"%(i+1),(0,0,0),.115,metal,D);o.parent=root
-    # Inner core is partially hidden by shell, four distinct intersecting ring paths define silhouette.
-    o=ring("Data %d | orbit A"%(i+1),(0,0,0),.137,.011,cyan,D,True,48);o.parent=root
-    o=ring("Data %d | orbit B"%(i+1),(0,0,0),.137,.009,cyan_dim,D,False,48);o.parent=root
-    o=ring("Data %d | orbit C"%(i+1),(0,0,0),.137,.007,white,D,True,48);o.rotation_euler[2]=math.pi/2;o.parent=root
+    core=sphere("Data %d | luminous core"%(i+1),(0,0,0),.077,cyan,D,12,7);core.parent=root
+    q=.131
+    for k,pts in enumerate([[(-q,0,-q),(-q,0,q),(0,0,q)],[(q,0,q),(q,0,-q),(0,0,-q)],[(-q,-q,0),(q,-q,0),(q,0,0)],[(q,q,0),(-q,q,0),(-q,0,0)]]):
+        o=line("Data %d | open cage %d"%(i+1,k),pts,.009,cyan if k%2==0 else violet_dim,D);o.parent=root
     dx=[-.9,.05,.92][i]
     animate_loc(root,[(0,(dx*1.4,1.3,1.5+i*.20)),(5,(dx,-.65,1.20+i*.13)),(10,(dx*1.35,-.28,1.45+i*.14)),(17,(dx,1.05,1.28+i*.25)),(24,(dx*.7,-.4,1.75-i*.12)),(32,(dx*1.6,1.2,.75+i*.24))])
     animate_scale(root,[(0,.01),(4,.01),(6,1),(18,1),(24,.7),(32,.6)])
@@ -232,8 +231,8 @@ def join_children(parent, name, mat):
     bpy.ops.object.select_all(action='DESELECT')
     for o in items:o.select_set(True)
     bpy.context.view_layer.objects.active=items[0];bpy.ops.object.join();items[0].name=name
-join_children(geo,"Metatron | unified violet lattice",violet_dim)
-join_children(geo,"Metatron | unified signal nodes",violet)
+join_children(geo,"Flow | unified violet lanes",violet_dim)
+join_children(geo,"Flow | unified cyan lanes",cyan_dim)
 join_children(portal,"Portal | unified marker inlays",violet_dim)
 # Consolidate stationary stage features by material, reducing draw calls.
 for mat in (violet_dim,cyan_dim):
@@ -300,3 +299,4 @@ if os.getenv("NYRA_PREVIEW")=="1":
     scene.frame_set(frame(23));scene.render.engine="CYCLES";scene.cycles.device="CPU";scene.cycles.samples=32;scene.cycles.use_denoising=False;scene.cycles.max_bounces=4;scene.render.resolution_x=600;scene.render.resolution_y=400;scene.render.resolution_percentage=100
     scene.render.filepath=str(OUT/"command-deck-preview.png")
     bpy.ops.render.render(write_still=True)
+

@@ -1,6 +1,6 @@
 # Cinematic command-deck candidate (not deployed)
 
-This is a separate, noindex preview route, not a replacement for classic or /3d. No finished character, face, skinning, clothes or final choreography is present. Original storyboard remains readable with JavaScript disabled; a motion-enabled visitor can opt into real Three.js animated command-deck environment. Disabling motion or losing WebGL reverts to the storyboard. Three.js and its typings use the exact versions already present in the workspace lock; the new importer is staged for approval, not a dependency version upgrade.
+**2026-12-31 candidate:** The cinematic experience now occupies the indexable root `/`. `/cinematic/` is a canonical-root compatibility page (noindex, follow). `/3d/` is the single combined classic/spatial workflow overview. The owner-selected Observer Vortex mark replaces the competing view logos; the original character reference art remains intact. The rebuilt 32-second scene uses asymmetrical signal rails and branching geometric traces instead of a Metatron lattice. The original character rig remains private and unconfigured. Earlier route descriptions below record the prior release and are superseded for the candidate. No finished character, face, skinning, clothes or final choreography is present. Original storyboard remains readable with JavaScript disabled; a motion-enabled visitor can opt into real Three.js animated command-deck environment. Disabling motion or losing WebGL reverts to the storyboard. Three.js and its typings use the exact versions already present in the workspace lock; the new importer is staged for approval, not a dependency version upgrade.
 
 ## Preview checks
 
@@ -18,7 +18,7 @@ node scripts/cinematic-browser-smoke.mjs  # Playwright browser installed in QA e
 
 The smoke script starts a loopback-only static server and uses software WebGL. In the cloud candidate, cached Next.js 15.5.29 built all three pages; the exact main-pinned 15.5.31 package was not available locally. Six Node tests passed, both static export verifiers passed, and Chromium 149 software WebGL passed six no-JS/reduced-motion viewport cases plus actual animated desktop rendering and failed-GLB fallback. No claim of GPU or live host validation.
 
-Serve static output locally. Open /cinematic/, click Enable 3D command deck and scroll down and back. Check at 320/390/1440px, JS off, reduced motion, blocked GLB, keyboard, and mobile GPU on an actual device before any publish. The route has no claims of live CRM or agent status.
+Serve static output locally. Open /, click Enable 3D command deck and scroll down and back. Check at 320/390/1440px, JS off, reduced motion, blocked GLB, keyboard, and mobile GPU on an actual device before any publish. The route has no claims of live CRM or agent status.
 
 ## Character handoff (worker-rtx5090 only)
 
@@ -32,7 +32,7 @@ node scripts/verify-cinematic-assets.mjs "/absolute/path/nyra-character.glb"
 
 This structural gate does not validate shape, face, skin deformation, available VRAM, or frame rate. Review silhouettes, boots/hair/crown, facial identity, skin and cloth motion, texture bleed, clipping and chapter transitions in Blender, then in-browser desktop and mobile. Measure with the character and environment together. Only after approved visual QA, copy the approved asset into `public/cinematic/nyra-character.glb` and change the explicit `character` entry in `src/app/cinematic/asset-contract.mjs` from null to `{url:"/cinematic/nyra-character.glb",clip:"NYRA_CHARACTER_32S"}`. Re-run asset and browser tests. No arbitrary remote URLs or automatic discovery are supported. The original Blender source generator is preserved in the separate delivered production kit; the staged Python copy generates its output beside itself and should be run from a dedicated working copy, never against production.
 
-Rollback: discard the candidate patch/worktree before merge or revert the eventual preview-only commit. Do not delete the existing classic or spatial routes.
+Rollback: discard the candidate patch/worktree before merge or revert the eventual preview-only commit. Do not delete legacy routes or original source history.
 
 ## December 29 canon reconciliation and Reality Routing
 
@@ -94,3 +94,4 @@ fallback; mobile WebGL unavailable but signal explorer remains operable; and
 390/1440 no-JS spatial route with all four canonical images decoded. Normal-text
 palette contrast audit (16 bounded text/control pairs >= 4.5:1) passes; this is
 not a full third-party WCAG audit. No visual GPU or hardware FPS claim.
+

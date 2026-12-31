@@ -22,13 +22,25 @@ const browser=await playwright.chromium.launch({headless:true,
   args:["--no-sandbox","--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]
 });
 try{
+  const legacyContext=await browser.newContext({javaScriptEnabled:false});
+  const legacyPage=await legacyContext.newPage();
+  assert.equal((await legacyPage.goto(origin+"/cinematic/"))?.status(),200);
+  assert.ok(await legacyPage.getByRole("heading",{name:/Reality is a protocol/}).isVisible());
+  assert.equal(await legacyPage.locator('link[rel="canonical"]').getAttribute("href"),"https://projectnyra.com/");
+  assert.equal((await legacyPage.goto(origin+"/3d/"))?.status(),200);
+  assert.ok(await legacyPage.getByRole("heading",{name:/neural command deck/}).isVisible());
+  await legacyContext.close();
   for(const width of [320,390,1440])for(const javaScriptEnabled of [true,false]){
     const context=await browser.newContext({viewport:{width,height:820},javaScriptEnabled,reducedMotion:"reduce"});
     const page=await context.newPage();const errors=[];const requests=[];
     page.on("pageerror",error=>errors.push(error.message));
     page.on("request",request=>requests.push(request.url()));
-    assert.equal((await page.goto(origin+"/cinematic/",{waitUntil:"networkidle"}))?.status(),200);
+    assert.equal((await page.goto(origin+"/",{waitUntil:"networkidle"}))?.status(),200);
     assert.ok(await page.getByRole("heading",{name:/Reality is a protocol/}).isVisible());
+    if(width<=390){
+      const box=await page.getByRole("link",{name:/Enter the experience/}).boundingBox();
+      assert.ok(box && box.y+box.height<=820,"Primary mobile CTA must be entirely within initial viewport");
+    }
     assert.equal(await page.locator("article[id]").count(),5);
     assert.equal(await page.getByRole("button",{name:"Enable 3D command deck"}).count(),0);
     assert.ok(!requests.some(url=>url.endsWith(".glb")));
@@ -59,7 +71,7 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:820},reducedMotion:"no-preference"});
   const page=await context.newPage();const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto(origin+"/cinematic/",{waitUntil:"networkidle"});
+  await page.goto(origin+"/",{waitUntil:"networkidle"});
   await page.getByRole("button",{name:"Enable 3D command deck"}).click();
   await page.getByText("LIVE 3D ENVIRONMENT",{exact:true}).waitFor({timeout:40000});
   const canvas=page.locator('div[class*="deckLayer"] canvas');
@@ -93,7 +105,7 @@ try{
   // Missing GLB must quietly return to usable storyboard.
   const fallback=await browser.newPage({viewport:{width:1440,height:820}});
   await fallback.route("**/nyra-command-deck.glb",r=>r.abort());
-  await fallback.goto(origin+"/cinematic/",{waitUntil:"networkidle"});
+  await fallback.goto(origin+"/",{waitUntil:"networkidle"});
   await fallback.getByRole("button",{name:"Enable 3D command deck"}).click();
   await fallback.getByText("3D unavailable. Storyboard retained.",{exact:true}).waitFor({timeout:30000});
   assert.equal(await fallback.locator('div[class*="deckLayer"] canvas').count(),0);
@@ -102,7 +114,7 @@ try{
   await fallback.close();
   const nocontext=await browser.newPage({viewport:{width:390,height:820}});
   await nocontext.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){if(/webgl/.test(kind))return null;return original.apply(this,[kind,...args]);};});
-  await nocontext.goto(origin+"/cinematic/",{waitUntil:"networkidle"});
+  await nocontext.goto(origin+"/",{waitUntil:"networkidle"});
   await nocontext.getByRole("button",{name:"Enable 3D command deck"}).click();
   await nocontext.getByText("3D unavailable. Storyboard retained.",{exact:true}).waitFor({timeout:30000});
   assert.ok(await nocontext.getByRole("button",{name:"Email",exact:true}).isEnabled());
@@ -128,3 +140,4 @@ try{
   }
   console.log("PASS spatial route original art, cinematic link, noJS desktop/mobile");
 }finally{await browser.close();server.close();}
+

@@ -44,6 +44,8 @@ const deck=readGlb(root+assetContract.environment.url,2*1024*1024);
 assert.ok(deck.nodes.some(node=>node.name===assetContract.environment.anchor&&!node.children?.length));
 assert.ok(deck.nodes.some(node=>node.name===assetContract.environment.camera&&deck.cameras?.[node.camera]?.type==="perspective"));
 assert.equal(deck.skins?.length??0,0);
+assert.ok(deck.nodes.some(node=>node.name==="SIGNAL_FLOW_FIELD"),"Missing new geometric signal field");
+assert.ok(!deck.nodes.some(node=>/metatron|sacred geometry/i.test(node.name??"")),"Legacy sacred-geometry motif in final GLB");
 clip(deck,assetContract.environment.clip);
 assert.ok(validCharacterAsset(assetContract.character));
 const rigPath=process.argv[2] || (assetContract.character&&root+assetContract.character.url);
@@ -68,3 +70,4 @@ for(const item of artwork){
 assert.ok(total<=350000,"Canonical artwork exceeds initial web budget");
 console.log("Canonical artwork integrity passed:",total,"bytes");
 console.log("Embedded cinematic assets passed structural checks");
+

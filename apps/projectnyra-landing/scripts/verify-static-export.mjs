@@ -32,10 +32,10 @@ export function verifyExport(root, { spatial = false } = {}) {
   }
   const classicHtml = readFileSync(join(root, "index.html"), "utf8");
   if (!/<a\b[^>]*\bhref=["']\/3d\/?["']/i.test(classicHtml)) {
-    throw new Error("Missing link to the spatial route from the classic landing");
+    throw new Error("Missing link to the workflow overview from the cinematic landing");
   }
   if (!/<a\b[^>]*\bhref=["']\/["']/i.test(spatialHtml)) {
-    throw new Error("Missing return link to the classic landing");
+    throw new Error("Missing return link to the cinematic landing");
   }
   const portraits=["nyra-identity.webp","nyra-operational.webp","nyra-eye.webp","nyra-turnaround.webp"];
   for (let index = 1; index <= portraits.length; index++) {
@@ -68,3 +68,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   verifyExport(resolve(output), { spatial: args.includes("--spatial") });
   console.log("Verified a static Pages export without a Worker or Functions");
 }
+

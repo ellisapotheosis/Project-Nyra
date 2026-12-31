@@ -138,3 +138,29 @@
 
 /* Native fragment navigation moves keyboard focus to the reading target. */
 .chapter:focus-visible{outline:3px solid var(--cyan);outline-offset:-3px;border-radius:.35rem}
+
+
+/* Observer Vortex identity. The owner's original alpha mark is used as a mask,
+   rather than a new competing illustration or a decorative sacred-geometry emblem. */
+.logo .brandMark{display:block;flex:0 0 2.35rem;width:2.35rem;height:2.35rem;background:#f4f1ff;mask:url('/brand/observer-vortex.png') center/140% no-repeat;filter:drop-shadow(0 0 10px #8c52ff80)}
+.heroField{position:absolute;inset:0;overflow:hidden;pointer-events:none;isolation:isolate;opacity:.8}
+.heroField i{position:absolute;display:block;width:42%;height:42%;border:1px solid #67e8f92b;background:repeating-linear-gradient(90deg,transparent 0 18px,#8c52ff2c 19px 20px),repeating-linear-gradient(0deg,transparent 0 18px,#67e8f91f 19px 20px);transform:skewY(-11deg) rotate(-4deg);mask-image:linear-gradient(135deg,#000,transparent 82%);animation:fieldDrift 11s cubic-bezier(.35,0,.65,1) infinite alternate}
+.heroField i:nth-child(1){top:0;left:0}
+.heroField i:nth-child(2){right:-7%;bottom:8%;width:68%;height:41%;transform:skewY(16deg) rotate(8deg);animation-delay:-4s;mask-image:linear-gradient(315deg,#000,transparent 86%)}
+.heroField i:nth-child(3){right:0;top:0;width:20%;height:72%;border-color:#8c52ff55;background:repeating-linear-gradient(19deg,transparent 0 27px,#8c52ff2e 28px 29px);mask-image:linear-gradient(225deg,#000,transparent 75%);animation-delay:-8s}
+@keyframes fieldDrift{from{background-position:0 0,0 0;opacity:.4}to{background-position:20px 8px,0 20px;opacity:.77}}
+@media(prefers-reduced-motion:reduce){.heroField i{animation:none;opacity:.4}}
+
+/* Mobile priority: headline and primary action before artwork.
+   The full image remains immediately below the actions, preserving character identity. */
+@media(max-width:700px){
+ .nav{display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem;padding:.55rem 1rem}
+ .logo .brandMark{flex-basis:2.1rem;width:2.1rem;height:2.1rem}
+ .links{justify-content:space-between;gap:.45rem;font-size:.72rem}
+ .intro{padding-block-start:1.8rem;gap:1.45rem}
+ .introArt{order:1;aspect-ratio:16/12;max-height:23rem}
+ .intro h1{font-size:clamp(2.45rem,10.4vw,4.2rem);margin:.95rem 0}
+ .lede{font-size:1rem;line-height:1.65}
+ .introActions{margin-top:1.25rem;gap:.65rem}
+ .subtle{line-height:1.5}
+}

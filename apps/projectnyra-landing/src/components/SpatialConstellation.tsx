@@ -155,19 +155,16 @@ function setup(canvas: HTMLCanvasElement, lost: () => void): Controller | null {
 function StaticConstellation() {
   return (
     <svg className={styles.fallback} viewBox="0 0 400 300" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="#846cf0" opacity=".55">
-        <ellipse cx="200" cy="150" rx="143" ry="56" transform="rotate(-18 200 150)" />
-        <ellipse cx="200" cy="150" rx="143" ry="56" transform="rotate(30 200 150)" />
-        <ellipse cx="200" cy="150" rx="77" ry="124" transform="rotate(-30 200 150)" />
+      <g fill="none" stroke="#8c52ff" opacity=".65" strokeWidth="1.5">
+        <path d="M18 44H76L108 70H155M18 96H58L92 120H135M16 192H68L108 160H148M30 246H86L120 210H169" />
+        <path d="M382 54H326L294 88H252M382 122H336L306 142H268M384 198H332L298 177H257M370 258H320L282 218H242" />
       </g>
-      <g stroke="#40d9b6" fill="none" strokeWidth="1.5">
-        <path d="M72 119 200 150 317 192 M131 216 200 150 273 83" opacity=".55" />
-        {[[72,119],[317,192],[131,216],[273,83]].map(([x,y])=>(
-          <path key={x} d={`M${x} ${y-11} l11 11 -11 11 -11 -11z`} />
-        ))}
+      <g stroke="#67e8f9" fill="none" strokeWidth="1.5">
+        <path d="M155 70H198L220 91M135 120H178L199 141M148 160H182L207 148M169 210H192L209 190M252 88H229L220 91M268 142H230L207 148M257 177H238L209 190M242 218H219L209 190"/>
+        {[[155,70],[135,120],[148,160],[169,210],[252,88],[268,142],[257,177],[242,218]].map(([x,y])=><rect key={x+":"+y} x={x-3} y={y-3} width="6" height="6"/>)}
       </g>
-      <g stroke="#d6c7ff" fill="#392b69" fillOpacity=".5" strokeWidth="1.5">
-        <path d="M200 113 240 150 200 187 160 150z M200 113v74 M160 150h80" />
+      <g stroke="#f4f1ff" fill="#11111a" fillOpacity=".85" strokeWidth="1.5">
+        <path d="M188 128H224V172H188Z M195 139H217 M195 150H213 M195 161H217"/>
       </g>
     </svg>
   );
@@ -231,3 +228,4 @@ export function SpatialConstellation() {
     </section>
   );
 }
+

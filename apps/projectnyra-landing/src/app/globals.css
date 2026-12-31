@@ -108,3 +108,6 @@ a:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 4px; }
   transform: translateY(-200%);
 }
 .skip-link:focus { transform: none; }
+
+
+.observer-vortex-mark{display:block;width:1.75rem;height:1.75rem;background:#f4f1ff;mask:url('/brand/observer-vortex.png') center/140% no-repeat}
