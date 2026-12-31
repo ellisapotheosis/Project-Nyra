@@ -1,0 +1,3 @@
+# Retire the public spatial preview while retaining its historical HTML.
+# Temporary redirect permits reversible rollout; canonical destination is fixed.
+/* https://ratehunter.net/ 302
