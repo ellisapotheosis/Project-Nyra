@@ -4,6 +4,7 @@ import { N8nService } from './n8n.service.js';
 import { ActivepiecesService } from './activepieces.service.js';
 import { logger } from '../utils/logger.js';
 import { config } from '../config/index.js';
+import { GuardrailMiddleware } from '../middleware/guardrails.middleware.js';
 
 /**
  * Campaign Scheduler Service
@@ -148,6 +149,35 @@ export class CampaignSchedulerService {
         stepId: executionStep.stepId,
         channel: step.channel
       });
+
+      // A paused/stopped execution or terminal step cannot dispatch from an
+      // already queued callback. Keep paused steps resumable.
+      if (execution.status !== 'active' || ['sent', 'delivered', 'skipped'].includes(executionStep.status)) {
+        return { success: false, error: 'Execution or step is not dispatchable' };
+      }
+
+      // Re-evaluate every scheduled/retry step at the transport boundary.
+      // These are snapshot checks, not a fresh, authoritative CRM lookup.
+      // Missing/disabled checks never authorize transport.
+      const dnc = await GuardrailMiddleware.checkDNC(contact);
+      const consent = await GuardrailMiddleware.checkConsent(contact, step.channel);
+      if (dnc.checked !== true || dnc.allowed !== true ||
+          consent.checked !== true || consent.hasConsent !== true) {
+        const reason = 'Dispatch suppressed: DNC or consent not verified';
+        executionStep.status = 'skipped';
+        executionStep.failureReason = reason;
+        GuardrailMiddleware.logComplianceEvent({
+          type: 'CAMPAIGN_DISPATCH_SUPPRESSED',
+          contactId: contact?.id,
+          campaignId: execution.campaignId,
+          channel: step.channel,
+          action: 'skip_dispatch'
+        });
+        return { success: false, skipped: true, error: reason };
+      }
+      if (execution.status !== 'active' || ['sent', 'delivered', 'skipped'].includes(executionStep.status)) {
+        return { success: false, error: 'Execution or step is not dispatchable' };
+      }
 
       // Prepare message data
       const messageData = {

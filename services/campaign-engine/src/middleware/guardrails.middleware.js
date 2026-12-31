@@ -1,6 +1,9 @@
 import { logger } from '../utils/logger.js';
 import { config } from '../config/index.js';
 
+const normalizeConsentStatus = value => String(value ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+const suppressedStatuses = new Set(['dnc', 'do_not_contact', 'suppressed', 'opted_out', 'revoked', 'unsubscribed', 'withdrawn', 'denied']);
+
 /**
  * Logistics Guardrail Middleware
  * Implements compliance checks for borrower-facing communications
@@ -154,11 +157,11 @@ export class GuardrailMiddleware {
       contact?.emailOptOut,
       contact?.voiceOptOut
     ];
-    const suppressionStatus = String(
-      contact?.complianceStatus || contact?.status || contact?.suppressionStatus || ''
-    ).toLowerCase();
-    const blockedByStatus = ['dnc', 'do_not_contact', 'do-not-contact', 'suppressed', 'opted_out', 'opted-out']
-      .includes(suppressionStatus);
+    // Never allow a positive status to mask a negative signal in another field.
+    const blockedByStatus = [
+      contact?.complianceStatus, contact?.status, contact?.suppressionStatus,
+      contact?.consentStatus, contact?.consent_status
+    ].some(value => suppressedStatuses.has(normalizeConsentStatus(value)));
     const blocked = dncMarkers.some(Boolean) || blockedByStatus;
 
     logger.info('DNC check performed', {
@@ -198,7 +201,17 @@ export class GuardrailMiddleware {
       contact?.tcpaConsentTimestamp ||
       contact?.tcpa_consent_timestamp
     );
-    const hasConsent = explicitChannelConsent || (generalConsent && hasConsentTimestamp);
+    // A supplied but non-positive consent field is ambiguous or negative.
+    // An unrelated affirmative flag cannot override it. Legacy positive
+    // channel fields still work when no contradictory field is present.
+    const contradictoryFlag = [...channelFields, 'hasConsent', 'consent']
+      .some(field => contact != null && Object.hasOwn(contact, field) && contact[field] !== true);
+    const contradictoryStatus = ['consentStatus', 'consent_status']
+      .some(field => contact != null && Object.hasOwn(contact, field) &&
+        normalizeConsentStatus(contact[field]) !== 'opted_in');
+    const hasConsent = channelFields.length > 0 &&
+      !contradictoryFlag && !contradictoryStatus &&
+      (explicitChannelConsent || (generalConsent && hasConsentTimestamp));
 
     logger.info('Consent check performed', {
       contactId: contact?.id,
