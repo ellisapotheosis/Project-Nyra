@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Building2, CheckCircle2, Clock, DollarSign, House, Mail, Phone, Shield, TrendingUp } from "lucide-react";
 import "./classic-landing.css";
+import { RateRadarExperience } from "../components/RateRadarExperience";
 
 const contact = {
   phone: "+1 (949) 449-9570",
@@ -25,7 +26,7 @@ const loanTypes = [
   { icon: DollarSign, label: "Construction", description: "New builds & renovations" },
   { icon: Clock, label: "Timing", description: "Discuss your preferred closing timeline" },
 ];
-const process = [
+const mortgageSteps = [
   { label: "Info", description: "Tell us your scenario" },
   { label: "Hunt", description: "Explore available loan options" },
   { label: "Compare", description: "Review rates, costs and terms" },
@@ -108,6 +109,8 @@ export default function Home() {
           </div>
         </section>
 
+        <RateRadarExperience />
+
         <section id="services" aria-labelledby="services-heading" className="rh-section rh-paper">
           <div className="rh-wrap">
             <div className="rh-section-heading">
@@ -133,7 +136,7 @@ export default function Home() {
             <p className="rh-eyebrow"><span aria-hidden="true" /> From conversation to closing</p>
             <h2 id="process-heading">The RateHunter Process</h2>
             <ol className="rh-steps">
-              {process.map((item, i) => (
+              {mortgageSteps.map((item, i) => (
                 <li key={item.label}>
                   <span className="rh-step-number" aria-hidden="true">0{i + 1}</span>
                   <h3>{item.label}</h3><p>{item.description}</p>
@@ -200,3 +203,4 @@ export default function Home() {
     </div>
   );
 }
+

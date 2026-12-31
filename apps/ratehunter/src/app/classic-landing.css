@@ -151,3 +151,28 @@
 @media (prefers-reduced-motion: reduce) {
   .rh-classic *, .rh-classic *::before,.rh-classic *::after { transition: none; animation: none; scroll-behavior: auto; }
 }
+
+
+/* Premium glass, with opaque high-contrast fallbacks. Existing advice, contact,
+   loan copy and light editorial sections remain unchanged. */
+.rh-classic .rh-header{background:#091321f4}
+.rh-advisor{background:linear-gradient(145deg,#253c51d9,#0d192cfa);border-color:#81929d78;box-shadow:0 24px 65px #03091076,inset 0 1px #b2c5d22a}
+.rh-contact-panel{background:linear-gradient(145deg,#213e50ed,#102137f5);border-color:#a4b9bc63;box-shadow:0 24px 45px #0003,inset 0 1px #b2c5d22a}
+.rh-radar{background:radial-gradient(ellipse at 78% 44%,#173a4b 0%,#091321 68%);border-block:1px solid #445e6a55}
+.rh-radar-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(2rem,6vw,5rem);align-items:center}
+.rh-radar-copy h2{max-width:19ch}.rh-radar-choices{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.3rem 0}
+.rh-radar-choices button,.rh-radar-toggle{min-height:44px;cursor:pointer;color:#faf5ed;background:#172c3b;border:1px solid #66838c;border-radius:.55rem;padding:.55rem .8rem;font-size:.86rem;font-weight:650}
+.rh-radar-choices button[aria-pressed="true"]{background:#194e50;border-color:#88d3c4;box-shadow:inset 0 0 16px #32c9a822}
+.rh-radar-choices button:focus-visible,.rh-radar-toggle:focus-visible{outline:3px solid #e1c278;outline-offset:4px}
+.rh-radar-detail{min-height:3rem;margin:.55rem 0 1.1rem}.rh-radar-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem}
+.rh-radar-panel{min-width:0;overflow:hidden;border:1px solid #8bbaa866;border-radius:1.3rem;background:linear-gradient(145deg,#1c3545e8,#080f1bee);box-shadow:0 26px 65px #0005,inset 0 1px #b6decd22}
+.rh-radar-caption{min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:.65rem;flex-wrap:wrap;padding:.65rem 1rem;color:#c5d8d8;letter-spacing:.1em;font:600 .7rem/1.4 ui-monospace,monospace}
+.rh-radar-caption span:last-child{color:#e1c278}
+.rh-radar-viewport{position:relative;aspect-ratio:4/3;overflow:hidden;background:radial-gradient(ellipse at center,#16313f,#08111e)}
+.rh-radar-viewport img{display:block;width:100%;height:100%;object-fit:contain}
+.rh-radar-canvas{position:absolute;inset:0;visibility:hidden;background:radial-gradient(ellipse at center,#112e3b,#08111e)}
+.rh-radar-canvas[data-ready="true"]{visibility:visible}
+.rh-radar-footer{border-top:1px solid #8bbaa82b;letter-spacing:0}
+@supports(backdrop-filter:blur(12px)){.rh-advisor,.rh-contact-panel,.rh-radar-panel{backdrop-filter:blur(12px)}}
+@media(max-width:700px){.rh-radar-grid{grid-template-columns:minmax(0,1fr);gap:1.55rem}.rh-radar-detail{min-height:0}.rh-radar-caption{padding-inline:.85rem}.rh-radar-copy h2{max-width:none}}
+@media(prefers-reduced-motion:reduce){.rh-radar *, .rh-radar *::before, .rh-radar *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
