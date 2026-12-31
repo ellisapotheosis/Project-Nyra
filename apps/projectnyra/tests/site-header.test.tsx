@@ -60,3 +60,20 @@ test("a single compact menu exposes grouped navigation and distinct Nexus and Li
   expect(screen.getByText("Nexus control center").closest("a")).toHaveAttribute("href", "https://nexus.projectnyra.com");
   expect(screen.getByText("LiteLLM gateway").closest("a")).toHaveAttribute("href", "https://litellm.projectnyra.com");
 });
+
+test("CRM and Campaigns own their subpages; public links and Nerve are consolidated", () => {
+  const {primary, tools} = navLinks("/crm/pipeline");
+  expect(primary.getByRole("link", {name:"Mortgage CRM"})).toHaveAttribute("aria-current", "location");
+  expect(primary.queryByRole("link", {name:"Pipeline"})).not.toBeInTheDocument();
+  const crmGroup=within(tools.getByRole("list", {name:"Mortgage CRM subpages"}));
+  expect(crmGroup.getByRole("link", {name:"Pipeline"})).toHaveAttribute("aria-current","page");
+  expect(crmGroup.getByRole("link", {name:"Open Twenty CRM"})).toHaveAttribute("href","https://twenty.projectnyra.com");
+  expect(within(tools.getByRole("list",{name:"Campaigns subpages"})).getByRole("link",{name:"Campaign builder"})).toHaveAttribute("href","/campaigns/builder");
+  expect(tools.getAllByRole("link", {name:"Nerve"})).toHaveLength(1);
+  expect(tools.getByRole("link", {name:"Nerve"})).toHaveAttribute("href","https://nerve.projectnyra.com");
+  expect(tools.queryByRole("link", {name:"Assistant"})).not.toBeInTheDocument();
+  expect(tools.queryByRole("link", {name:"OpenClaw readiness"})).not.toBeInTheDocument();
+  expect(tools.queryByRole("link", {name:"Admin"})).not.toBeInTheDocument();
+  const publicLinks=within(tools.getByRole("region",{name:"Public sites"})).getAllByRole("link");
+  expect(publicLinks.map(link=>link.getAttribute("href"))).toEqual(["https://ratehunter.net","https://projectnyra.com/cinematic/"]);
+});

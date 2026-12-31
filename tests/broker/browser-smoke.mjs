@@ -31,7 +31,8 @@ try {
     await delay(500);
   }
   assert.ok(ready, "Standalone broker fixture did not become ready");
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true,
+    ...(process.env.NYRA_SMOKE_CHROMIUM ? { executablePath: process.env.NYRA_SMOKE_CHROMIUM } : {}) });
   async function assertFits(page, width, label) {
     const dimensions = await page.evaluate(() => {
       const viewport = document.documentElement.clientWidth;
@@ -88,8 +89,37 @@ try {
     await page.keyboard.press("Escape");
     assert.equal(await menu.evaluate(el => el.parentElement.open), false);
     await menu.click();
-    await page.getByRole("link", { name: "OpenClaw readiness" }).click();
-    await page.waitForURL(origin + "/tools/openclaw");
+    // Nerve is the sole assistant entry in the menu, not proof of live readiness.
+    const tools = page.getByRole("navigation", { name: "All workspace tools" });
+    const nerve = tools.getByRole("link", { name: "Nerve", exact: true });
+    assert.equal(await nerve.count(), 1);
+    assert.equal(await nerve.getAttribute("href"), "https://nerve.projectnyra.com");
+    assert.equal(await nerve.getAttribute("target"), "_blank");
+    assert.match(await nerve.getAttribute("rel"), /noopener/);
+    assert.equal(await tools.locator('a[href="/assistant"], a[href="/tools/openclaw"], a[href="/admin"]').count(), 0);
+    const crmSubpages = tools.getByRole("list", { name: "Mortgage CRM subpages" });
+    assert.equal(await crmSubpages.getByRole("link", { name: "Pipeline", exact: true }).getAttribute("href"), "/crm/pipeline");
+    assert.equal(await crmSubpages.getByRole("link", { name: "Open Twenty CRM" }).getAttribute("href"), "https://twenty.projectnyra.com");
+    const campaignSubpages = tools.getByRole("list", { name: "Campaigns subpages" });
+    assert.equal(await campaignSubpages.getByRole("link", { name: "Campaign builder" }).getAttribute("href"), "/campaigns/builder");
+    const publicSites = tools.getByRole("region", { name: "Public sites" });
+    assert.deepEqual(await publicSites.getByRole("link").evaluateAll(links => links.map(link => [link.textContent.trim(), link.getAttribute("href")])), [
+      ["RateHunter", "https://ratehunter.net"], ["Project Nyra cinematic", "https://projectnyra.com/cinematic/"]
+    ]);
+    await crmSubpages.getByRole("link", { name: "Pipeline", exact: true }).click();
+    await page.waitForURL(origin + "/crm/pipeline");
+    assert.equal(await menu.evaluate(el => el.parentElement.open), false);
+    await page.getByText("No CRM records loaded.", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Reported leads" }).count(), 0);
+    await page.getByRole("button", { name: "Load verified status counts" }).click();
+    await page.getByText("Verified CRM status is unavailable.", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Reported leads" }).count(), 0);
+    assert.equal(await page.getByRole("navigation", { name: "Mortgage CRM navigation" }).getByRole("link", { name: "Open Twenty CRM" }).getAttribute("href"), "https://twenty.projectnyra.com");
+    await assertFits(page, width, "Broker guarded pipeline");
+    await page.goto(origin + "/pipeline", { waitUntil: "networkidle" });
+    await page.waitForURL(origin + "/crm/pipeline");
+    // Keep the old readiness route covered even though duplicate navigation is removed.
+    await page.goto(origin + "/tools/openclaw", { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: "OpenClaw readiness", exact: true }).waitFor();
     assert.equal(await menu.evaluate(el => el.parentElement.open), false);
     assert.equal(await page.getByRole("textbox").count(), 0);
@@ -98,12 +128,18 @@ try {
     await page.getByText("Request Failed", {exact:true}).waitFor();
     await assertFits(page, width, "Broker unavailable leads");
     await page.goto(origin + "/settings", {waitUntil:"networkidle"});
+    await page.getByRole("link", { name: "Open login" }).click();
+    await page.waitForURL(origin + "/login");
+    await page.getByRole("heading", { name: /Enter the.*command deck/ }).waitFor();
     await page.getByText("Operator sign-in is not enabled", {exact:true}).waitFor();
     assert.equal(await page.getByLabel("Password", {exact:true}).count(), 0);
-    await assertFits(page, width, "Broker settings with sign-in disabled");
+    assert.equal(await page.getByRole("heading", { name: /Enter the.*command deck/ }).evaluate(el => getComputedStyle(el.parentElement).animationName), "none");
+    await assertFits(page, width, "Broker login with sign-in disabled");
+    await page.getByRole("link", { name: "Return to workspace" }).click();
+    await page.waitForURL(origin + "/");
     assert.deepEqual(unexpected, [], "Preview attempted non-loopback traffic");
     await page.close();
-    console.log(`Broker standalone ${width}px: compact accessible navigation and private-assistant readiness passed`);
+    console.log(`Broker standalone ${width}px: consolidated navigation, guarded CRM pipeline, login and private-assistant readiness passed`);
   }
   const health = await fetch(origin + "/api/internal/openclaw/health");
   assert.equal(health.status, 503);
