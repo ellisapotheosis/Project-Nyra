@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+// This file is explicitly run by the existing Pages CI; include resource regressions.
+import "./resource-links.test.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const home = read("../src/app/page.tsx");
