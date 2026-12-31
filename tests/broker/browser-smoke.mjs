@@ -49,6 +49,17 @@ try {
     });
     assert.ok(dimensions.scroll <= width, `${label} overflow at ${width}px: ${JSON.stringify(dimensions)}`);
   }
+  async function checkQuoteDesk(page, width) {
+    await page.goto(origin + "/quotes", {waitUntil:"networkidle"});
+    await page.getByRole("heading", {name:"Quote Desk", exact:true}).waitFor();
+    await assertFits(page, width, "Quote Desk");
+    const submit = page.getByRole("button", {name:"Generate quote comparison"});
+    assert.ok(await submit.isVisible());
+    await page.getByLabel("Property Value", {exact:true}).fill("");
+    await page.getByText("Enter valid scenario inputs and currency amounts to the cent to calculate illustrative ratios.").waitFor();
+    assert.ok(await submit.isDisabled());
+    await assertFits(page, width, "Quote Desk with incomplete inputs");
+  }
   for (const width of [320, 390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     const unexpected = [];
@@ -101,18 +112,29 @@ try {
     await page.getByText("Operator sign-in is not enabled", {exact:true}).waitFor();
     assert.equal(await page.getByLabel("Password", {exact:true}).count(), 0);
     await assertFits(page, width, "Broker settings with sign-in disabled");
-    await page.goto(origin + "/quotes", {waitUntil:"networkidle"});
-    await page.getByRole("heading", {name:"Quote Desk", exact:true}).waitFor();
-    await assertFits(page, width, "Quote Desk");
-    const submit = page.getByRole("button", {name:"Generate quote comparison"});
-    assert.ok(await submit.isVisible());
-    await page.getByLabel("Property Value", {exact:true}).fill("");
-    await page.getByText("Enter valid scenario inputs and currency amounts to the cent to calculate illustrative ratios.").waitFor();
-    assert.ok(await submit.isDisabled());
-    await assertFits(page, width, "Quote Desk with incomplete inputs");
+    await checkQuoteDesk(page, width);
     assert.deepEqual(unexpected, [], "Preview attempted non-loopback traffic");
     await page.close();
     console.log(`Broker standalone ${width}px: compact accessible navigation and private-assistant readiness passed`);
+  }
+  // Cover the Quote Desk's tablet and narrow desktop breakpoints without
+  // broadening unrelated broker route/layout gates to new viewport sizes.
+  for (const width of [768, 1024]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+    const unexpected = [];
+    try {
+      await page.route("**/*", async (route) => {
+        const url = route.request().url();
+        if (url.startsWith(origin + "/")) return route.continue();
+        unexpected.push(new URL(url).hostname);
+        return route.abort();
+      });
+      await checkQuoteDesk(page, width);
+      assert.deepEqual(unexpected, [], "Quote Desk attempted non-loopback traffic");
+      console.log(`Quote Desk standalone ${width}px: complete and incomplete inputs fit`);
+    } finally {
+      await page.close();
+    }
   }
   const health = await fetch(origin + "/api/internal/openclaw/health");
   assert.equal(health.status, 503);
