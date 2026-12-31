@@ -1,3 +1,6 @@
+import "./rate-radar-contract.test.mjs";
+import "./indigo-action.test.mjs";
+import "./unicorn-hero.test.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -46,9 +49,10 @@ test("the spatial landing routes directly to current contacts, not the unavailab
 test("phone is the primary inquiry channel while email service is transitioning", () => {
   assert.ok(quote.indexOf("href={contact.phoneHref}") < quote.indexOf("href={contact.emailHref}"));
   const css = read("../src/app/classic-landing.css");
-  assert.match(quote, /href=\{contact\.phoneHref\}\s+className="rh-button rh-button-gold"/);
+  assert.match(quote, /<IndigoAction href=\{contact\.phoneHref\}\s+className="rh-button" effect="mercury"/);
+  assert.match(read("../src/components/IndigoAction.tsx"), /<a \{\.\.\.props\}/);
   assert.match(quote, /href=\{contact\.emailHref\}\s+className="rh-button rh-button-outline"/);
-  assert.match(css, /\.rh-button-gold\s*\{[^}]*background:\s*var\(--rh-gold\)/);
+  assert.match(read("../src/components/indigo-action.module.css"), /\.action\[data-prism="mercury"\]\{[^}]*background:\s*linear-gradient/);
   assert.match(css, /\.rh-button-outline\s*\{[^}]*background:\s*transparent/);
   assert.match(quote, /Calling is the preferred way to get in touch/);
   assert.match(quote, /Please do not send loan documents, Social Security numbers, or other sensitive information by ordinary email/);

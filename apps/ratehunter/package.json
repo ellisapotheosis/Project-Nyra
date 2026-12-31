@@ -41,6 +41,7 @@
     "react-dom": "18.3.1",
     "tailwind-merge": "^3.5.0",
     "three": "^0.185.1",
+    "unicornstudio": "2.6.6",
     "zod": "^4.3.6"
   },
   "devDependencies": {

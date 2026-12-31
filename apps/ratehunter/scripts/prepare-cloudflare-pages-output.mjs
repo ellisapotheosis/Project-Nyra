@@ -6,7 +6,8 @@ import { compilePagesWorker, validateWorkerSize } from "../../../scripts/infra/c
 const publicFiles = ["ratehunter-navbar-logo.png", "ratehunter-footer-logo.png", "manifest.json"];
 const wellKnownFiles = ["security.txt", "pgp-key.asc"];
 const carrdImages = ["ellis-contact-card.jpg", "ellis-portrait.jpg", "west-capital-wordmark.jpg"];
-const publicURLPaths = [...publicFiles.map(name => "/" + name), ...wellKnownFiles.map(name => "/.well-known/" + name), ...carrdImages.map(name => "/carrd-assets/images/" + name)];
+const visualFiles = ["ratehunter-scenario-scan.glb", "ratehunter-scenario-scan.webp"];
+const publicURLPaths = [...publicFiles.map(name => "/" + name), ...wellKnownFiles.map(name => "/.well-known/" + name), ...carrdImages.map(name => "/carrd-assets/images/" + name), ...visualFiles.map(name => "/visual/" + name)];
 const workerModules = [
   ".build", "cloudflare", "cloudflare-templates", "middleware",
   "server-functions", "dynamodb-provider", "cache",
@@ -36,7 +37,7 @@ export async function preparePagesOutput(openNextDir, compile = compilePagesWork
   const assets = join(root, "assets");
   const entries = await readdir(assets);
   // Publish only explicit public paths reviewed in RateHunter's public tree.
-  if (entries.some((entry) => !["_next", "BUILD_ID", ".well-known", "carrd-assets", ...publicFiles].includes(entry))) {
+  if (entries.some((entry) => !["_next", "BUILD_ID", ".well-known", "carrd-assets", "visual", ...publicFiles].includes(entry))) {
     throw new Error("Unexpected public assets; review the Pages allowlist");
   }
   for (const name of publicFiles) {
@@ -65,6 +66,17 @@ export async function preparePagesOutput(openNextDir, compile = compilePagesWork
   }
   for (const name of images) {
     if (!(await lstat(join(carrd, "images", name))).isFile()) throw new Error("Unexpected portrait asset type");
+  }
+  const visual = join(assets, "visual");
+  if (!entries.includes("visual") || !(await lstat(visual)).isDirectory()) {
+    throw new Error("Unexpected RateHunter visual asset tree");
+  }
+  const visuals = await readdir(visual);
+  if (visuals.length !== visualFiles.length || visuals.some(name => !visualFiles.includes(name))) {
+    throw new Error("Unexpected RateHunter visual assets; review the public allowlist");
+  }
+  for (const name of visuals) {
+    if (!(await lstat(join(visual, name))).isFile()) throw new Error("Unexpected RateHunter visual asset type");
   }
   const nextEntries = await readdir(join(assets, "_next"));
   if (nextEntries.some((entry) => entry !== "static")) {
