@@ -101,6 +101,15 @@ try {
     await page.getByText("Operator sign-in is not enabled", {exact:true}).waitFor();
     assert.equal(await page.getByLabel("Password", {exact:true}).count(), 0);
     await assertFits(page, width, "Broker settings with sign-in disabled");
+    await page.goto(origin + "/quotes", {waitUntil:"networkidle"});
+    await page.getByRole("heading", {name:"Quote Desk", exact:true}).waitFor();
+    await assertFits(page, width, "Quote Desk");
+    const submit = page.getByRole("button", {name:"Generate quote comparison"});
+    assert.ok(await submit.isVisible());
+    await page.getByLabel("Property Value", {exact:true}).fill("");
+    await page.getByText("Enter valid scenario inputs and currency amounts to the cent to calculate illustrative ratios.").waitFor();
+    assert.ok(await submit.isDisabled());
+    await assertFits(page, width, "Quote Desk with incomplete inputs");
     assert.deepEqual(unexpected, [], "Preview attempted non-loopback traffic");
     await page.close();
     console.log(`Broker standalone ${width}px: compact accessible navigation and private-assistant readiness passed`);

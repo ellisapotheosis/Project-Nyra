@@ -59,7 +59,7 @@ export default function QuotesPage() {
   };
 
   return (
-    <div className="space-y-6 p-8 bg-slate-50 min-h-screen">
+    <div className="space-y-6 p-2 sm:p-6 bg-slate-50 min-h-screen">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">
@@ -69,7 +69,7 @@ export default function QuotesPage() {
             Synthetic mortgage scenario preview
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-700 font-medium">
+        <div className="inline-flex min-w-0 items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-700 font-medium">
           <WifiOff className="size-4" />
           Illustrative arithmetic only; not an executable quote
         </div>
@@ -92,15 +92,15 @@ export default function QuotesPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left Column: Input Form */}
-        <Card className="border-l-4 border-l-blue-600 shadow-md lg:col-span-1">
-          <CardHeader>
+        <Card className="min-w-0 border-l-4 border-l-blue-600 shadow-md lg:col-span-1">
+          <CardHeader className="px-3 sm:px-6">
             <CardTitle className="text-xl font-bold text-slate-900">
               Scenario Input
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-3 sm:px-6">
             <QuoteRequestForm
               onSubmit={handleRunComparison}
               isLoading={comparisonApi.isLoading}
@@ -109,9 +109,9 @@ export default function QuotesPage() {
         </Card>
 
         {/* Right Column: Comparison Grid */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="min-w-0 lg:col-span-2 space-y-6">
           <Card className="shadow-sm border-slate-200">
-            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardHeader className="pb-2 flex flex-wrap items-center justify-between gap-2 space-y-0">
               <CardTitle className="text-[10px] font-black uppercase tracking-widest text-slate-400">
                 Illustrative programs
               </CardTitle>
@@ -132,7 +132,7 @@ export default function QuotesPage() {
                 emptyMessage="No loan programs found."
               >
                 {(loanTypes) => (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3">
                     {loanTypes.map((product: any) => (
                       <div
                         key={product.type}
@@ -158,7 +158,7 @@ export default function QuotesPage() {
           {!comparisonApi.data && !comparisonApi.isLoading && (
             <Card className="flex-1 bg-slate-50/50 border-dashed border-2">
               <CardContent>
-                <div className="flex flex-col items-center justify-center p-24 text-center space-y-4">
+                <div className="flex flex-col items-center justify-center p-4 sm:p-12 lg:p-16 text-center space-y-4">
                   <div className="h-16 w-16 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm">
                     <Calculator className="h-8 w-8 text-slate-300" />
                   </div>
@@ -178,7 +178,7 @@ export default function QuotesPage() {
           {comparisonApi.isLoading && (
             <Card className="flex-1">
               <CardContent>
-                <div className="flex flex-col items-center justify-center p-24 space-y-6">
+                <div className="flex flex-col items-center justify-center p-4 sm:p-12 lg:p-16 space-y-6">
                   <div className="h-16 w-16 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin shadow-inner" />
                   <div className="text-center">
                     <p className="text-lg font-bold text-slate-900">
