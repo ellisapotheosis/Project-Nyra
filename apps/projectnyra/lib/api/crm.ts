@@ -9,6 +9,7 @@ export interface Lead {
   phone?: string;
   source?: string;
   loanPurpose?: string;
+  /** USD dollars when reported; absent means unknown. */
   loanAmount?: number;
   propertyState?: string;
   campaignStatus?: string;
