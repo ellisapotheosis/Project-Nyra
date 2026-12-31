@@ -108,6 +108,41 @@ try {
           await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Services" })).toHaveAttribute("aria-current", "location");
         }
         await expect(page.getByRole("heading", { name: "Mortgage Solutions" })).toBeVisible();
+        // The resource directories must only link to existing public routes,
+        // and never imply that unpublished cards are available articles.
+        const checkResource = async (path, heading) => {
+          assert.equal((await page.goto(origin + path, {waitUntil:"networkidle"}))?.status(), 200);
+          await expect(page.getByRole("heading",{level:1})).toHaveText(heading);
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), path+" overflow");
+          assert.doesNotMatch(await page.locator("body").innerText(), unsupported);
+          assert.ok(await page.getByRole("link",{name:"Contact Ellis",exact:true}).first().isVisible());
+          assert.equal(await page.getByRole("link",{name:"Contact Ellis",exact:true}).first().getAttribute("href"),"/#quote");
+        };
+        await checkResource("/programs","Loan programs to explore");
+        await expect(page.locator("article")).toHaveCount(73);
+        assert.equal(await page.locator('a[href^="/programs/"]').count(),0);
+        if (javaScriptEnabled) {
+          await page.getByRole("textbox",{name:"Search loan topics"}).fill("Conventional Purchase");
+          await expect(page.locator("article")).toHaveCount(1);
+          await page.getByRole("textbox",{name:"Search loan topics"}).fill("");
+          await page.getByRole("button",{name:"Refinance",exact:true}).click();
+          await expect(page.locator("article")).toHaveCount(15);
+        }
+        await checkResource("/blog","Mortgage education hub");
+        await expect(page.locator("article")).toHaveCount(10);
+        await expect(page.getByText(/Guide not yet published/)).toHaveCount(9);
+        const detailLinks=await page.locator('a[href^="/blog/"]').evaluateAll(links=>links.map(link=>link.getAttribute("href")));
+        assert.deepEqual(detailLinks,["/blog/conventional-purchase-guide"]);
+        if (javaScriptEnabled) {
+          await page.getByRole("textbox",{name:"Search mortgage topics"}).fill("VA loan options");
+          await expect(page.locator("article")).toHaveCount(1);
+        }
+        await checkResource("/blog/conventional-purchase-guide","Conventional mortgages: down payment and comparing costs");
+        await expect(page.getByRole("link",{name:"Compare and negotiate Loan Estimates"})).toHaveAttribute("href","https://www.consumerfinance.gov/owning-a-home/compare/compare-loan-estimates/");
+        await page.getByRole("link",{name:"Contact Ellis",exact:true}).first().focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(origin + "/#quote");
+        await expect(page.locator("#quote").getByRole("link",{name:"Email Ellis"})).toBeVisible();
         assert.deepEqual(errors, [], "Unexpected browser errors");
         assert.deepEqual(failedAssets, [], "Failed same-origin script or stylesheet");
         if (process.env.NYRA_SMOKE_SCREENSHOTS) {
