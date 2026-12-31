@@ -31,7 +31,8 @@ try {
     await delay(500);
   }
   assert.ok(ready, "Standalone broker fixture did not become ready");
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true,
+    ...(process.env.NYRA_SMOKE_CHROMIUM ? { executablePath: process.env.NYRA_SMOKE_CHROMIUM } : {}) });
   async function assertFits(page, width, label) {
     const dimensions = await page.evaluate(() => {
       const viewport = document.documentElement.clientWidth;
@@ -59,6 +60,67 @@ try {
     await page.getByText("Enter valid scenario inputs and currency amounts to the cent to calculate illustrative ratios.").waitFor();
     assert.ok(await submit.isDisabled());
     await assertFits(page, width, "Quote Desk with incomplete inputs");
+
+    // Exercise the cards with an isolated synthetic response; the real server's
+    // unauthenticated endpoint is still checked separately below.
+    const samplePrograms = [
+      { type: "conventional", name: "Conventional", max_ltv: 97 },
+      { type: "fha", name: "FHA", max_ltv: 96.5 },
+      { type: "va", name: "VA", max_ltv: 100 },
+      { type: "usda", name: "USDA", max_ltv: 100 }
+    ];
+    const programsUrl = origin + "/api/quote/loan-types";
+    const renderPrograms = route => route.request().method() === "GET"
+      ? route.fulfill({ json: { source: "mock", loan_types: samplePrograms } })
+      : route.fallback();
+    await page.route(programsUrl, renderPrograms);
+    try {
+      await page.reload({waitUntil:"networkidle"});
+      await page.getByText("Conventional", {exact:true}).waitFor();
+      for (const program of samplePrograms) {
+        assert.ok(await page.getByText(program.name, {exact:true}).isVisible());
+      }
+      assert.ok(await page.getByText("SAMPLE ONLY", {exact:true}).isVisible());
+      const metrics = await page.evaluate(() => {
+        const form = document.querySelector("form");
+        const gridFor = (id, decorated = true) => {
+          const input = document.getElementById(id);
+          return decorated ? input.parentElement.parentElement.parentElement : input.parentElement.parentElement;
+        };
+        const program = [...document.querySelectorAll("p")].find(el => el.textContent === "Conventional");
+        const ratio = [...form.querySelectorAll("p")].find(el => el.textContent.trim() === "LTV");
+        const grids = [
+          gridFor("property_value"), gridFor("monthly_gross_income"),
+          gridFor("annual_property_tax", false), ratio.parentElement.parentElement.parentElement.parentElement,
+          program.parentElement.parentElement.parentElement
+        ];
+        const button = form.querySelector("button[type=submit]");
+        const style = getComputedStyle(button);
+        return {
+          columns: grids.map(el => getComputedStyle(el).gridTemplateColumns.split(/\s+/).length),
+          gridFits: grids.every(el => el.scrollWidth <= el.clientWidth + 1),
+          minInputWidth: Math.min(...[...form.querySelectorAll("input")].map(el => el.getBoundingClientRect().width)),
+          buttonHeight: button.getBoundingClientRect().height,
+          fontSize: parseFloat(style.fontSize),
+          buttonPadding: parseFloat(style.paddingBlockStart),
+        };
+      });
+      // The app's max-width keeps the one-third Scenario Input card narrow
+      // even on very wide monitors. Use full-width fields within that card.
+      const tablet = width >= 768 && width < 1024;
+      const ratioColumns = width >= 640 && width < 1024 ? 2 : 1;
+      const programColumns = width >= 1280 ? 4 : width >= 640 ? 2 : 1;
+      assert.deepEqual(metrics.columns, [tablet ? 2 : 1, tablet ? 2 : 1, tablet ? 3 : 1, ratioColumns, programColumns],
+        "Quote grid columns at " + width);
+      assert.ok(metrics.gridFits, "Nested Quote Desk grid overflow at " + width);
+      assert.ok(metrics.minInputWidth >= 160, "Quote Desk inputs too narrow at " + width);
+      assert.ok(metrics.buttonHeight >= 48, "Quote Desk submit touch target at " + width);
+      assert.equal(metrics.fontSize, width >= 1280 ? 20 : 16);
+      assert.equal(metrics.buttonPadding, width >= 1280 ? 32 : 16);
+      await assertFits(page, width, "Quote Desk with synthetic program cards");
+    } finally {
+      await page.unroute(programsUrl, renderPrograms);
+    }
   }
   for (const width of [320, 390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
@@ -119,7 +181,7 @@ try {
   }
   // Cover the Quote Desk's tablet and narrow desktop breakpoints without
   // broadening unrelated broker route/layout gates to new viewport sizes.
-  for (const width of [768, 1024]) {
+  for (const width of [768, 1024, 1280, 1536]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     const unexpected = [];
     try {
@@ -131,7 +193,7 @@ try {
       });
       await checkQuoteDesk(page, width);
       assert.deepEqual(unexpected, [], "Quote Desk attempted non-loopback traffic");
-      console.log(`Quote Desk standalone ${width}px: complete and incomplete inputs fit`);
+      console.log(`Quote Desk standalone ${width}px: complete/incomplete inputs and sample program grid fit`);
     } finally {
       await page.close();
     }
@@ -144,7 +206,7 @@ try {
   assert.match(chat.headers.get("cache-control"), /no-store/);
   console.log("Synthetic loopback health and chat routes fail closed");
   for (const [path, method] of [["/api/leads","GET"],["/api/applications","GET"],["/api/campaigns","GET"],
-    ["/api/campaigns","POST"],["/api/quotes/synthetic/approve","POST"],["/api/quote/compare-loan-types","POST"]]) {
+    ["/api/campaigns","POST"],["/api/quote/loan-types","GET"],["/api/quotes/synthetic/approve","POST"],["/api/quote/compare-loan-types","POST"]]) {
     const response = await fetch(origin + path,{method, ...(method === "POST" ? {body:"synthetic fixture only"} : {})});
     assert.equal(response.status,503, `Unqualified ${method} ${path}`);
     assert.match(response.headers.get("cache-control"), /no-store/);

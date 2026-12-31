@@ -101,7 +101,7 @@ export function QuoteRequestForm({
         <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400">
           Core Scenario
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-6">
           <div className="space-y-2">
             <Label
               htmlFor="property_value"
@@ -195,7 +195,7 @@ export function QuoteRequestForm({
         <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400">
           Borrower Financials & DTI
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-6">
           <div className="space-y-2">
             <Label
               htmlFor="monthly_gross_income"
@@ -248,7 +248,7 @@ export function QuoteRequestForm({
         <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400">
           Escrows & HOAs
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-1 gap-6">
           <div className="space-y-2">
             <Label
               htmlFor="annual_property_tax"
@@ -370,7 +370,7 @@ export function QuoteRequestForm({
       )}
       <Button
         type="submit"
-        className="w-full h-auto min-h-12 whitespace-normal bg-blue-600 hover:bg-blue-700 py-4 text-base font-black shadow-xl shadow-blue-200 transition-all active:scale-[0.98]"
+        className="w-full h-auto min-h-12 whitespace-normal bg-blue-600 hover:bg-blue-700 py-4 text-base xl:py-8 xl:text-xl font-black shadow-xl shadow-blue-200 transition-all active:scale-[0.98]"
         disabled={!canSubmit}
       >
         {isLoading ? (

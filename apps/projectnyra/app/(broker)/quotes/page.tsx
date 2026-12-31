@@ -132,7 +132,7 @@ export default function QuotesPage() {
                 emptyMessage="No loan programs found."
               >
                 {(loanTypes) => (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                     {loanTypes.map((product: any) => (
                       <div
                         key={product.type}
