@@ -150,7 +150,7 @@ export default function ProgramsPage() {
               value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-12 bg-[#0f1f3d]/40 border-[#c9a84c]/20 text-[#f5f0e8] placeholder:text-[#8899aa]" />
           </div>
-          <div className="flex flex-wrap gap-2" aria-label="Loan topic categories">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Loan topic categories">
             {categories.map((cat) => (
               <button key={cat} type="button" aria-pressed={selectedCategory === cat}
                 onClick={() => setSelectedCategory(cat)}

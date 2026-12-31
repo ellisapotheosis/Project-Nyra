@@ -17,3 +17,9 @@ test("resource pages avoid invented lender counts, live rates, and unpublished d
   assert.doesNotMatch(blog,/new Date\(post\.date\)/);
   assert.match(blog,/Guide not yet published/);
 });
+
+test("loan topic category buttons have an accessible named group", () => {
+  const programs = read("programs/page.tsx");
+  assert.match(programs, /<div\b(?=[^>]*\brole="group")(?=[^>]*\baria-label="Loan topic categories")[^>]*>/);
+  assert.match(programs, /aria-pressed=\{selectedCategory === cat\}/);
+});
