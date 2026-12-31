@@ -1,4 +1,4 @@
-.page{--ink:#07070d;--paper:#f4f1fb;--muted:#b9b3ca;--violet:#a88aff;--cyan:#80e9f4;color:var(--paper);background:radial-gradient(ellipse at 74% 0%,#241434 0%,transparent 28%),radial-gradient(ellipse at 5% 35%,#152039 0%,transparent 26%),var(--ink);min-height:100vh;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.page{--ink:#050507;--paper:#f4f1fb;--muted:#b9b3ca;--violet:#a7a8ff;--cyan:#a7ccff;color:var(--paper);background:radial-gradient(ellipse at 74% 0%,#1e1746 0%,transparent 28%),radial-gradient(ellipse at 5% 35%,#121b35 0%,transparent 26%),var(--ink);min-height:100vh;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .header{border-bottom:1px solid #b6a1f31a;background:#08070de8}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:1rem;max-width:90rem;margin:auto;padding:1.25rem clamp(1.1rem,4vw,3.5rem)}
 .logo{display:flex;gap:.5rem;align-items:center;letter-spacing:.18em;color:#f1edf8;font-size:.83rem;font-weight:500;white-space:nowrap;text-decoration:none}
@@ -16,7 +16,7 @@
 .kicker{font-weight:700;letter-spacing:.22em;font-size:.67rem;color:#c5b2ff;display:flex;align-items:center;gap:.75rem;text-transform:uppercase}
 .kicker span{width:.48rem;height:.48rem;border-radius:50%;background:#8cecff;box-shadow:0 0 16px #8cecff80}
 .intro h1{font-size:clamp(2.65rem,5.55vw,5.25rem);font-weight:720;letter-spacing:-.065em;line-height:1.01;margin:1.2rem 0 1.1rem;max-width:75rem}
-.intro h1 span{color:#c6b5ff;background:linear-gradient(100deg,#f4edff,#bba6ff 48%,#99eaf5);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.intro h1 span{color:#bdbfff;background:linear-gradient(100deg,#f4edff,#a7acff 48%,#96dafb);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .lede{font-size:clamp(1rem,1.5vw,1.23rem);line-height:1.75;color:#d1cadd;max-width:45rem;margin:0}
 .introActions{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin-top:1.65rem}
 .primaryButton,.secondaryButton{display:inline-flex;align-items:center;justify-content:center;gap:.75rem;min-height:48px;border-radius:.55rem;padding:.8rem 1.15rem;text-decoration:none;font-weight:650;font-size:.85rem;transition:background .16s ease,transform .16s ease}
@@ -61,7 +61,7 @@
 .experience[data-enhanced="true"] .mobileFrame{display:none}
 .experience[data-enhanced="false"] .stickyScene{position:relative}
 .experience[data-motion="off"] .sceneFrame{transition:none;transform:none}
-.end{max-width:90rem;border-top:1px solid #ae8ce229;margin:auto;padding:clamp(3rem,8vw,7rem) clamp(1.1rem,5vw,5rem);background:radial-gradient(ellipse at 65% 30%,#22123680,transparent 60%)}
+.end{max-width:90rem;border-top:1px solid #ae8ce229;margin:auto;padding:clamp(3rem,8vw,7rem) clamp(1.1rem,5vw,5rem);background:radial-gradient(ellipse at 65% 30%,#22194b80,transparent 60%)}
 .end h2{font-size:clamp(2.2rem,4.6vw,4.7rem);letter-spacing:-.055em;line-height:1.1;margin:1rem 0}
 .end p:not(.kicker){max-width:40rem;line-height:1.75;color:var(--muted)}
 .footer{padding:1.4rem;text-align:center;font-size:.76rem;color:var(--muted);border-top:1px solid #ac8aef19}
@@ -104,7 +104,7 @@
 .heroRings::before{inset:-1%;transform:rotate(65deg) scaleX(.64)}
 .sceneFrame,.mobileFrame{background-size:contain;background-position:center;background-color:#12101d;background-repeat:no-repeat}
 .sceneFrame{will-change:auto}
-.viewport{background:radial-gradient(ellipse at 55% 48%,#3c2364 0%,#111020 50%,#080710 95%)}
+.viewport{background:radial-gradient(ellipse at 55% 48%,#2a2060 0%,#111020 50%,#080710 95%)}
 .vignette::before,.mobileFrame::before{display:none}
 .vignette{background:linear-gradient(180deg,#08061270,transparent 25%,transparent 56%,#080612b5 95%)}
 .hudRail{position:absolute;top:1rem;left:1rem;right:1rem;display:flex;justify-content:space-between;gap:.5rem;color:#eee5ff;font: .58rem/1.3 ui-monospace,monospace;letter-spacing:.12em;text-shadow:0 1px 5px #000;pointer-events:none}
@@ -116,7 +116,7 @@
 .signalConsole>p{font-size:.8rem;line-height:1.6;color:#ccc4db;margin:.5rem 0 .9rem}
 .signalChoices{display:flex;gap:.35rem;flex-wrap:wrap}
 .signalChoices button{cursor:pointer;min-height:44px;border:1px solid #8171ac66;border-radius:.5rem;background:#11101c;color:#cfc2ea;padding:.4rem .6rem;font-size:.73rem}
-.signalChoices button[aria-pressed="true"]{border-color:#b79fff;background:#432b6b;color:#fff;box-shadow:inset 0 0 15px #8a5bce36}
+.signalChoices button[aria-pressed="true"]{border-color:#b79fff;background:#29265d;color:#fff;box-shadow:inset 0 0 15px #8a5bce36}
 .signalChoices button:disabled{cursor:default}
 .signalReadout{margin-top:.85rem;border-top:1px solid #b3a0ec25;padding-top:.85rem}
 .signalReadout>span,.exampleSignal>span{font:.62rem/1.45 ui-monospace,monospace;letter-spacing:.1em;color:#9ed8ee}

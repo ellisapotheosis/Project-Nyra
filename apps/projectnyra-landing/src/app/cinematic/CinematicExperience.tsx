@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IndigoAction } from "../../components/IndigoAction";
 import { CinematicAnimatic } from "./CinematicAnimatic";
 import styles from "./cinematic.module.css";
 
@@ -24,8 +25,8 @@ export function CinematicExperience() {
           <h1 id="experience-heading">Reality is a protocol.<br/><span>She is the override.</span></h1>
           <p className={styles.lede}>Every call, text, email and voicemail carries intent. Project Nyra is being developed to help modern mortgage teams see those signals and turn them into broker-reviewed actions.</p>
           <div className={styles.introActions}>
-            <a className={styles.primaryButton} href="#awaken">Enter the experience <span aria-hidden="true">↓</span></a>
-            <Link className={styles.secondaryButton} href="/3d/">Explore the workflow ↗</Link>
+            <IndigoAction className={styles.primaryButton} href="#awaken" effect="oil" shader>Enter the experience <span aria-hidden="true">↓</span></IndigoAction>
+            <IndigoAction className={styles.secondaryButton} href="/3d/" effect="radar">Explore the workflow ↗</IndigoAction>
           </div>
           <p className={styles.subtle}>Interactive concept · Original Nyra character art, animated 3D environment. An animated character is in development; the artwork remains a concept preview.</p>
           </div>
@@ -40,7 +41,7 @@ export function CinematicExperience() {
           <h2>Stop missing the moments that matter.</h2>
           <p>Project Nyra is being built around lead intake, broker pipeline, consent checkpoints and closing. Explore the workspace, or visit RateHunter for mortgage inquiries.</p>
           <div className={styles.introActions}>
-            <a className={styles.primaryButton} href="https://app.projectnyra.com">Broker workspace ↗</a>
+            <IndigoAction className={styles.primaryButton} href="https://app.projectnyra.com" effect="mercury">Broker workspace ↗</IndigoAction>
             <a className={styles.secondaryButton} href="https://ratehunter.net">Visit RateHunter ↗</a>
           </div>
         </section>

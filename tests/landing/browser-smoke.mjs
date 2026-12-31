@@ -187,6 +187,35 @@ try {
       await noOverflow(page);
       console.log("Nyra primary experience: no-WebGL fallback retains storyboard and interactive signals.");
     } finally { await fallback.close(); }
+    const forced = await contextFor(spatialGpu,nyra.origin,1440,"no-preference");
+    try {
+      await forced.addInitScript(()=>{
+        window.__indigoContextRequests=0;
+        const original=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(type,...args){
+          if(type==="webgl2"&&this.closest('[data-prism="oil"]'))window.__indigoContextRequests++;
+          return original.call(this,type,...args);
+        };
+      });
+      const page=await forced.newPage();
+      await page.emulateMedia({forcedColors:"active"});
+      await page.goto(nyra.origin+"/");
+      const oil=page.locator('[data-prism="oil"]');
+      const canvas=oil.locator("canvas");
+      await oil.hover();
+      // Wait through a frame window to prove forced-colors does not initialize a hidden renderer.
+      await page.waitForTimeout(250);
+      await expect(canvas).toHaveAttribute("data-ready","false");
+      expect(await page.evaluate(()=>window.__indigoContextRequests)).toBe(0);
+      await page.emulateMedia({forcedColors:"none"});
+      await expect(canvas).toHaveAttribute("data-ready","true");
+      expect(await page.evaluate(()=>window.__indigoContextRequests)).toBe(1);
+      await page.emulateMedia({forcedColors:"active"});
+      await expect(canvas).toHaveAttribute("data-ready","false");
+      await oil.press("Enter");
+      await expect(page).toHaveURL(nyra.origin+"/#awaken");
+      console.log("Nyra indigo CTA: forced-colors skips hidden WebGL initialization, stops rendering and retains native keyboard navigation.");
+    } finally { await forced.close(); }
     const rateGpu = await contextFor(spatialGpu,ratehunter.origin,390,"no-preference");
     try {
       const page=await rateGpu.newPage();

@@ -22,7 +22,7 @@ body::before {
   z-index: -1;
   background:
     radial-gradient(ellipse 80% 50% at 50% -10%, rgba(99,102,241,0.15) 0%, transparent 70%),
-    radial-gradient(ellipse 40% 40% at 80% 60%, rgba(20,184,166,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 80% 60%, rgba(96,105,255,0.08) 0%, transparent 60%),
     radial-gradient(ellipse 50% 30% at 10% 80%, rgba(139,92,246,0.06) 0%, transparent 60%),
     #000;
   pointer-events: none;
@@ -41,8 +41,8 @@ body::before {
   z-index: 1;
   background: radial-gradient(
     600px circle at var(--cursor-x) var(--cursor-y),
-    rgba(138, 255, 193, 0.05) 0%,
-    rgba(48, 231, 255, 0.03) 30%,
+    rgba(137, 139, 255, 0.06) 0%,
+    rgba(155, 181, 255, 0.03) 30%,
     transparent 70%
   );
 }
@@ -53,7 +53,7 @@ body::before {
   width: 0;
   height: 0;
   border-radius: 50%;
-  border: 1.5px solid rgba(138, 255, 193, 0.6);
+  border: 1.5px solid rgba(160, 153, 255, 0.6);
   pointer-events: none;
   z-index: 9999;
   animation: ripple-expand 0.6s ease-out forwards;
@@ -74,7 +74,7 @@ body::before {
 
 .hero-grid {
   background:
-    radial-gradient(ellipse at 75% 20%, #342454 0%, transparent 55%),
+    radial-gradient(ellipse at 75% 20%, #241b4d 0%, transparent 55%),
     linear-gradient(rgba(129, 113, 182, .05) 1px, transparent 1px),
     linear-gradient(90deg, rgba(129, 113, 182, .05) 1px, transparent 1px),
     #090812;

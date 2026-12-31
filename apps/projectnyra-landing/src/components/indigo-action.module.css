@@ -1,0 +1,18 @@
+/* A small, serially rendered black/indigo CTA family. Inspired by Magic UI's
+   shimmer, dispersion and mercury examples; original CSS and thin-film shader. */
+.action[data-prism]{--prism-x:50%;--prism-y:50%;position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:48px;max-width:100%;border-radius:999px;color:#fbfaff!important;border:1px solid transparent;background:linear-gradient(150deg,#100d21,#080710) padding-box,conic-gradient(from 210deg,#7678ff,#302c67,#c5c2ff,#426fdc,#b081fb,#434184,#7678ff) border-box;box-shadow:0 8px 24px #17123980,inset 0 1px #ddd6ff29;text-decoration:none;transition:box-shadow .22s,transform .15s;color-scheme:dark}
+.action[data-prism="oil"]{background:radial-gradient(ellipse at 25% -45%,#5945a0,transparent 66%),linear-gradient(140deg,#201738,#100c21 52%,#20214d) padding-box,conic-gradient(from 220deg,#a9afff,#4a47a9,#e2d3ff,#839df2,#6250d6,#a080fb,#a9afff) border-box}
+.action[data-prism="radar"]{background:linear-gradient(145deg,#0a0912,#100d23) padding-box,conic-gradient(from 40deg,#393558,#5651a6,#a2a7ff,#d3d7ff,#6463d6,#393558) border-box}
+.action[data-prism="mercury"]{background:linear-gradient(145deg,#2b284c,#141126 43%,#171930 62%,#35305c) padding-box,linear-gradient(120deg,#aca6e7,#3b3a70,#a5acff) border-box}
+.action[data-prism]:hover{box-shadow:0 8px 28px #4d3d9e65,inset 0 1px #ddd6ff50;transform:translateY(-1px)}
+.action[data-prism]:focus-visible{outline:3px solid #babbff!important;outline-offset:4px}
+.action[data-prism]:active{transform:translateY(0) scale(.985)}
+.label{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;position:relative;z-index:3;color:#fbfaff;font-weight:700;white-space:normal;text-align:center;text-shadow:0 1px 5px #090612}
+.shader{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;z-index:0;border-radius:inherit}
+.shader[data-ready="true"]{opacity:1}
+.refraction{position:absolute;z-index:1;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(110deg,transparent 14%,#c8c5ff24 34%,#b8ceff60 46%,transparent 57%);transform:translateX(-120%)}
+.action[data-prism]:hover .refraction{animation:indigo-sweep .86s cubic-bezier(.19,.8,.29,1) both}
+.ripple{position:absolute;z-index:2;left:var(--prism-x);top:var(--prism-y);width:170%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,transparent 22%,#bfc4ff70 31%,#757bff50 35%,transparent 45%);transform:translate(-50%,-50%) scale(.02);opacity:0;pointer-events:none}
+@keyframes indigo-sweep{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
+@media(prefers-reduced-motion:reduce){.action[data-prism],.action[data-prism] .refraction{animation:none!important;transform:none!important;transition:none!important}.shader,.ripple,.refraction{display:none}}
+@media(forced-colors:active){.action[data-prism]{border:1px solid ButtonText!important;background:ButtonFace!important;color:ButtonText!important;box-shadow:none}.label{color:ButtonText;text-shadow:none}.ripple,.refraction,.shader{display:none}}
