@@ -114,12 +114,13 @@ const posts = [
 export default function BlogPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
-  const filtered = posts.filter((post) =>
-    post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    post.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    post.tags.some((tag) =>
-      tag.toLowerCase().includes(searchQuery.toLowerCase())
-    )
+  const filtered = posts.filter(
+    (post) =>
+      post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      post.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      post.tags.some((tag) =>
+        tag.toLowerCase().includes(searchQuery.toLowerCase())
+      )
   );
 
   return (
@@ -147,7 +148,7 @@ export default function BlogPage() {
               placeholder="Search articles..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-12 bg-[#0f1f3d]/40 border-[#c9a84c]/20 text-[#f5f0e8] placeholder:text-[#8899aa]"
+              className="pl-12 bg-[#0f1f3d]/40 border-[#8b5cf6]/20 text-[#f5f0e8] placeholder:text-[#8899aa]"
             />
           </div>
         </BlurFade>
@@ -159,14 +160,14 @@ export default function BlogPage() {
           {filtered.map((post, i) => (
             <BlurFade key={post.id} delay={0.1 + i * 0.05}>
               <Link href={`/blog/${post.id}`}>
-                <div className="group p-6 rounded-xl border border-[#c9a84c]/10 bg-[#0f1f3d]/40 hover:border-[#c9a84c]/30 hover:bg-[#0f1f3d]/60 transition-all duration-300 cursor-pointer">
+                <div className="group p-6 rounded-xl border border-[#8b5cf6]/10 bg-[#0f1f3d]/40 hover:border-[#8b5cf6]/30 hover:bg-[#0f1f3d]/60 transition-all duration-300 cursor-pointer">
                   {/* Header */}
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <Badge
                           variant="outline"
-                          className="text-xs border-[#c9a84c]/20 text-[#8899aa]"
+                          className="text-xs border-[#8b5cf6]/20 text-[#8899aa]"
                         >
                           {post.category}
                         </Badge>
@@ -174,18 +175,18 @@ export default function BlogPage() {
                           {post.readTime}
                         </span>
                       </div>
-                      <h2 className="text-2xl font-bold text-[#f5f0e8] group-hover:text-[#c9a84c] transition-colors mb-2">
+                      <h2 className="text-2xl font-bold text-[#f5f0e8] group-hover:text-[#8b5cf6] transition-colors mb-2">
                         {post.title}
                       </h2>
                     </div>
-                    <ArrowRight className="w-5 h-5 text-[#c9a84c] group-hover:translate-x-1 transition-transform flex-shrink-0 mt-1" />
+                    <ArrowRight className="w-5 h-5 text-[#8b5cf6] group-hover:translate-x-1 transition-transform flex-shrink-0 mt-1" />
                   </div>
 
                   {/* Excerpt */}
                   <p className="text-[#8899aa] mb-4">{post.excerpt}</p>
 
                   {/* Footer */}
-                  <div className="flex items-center gap-2 text-xs text-[#8899aa] pt-4 border-t border-[#c9a84c]/10">
+                  <div className="flex items-center gap-2 text-xs text-[#8899aa] pt-4 border-t border-[#8b5cf6]/10">
                     <CalendarDays className="w-4 h-4" />
                     {new Date(post.date).toLocaleDateString("en-US", {
                       month: "short",
@@ -210,16 +211,17 @@ export default function BlogPage() {
       </section>
 
       {/* CTA */}
-      <section className="relative py-24 px-4 md:px-6 lg:px-8 max-w-4xl mx-auto text-center border-t border-[#c9a84c]/10">
+      <section className="relative py-24 px-4 md:px-6 lg:px-8 max-w-4xl mx-auto text-center border-t border-[#8b5cf6]/10">
         <BlurFade delay={0.2}>
           <h2 className="text-3xl md:text-4xl font-bold mb-6">
-            More programs coming soon
+            More education, published carefully
           </h2>
         </BlurFade>
         <BlurFade delay={0.4}>
           <p className="text-lg text-[#8899aa] mb-8">
-            We're publishing guides for all 73+ loan programs. Subscribe to stay
-            updated.
+            Ten article listings are preserved from the source migration. Some
+            full article bodies are not available yet, so we mark those pages
+            clearly instead of fabricating lending guidance.
           </p>
         </BlurFade>
       </section>
