@@ -105,10 +105,10 @@ export class CampaignService {
 
       // Check compliance
       const dncCheck = await GuardrailMiddleware.checkDNC(contact);
-      if (!dncCheck.allowed) {
+      if (dncCheck.checked !== true || !dncCheck.allowed) {
         return {
           success: false,
-          error: 'Contact is on DNC list'
+          error: 'Contact is on DNC list or DNC check is unavailable'
         };
       }
 
@@ -122,7 +122,7 @@ export class CampaignService {
           }
         }
         const consent = await GuardrailMiddleware.checkConsent(contact, step.channel);
-        if (!consent.hasConsent) {
+        if (consent.checked !== true || !consent.hasConsent) {
           return { success: false, error: `Missing consent for ${step.channel} channel` };
         }
       }
