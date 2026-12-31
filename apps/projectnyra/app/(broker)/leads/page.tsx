@@ -11,8 +11,13 @@ function currency(value: number) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
+}
+
+function knownUsd(amount: unknown): amount is number {
+  return typeof amount === "number" && Number.isFinite(amount) && amount >= 0;
 }
 
 export default function LeadsPage() {
@@ -43,15 +48,19 @@ export default function LeadsPage() {
         emptyMessage="No leads found."
       >
         {(leads) => {
-          const qualifiedCount = leads.filter(
-            (lead: any) => lead.stage === "Qualified"
-          ).length;
-          const totalLoanAmount = leads.reduce(
-            (sum: number, lead: any) => sum + (lead.loanAmount || 0),
-            0
+          // The CRM boundary returns USD dollars and reports CRM status, not
+          // a verified loan stage. Missing amounts or stages are not zero/New.
+          const reportedStages = leads.filter(
+            (lead) => typeof lead.stage === "string" && lead.stage.trim() !== ""
           );
-          const averageLoan =
-            leads.length > 0 ? Math.round(totalLoanAmount / leads.length) : 0;
+          const qualifiedCount = reportedStages.length === leads.length
+            ? reportedStages.filter((lead) => lead.stage === "Qualified").length
+            : null;
+          const knownAmounts = leads.map((lead) => lead.loanAmount).filter(knownUsd);
+          const totalLoanAmount = knownAmounts.reduce((sum, amount) => sum + amount, 0);
+          const averageLoan = knownAmounts.length && Number.isFinite(totalLoanAmount)
+            ? Math.round(totalLoanAmount / knownAmounts.length)
+            : null;
 
           return (
             <>
@@ -73,17 +82,20 @@ export default function LeadsPage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="text-3xl font-semibold">
-                    {qualifiedCount}
+                    {qualifiedCount ?? "Unavailable"}
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-sm text-muted-foreground">
-                      Average Loan Size
+                      Average known loan size
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="text-3xl font-semibold">
-                    {currency(averageLoan / 10000)}
+                    {averageLoan === null ? "Unavailable" : currency(averageLoan)}
+                    <p className="mt-1 text-sm font-normal text-muted-foreground">
+                      {knownAmounts.length} of {leads.length} amounts reported
+                    </p>
                   </CardContent>
                 </Card>
               </div>
@@ -106,8 +118,12 @@ export default function LeadsPage() {
                             </p>
                             <p className="text-sm text-muted-foreground">
                               {lead.loanPurpose || "General"} •{" "}
-                              {currency((lead.loanAmount || 0) / 10000)} •{" "}
-                              {lead.stage || "New"}
+                              {knownUsd(lead.loanAmount) ? currency(lead.loanAmount) : "Amount unavailable"} •{" "}
+                              {typeof lead.stage === "string" && lead.stage.trim()
+                                ? lead.stage
+                                : typeof lead.status === "string" && lead.status.trim()
+                                  ? "Status: " + lead.status
+                                  : "Stage unavailable"}
                             </p>
                           </div>
                           <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">

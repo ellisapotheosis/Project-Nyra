@@ -7,6 +7,7 @@ export type LeadRecord = {
   phone: string
   campaignStatus: string
   loanPurpose: string
+  /** USD dollars, matching the qualified lead-list API contract. */
   loanAmount: number
   campaignId: string
   lastTouch: string
@@ -46,7 +47,7 @@ export const leads: LeadRecord[] = [
     phone: "(555) 010-0111",
     campaignStatus: "ACTIVE",
     loanPurpose: "Refinance",
-    loanAmount: 45000000,
+    loanAmount: 450000,
     campaignId: "refinance-blitz",
     lastTouch: "Today, 9:15 AM",
     nextTouch: "Today, 1:00 PM",
@@ -64,7 +65,7 @@ export const leads: LeadRecord[] = [
     phone: "(555) 010-0222",
     campaignStatus: "PAUSED",
     loanPurpose: "Purchase",
-    loanAmount: 32000000,
+    loanAmount: 320000,
     campaignId: "purchase-power",
     lastTouch: "Yesterday",
     nextTouch: "Broker review required",
@@ -82,7 +83,7 @@ export const leads: LeadRecord[] = [
     phone: "(555) 010-0333",
     campaignStatus: "ACTIVE",
     loanPurpose: "HELOC",
-    loanAmount: 51000000,
+    loanAmount: 510000,
     campaignId: "home-equity-pro",
     lastTouch: "May 10, 2026",
     nextTouch: "May 12, 2026",
