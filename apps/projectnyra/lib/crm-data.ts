@@ -5,7 +5,7 @@ import {
   type ApplicationRecord,
   type LeadRecord,
 } from "@/lib/mock-data";
-import { NYRA_ENABLE_MOCKS } from "@/lib/api/config";
+import { brokerDemoReadAccess } from "@/lib/server/broker-access-policy";
 
 type CrmOverview = typeof mockCrmOverview;
 
@@ -484,28 +484,20 @@ async function fetchFromTwentyGraphQl(): Promise<WorkspaceData | null> {
 }
 
 export async function getCrmWorkspaceData(): Promise<WorkspaceData> {
-  const crmApi = await fetchFromCrmApi();
-  if (crmApi) {
-    return crmApi;
-  }
-
-  const twentyMcp = await fetchFromTwentyMcp();
-  if (twentyMcp) {
-    return twentyMcp;
-  }
-
-  const twentyGraphQl = await fetchFromTwentyGraphQl();
-  if (twentyGraphQl) {
-    return twentyGraphQl;
-  }
-
-  if (!NYRA_ENABLE_MOCKS) {
-    const leads: LeadRecord[] = [];
-    const applications: ApplicationRecord[] = [];
+  // Server-rendered workspaces have no verified owner request. Keep the
+  // historical CRM/MCP/GraphQL adapters dormant until a separately qualified
+  // owner-scoped boundary exists. The authenticated lead-list API is separate.
+  if (brokerDemoReadAccess().kind !== "demo") {
     return {
-      leads,
-      applications,
-      crmOverview: buildOverview(leads, applications),
+      leads: [],
+      applications: [],
+      crmOverview: {
+        pipelineValue: "Unavailable",
+        activeLeads: 0,
+        activeApplications: 0,
+        conversionRate: "Unavailable",
+        averageCycle: "Unavailable",
+      },
       recentActivity: [],
       source: "unavailable",
     };

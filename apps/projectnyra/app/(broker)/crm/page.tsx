@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCrmWorkspaceData, type WorkspaceData } from "@/lib/crm-data";
+import { BrokerWorkspaceUnavailable } from "@/components/broker-workspace-unavailable";
 import { cn } from "@/lib/utils";
 
 function currency(value: number) {
@@ -71,6 +72,7 @@ function getCampaignCounts(leads: WorkspaceData["leads"]) {
 export default async function CrmPage() {
   const { leads, applications, crmOverview, recentActivity, source } =
     await getCrmWorkspaceData();
+  if (source === "unavailable") return <BrokerWorkspaceUnavailable title="Mortgage CRM" />;
   const pipelineValue = applications.reduce(
     (sum, application) => sum + application.amount,
     0
