@@ -175,10 +175,6 @@ export class CampaignSchedulerService {
         });
         return { success: false, skipped: true, error: reason };
       }
-      if (execution.status !== 'active' || ['sent', 'delivered', 'skipped'].includes(executionStep.status)) {
-        return { success: false, error: 'Execution or step is not dispatchable' };
-      }
-
       // Prepare message data
       const messageData = {
         channel: step.channel,
@@ -190,6 +186,12 @@ export class CampaignSchedulerService {
         stepId: executionStep.stepId,
         contactId: contact.id
       };
+
+      // Recheck immediately before invoking transport; no await follows this
+      // snapshot guard before the provider call. This is not atomic CRM consent.
+      if (execution.status !== 'active' || ['sent', 'delivered', 'skipped'].includes(executionStep.status)) {
+        return { success: false, error: 'Execution or step is not dispatchable' };
+      }
 
       // Send via n8n
       const result = await this.n8nService.sendMessage(messageData);

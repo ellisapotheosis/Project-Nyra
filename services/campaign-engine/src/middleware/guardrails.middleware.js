@@ -146,6 +146,10 @@ export class GuardrailMiddleware {
       return { allowed: true, checked: false };
     }
 
+    if (contact == null || typeof contact !== 'object' || Array.isArray(contact)) {
+      return { allowed: false, checked: true, reason: 'Missing or invalid contact' };
+    }
+
     const dncMarkers = [
       contact?.onDncList,
       contact?.doNotContact,

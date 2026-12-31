@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import schedule from 'node-schedule';
 import { GuardrailMiddleware } from '../../src/middleware/guardrails.middleware.js';
+import { CampaignService } from '../../src/services/campaign.service.js';
 import { CampaignSchedulerService } from '../../src/services/campaign-scheduler.service.js';
 import { ExecutionStep } from '../../src/models/campaign-execution.model.js';
 import { config } from '../../src/config/index.js';
@@ -28,6 +29,26 @@ describe('Campaign suppression at the dispatch boundary', () => {
   ])('contradictory or unknown consent denies SMS: %j', async contact => {
     expect((await GuardrailMiddleware.checkConsent({ ...baseContact, ...contact }, 'sms')).hasConsent).toBe(false);
   });
+  test.each([null, undefined])('missing contact fails DNC closed (%s)', async contact => {
+    expect(await GuardrailMiddleware.checkDNC(contact)).toMatchObject({ allowed: false, checked: true });
+  });
+  test.each(['granted', 'consented', 'accepted', 'yes'])('unverified consent status is not affirmative: %s', async consentStatus => {
+    expect((await GuardrailMiddleware.checkConsent({ ...baseContact, consentEmail: true, consentStatus }, 'email')).hasConsent).toBe(false);
+  });
+
+  test.each(['dncCheckEnabled', 'consentRequired'])('disabled check %s cannot enroll', async key => {
+    const service = new CampaignService();
+    const saved = await service.saveCampaign({ id: 'synthetic-campaign', name: 'Synthetic', steps: [
+      { channel: 'email', day: 1, offset_minutes: 1, body: 'Synthetic appointment reminder' }
+    ] });
+    expect(saved.success).toBe(true);
+    const scheduleCampaign = jest.spyOn(service.scheduler, 'scheduleCampaign').mockResolvedValue(undefined);
+    config.compliance[key] = false;
+    expect(await service.startCampaignExecution('synthetic-campaign', { ...baseContact, consentEmail: true })).toMatchObject({ success: false });
+    expect(scheduleCampaign).not.toHaveBeenCalled();
+    expect(service.executions.size).toBe(0);
+  });
+
   test('positive legacy channel and timestamped general consent remain valid', async () => {
     expect((await GuardrailMiddleware.checkConsent({ ...baseContact, consentSms: true, consentStatus: 'OPTED_IN' }, 'sms')).hasConsent).toBe(true);
     expect((await GuardrailMiddleware.checkConsent({ ...baseContact, hasConsent: true, consentTimestamp: '2026-01-01T00:00:00Z' }, 'email')).hasConsent).toBe(true);
@@ -73,6 +94,24 @@ describe('Campaign suppression at the dispatch boundary', () => {
     expect(await run(f)).toMatchObject({ success: false });
     expect(f.send).not.toHaveBeenCalled();
     expect(f.retry).not.toHaveBeenCalled();
+  });
+  test('pause while consent is pending cannot reach transport', async () => {
+    const f = fixture({ consentEmail: true });
+    let resolveConsent;
+    let enteredConsent;
+    const entered = new Promise(resolve => { enteredConsent = resolve; });
+    jest.spyOn(GuardrailMiddleware, 'checkConsent').mockImplementation(() => {
+      enteredConsent();
+      return new Promise(resolve => { resolveConsent = resolve; });
+    });
+    const pending = run(f);
+    await entered;
+    f.execution.status = 'paused';
+    resolveConsent({ checked: true, hasConsent: true });
+    expect(await pending).toMatchObject({ success: false });
+    expect(f.send).not.toHaveBeenCalled();
+    expect(f.retry).not.toHaveBeenCalled();
+    expect(f.executionStep.status).toBe('scheduled');
   });
   test('a queued callback rechecks a changed synthetic snapshot before dispatch', async () => {
     const f = fixture({ consentEmail: true });

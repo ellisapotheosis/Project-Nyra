@@ -25,7 +25,10 @@ The unused python-jose dependency was removed because [GHSA-3qf3-8w2g-rqmx](http
 
 Enrollment and each scheduled/retry dispatch require enabled DNC and consent checks.
 Any negative status or contradictory consent flag blocks the send; a suppressed
-step is skipped without a provider request or automatic retry. Paused/stopped
+step is skipped without a provider request or automatic retry. A missing contact
+is denied. The repository CRM and domain consent schemas enumerate UNKNOWN,
+OPTED_IN, OPTED_OUT and DO_NOT_CONTACT; only OPTED_IN is affirmative when a
+status is supplied. Unverified aliases remain denied. Paused/stopped
 executions cannot dispatch from queued callbacks.
 
 The current JavaScript scheduler still receives a contact snapshot, not a
