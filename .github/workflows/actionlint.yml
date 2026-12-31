@@ -2,9 +2,7 @@ name: Workflow Lint
 
 on:
   pull_request:
-    paths:
-      - ".github/workflows/**"
-      - ".github/actions/**"
+  workflow_dispatch:
   push:
     branches:
       - main
