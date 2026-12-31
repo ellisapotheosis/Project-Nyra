@@ -4,6 +4,7 @@ import {useEffect,useRef} from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { assetContract,validCharacterAsset } from "./asset-contract.mjs";
+import {applyCinematicView} from "./camera-view.mjs";
 import {buildFractal,signalPosition,signals} from "./signal-world.mjs";
 import styles from "./cinematic.module.css";
 
@@ -93,6 +94,7 @@ export default function CinematicDeck({seconds,pointer,selected,onStatus}:{secon
         const camera=deck.getObjectByName(assetContract.environment.camera);
         if(!(camera instanceof THREE.PerspectiveCamera)||!anchor)throw new Error("Missing cinematic camera or root");
         deckClip=prepareClip(deck,asset.animations,assetContract.environment.clip);
+        const viewCamera=new THREE.PerspectiveCamera();
         fractal=new THREE.Group();
         scene.add(fractal);
         const network=new THREE.BufferGeometry();
@@ -129,21 +131,19 @@ export default function CinematicDeck({seconds,pointer,selected,onStatus}:{secon
           const seconds=Math.min(assetContract.seconds,Math.max(0,time.current));
           deckClip.seek(seconds);
           rigClip?.seek(seconds);
-          const [x,y]=pointerRef.current;
-          camera.rotateY(-x*.045);
-          camera.rotateX(-y*.035);
+          applyCinematicView(camera,viewCamera,pointerRef.current);
           signalMeshes.forEach(mesh=>{
             const position=signalPosition(mesh.name,seconds);
             mesh.position.set(...position as [number,number,number]);
             mesh.scale.setScalar(mesh.name===chosen.current?1.95:1);
             mesh.rotation.set(seconds*.13,seconds*.2,0);
           });
-          camera.aspect=width/height;
-          camera.updateProjectionMatrix();
+          viewCamera.aspect=width/height;
+          viewCamera.updateProjectionMatrix();
           scene.updateMatrixWorld(true);
           if(width!==renderWidth||height!==renderHeight){renderer.setSize(width,height,false);renderWidth=width;renderHeight=height;}
           try{
-            renderer.render(scene,camera);
+            renderer.render(scene,viewCamera);
             if(!rendered){rendered=true;onStatus(rig?"character":"environment");}
           }catch{fail();}
         };
