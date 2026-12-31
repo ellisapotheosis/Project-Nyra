@@ -3,6 +3,7 @@ import { CalendarClock, DollarSign, FileText, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCrmWorkspaceData } from "@/lib/crm-data";
+import { BrokerWorkspaceUnavailable } from "@/components/broker-workspace-unavailable";
 
 function currency(value: number) {
   return new Intl.NumberFormat("en-US", {
@@ -27,6 +28,7 @@ function formatDate(value: string) {
 
 export default async function ApplicationsPage() {
   const { applications, source } = await getCrmWorkspaceData();
+  if (source === "unavailable") return <BrokerWorkspaceUnavailable title="Applications" />;
 
   return (
     <div className="space-y-6">
