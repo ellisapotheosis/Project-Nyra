@@ -25,3 +25,8 @@ test("decorative scene does not replace native hero and motion/graphics support 
  assert.ok(source.includes("observer?.disconnect"));
  assert.ok(!source.includes("localStorage")&&!source.includes("sessionStorage")&&!source.includes("fetch(")&&!source.includes("new Worker("));
 });
+
+test("use latest authored scene and preserve its original variable defaults",()=>{
+ assert.match(source,/const PROJECT_ID = "2PqPrYgE6HOsT7LXZ2FP"/);
+ assert.doesNotMatch(source,/variables=|const VARIABLES|production=\{true\}/);
+});

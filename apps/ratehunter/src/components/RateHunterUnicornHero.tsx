@@ -7,7 +7,6 @@ import type { UnicornSceneProps, UnicornStudioScene } from "unicornstudio/next";
  * active Unicorn Studio commercial license. The default build never loads it. */
 const PROJECT_ID = "2PqPrYgE6HOsT7LXZ2FP";
 const ENABLED = process.env.NEXT_PUBLIC_RATEHUNTER_UNICORN_HERO === "true";
-const VARIABLES = { Color: "#5548e8" };
 const loadScene = () => import("unicornstudio/next").then(mod => mod.default);
 const supportsWebGL2 = () => {
   try {
@@ -93,8 +92,8 @@ export function RateHunterUnicornHero() {
       projectId={PROJECT_ID}
       width="100%" height="100%" style={{position:"absolute",inset:0}}
       scale={mobile ? 0.65 : 1} dpi={mobile ? 1 : 1.5} fps={30}
-      lazyLoad={false} production={true} paused={!visible}
-      variables={VARIABLES} sceneRef={scene}
+      lazyLoad={false} paused={!visible}
+      sceneRef={scene}
       placeholder={<div className="rh-unicorn-static"/>}
       onLoad={value => {
         // Unsupported WebGL can resolve to a fallback object without the public scene methods.
