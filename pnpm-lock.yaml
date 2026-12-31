@@ -375,6 +375,9 @@ importers:
       three:
         specifier: ^0.185.1
         version: 0.185.1
+      unicornstudio:
+        specifier: 2.6.6
+        version: 2.6.6(react@18.3.1)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -12325,6 +12328,20 @@ packages:
   unicorn-magic@0.3.0:
     resolution: {integrity: sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA==}
     engines: {node: '>=18'}
+
+  unicornstudio@2.6.6:
+    resolution: {integrity: sha512-ZeRimWNqHeu0+Uxh1RLSnjxGcdUDrdaW+CcM8K6Oag0a0OdWTjlwzT86cX5xRuXv823ZF2FCnPObkH8YqumOdw==}
+    peerDependencies:
+      react: '>=18'
+      svelte: '>=4'
+      vue: '>=3.3'
+    peerDependenciesMeta:
+      react:
+        optional: true
+      svelte:
+        optional: true
+      vue:
+        optional: true
 
   universalify@2.0.1:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
@@ -27652,6 +27669,10 @@ snapshots:
       pathe: 2.0.3
 
   unicorn-magic@0.3.0: {}
+
+  unicornstudio@2.6.6(react@18.3.1):
+    optionalDependencies:
+      react: 18.3.1
 
   universalify@2.0.1: {}
 

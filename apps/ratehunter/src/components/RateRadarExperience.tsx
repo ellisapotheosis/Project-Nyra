@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { IndigoAction } from "./IndigoAction";
 import type { Group, WebGLRenderer, Scene, PerspectiveCamera, AnimationMixer, AnimationAction } from "three";
 
 const choices = [
@@ -101,9 +102,9 @@ export function RateRadarExperience() {
         renderer.domElement.style.width="100%";renderer.domElement.style.height="100%";
         scene=new THREE.Scene();
         camera=new THREE.PerspectiveCamera(42,1,.05,20);
-        scene.add(new THREE.HemisphereLight("#dff6fa","#151d32",2.2));
-        const key=new THREE.DirectionalLight("#f4e0ac",2.8);key.position.set(2,3,4);scene.add(key);
-        const fill=new THREE.DirectionalLight("#60cabc",1.3);fill.position.set(-3,1,2);scene.add(fill);
+        scene.add(new THREE.HemisphereLight("#dedfff","#17132e",2.2));
+        const key=new THREE.DirectionalLight("#e4ddff",2.8);key.position.set(2,3,4);scene.add(key);
+        const fill=new THREE.DirectionalLight("#8a8dff",1.3);fill.position.set(-3,1,2);scene.add(fill);
         const asset=await new loaders.GLTFLoader().loadAsync(url);
         const dispose=(g:Group)=>{
           g.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(v=>v.dispose());}});
@@ -153,7 +154,7 @@ export function RateRadarExperience() {
         <p className="rh-radar-detail" aria-live="polite">{choices[shown].copy}</p>
         <noscript><p>Explore all financing goals on the loan programs page. Interactive radar requires JavaScript.</p></noscript>
         <div className="rh-radar-actions">
-          <a href="/programs" className="rh-button rh-button-gold">View loan programs</a>
+          <IndigoAction href="/programs" className="rh-button" effect="radar">View loan programs</IndigoAction>
           {selection!==null&&<button type="button" className="rh-radar-toggle" onClick={()=>setSelection(null)}>Follow scroll</button>}
         </div>
       </div>

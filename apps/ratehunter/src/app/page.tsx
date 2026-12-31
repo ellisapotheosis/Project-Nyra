@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Building2, CheckCircle2, Clock, DollarSign, House, Mail, Phone, Shield, TrendingUp } from "lucide-react";
 import "./classic-landing.css";
+import { IndigoAction } from "../components/IndigoAction";
+import { RateHunterUnicornHero } from "../components/RateHunterUnicornHero";
 import { RateRadarExperience } from "../components/RateRadarExperience";
 
 const contact = {
@@ -69,14 +71,15 @@ export default function Home() {
 
       <main id="main-content" tabIndex={-1}>
         <section className="rh-hero" aria-labelledby="hero-heading">
+          <RateHunterUnicornHero />
           <div className="rh-wrap rh-hero-grid">
             <div className="rh-hero-copy">
               <p className="rh-eyebrow"><span aria-hidden="true" /> Purchase / Refinance / Home equity</p>
               <h1 id="hero-heading">HUNT FOR THE RIGHT LOAN</h1>
               <p className="rh-hero-subtitle">Explore mortgage options with your goals in mind.</p>
               <div className="rh-actions">
-                <a href="#quote" className="rh-button rh-button-gold">Discuss Your Loan <ArrowRight size={19} aria-hidden="true" /></a>
-                <a href="#services" className="rh-button rh-button-outline">Explore loan options</a>
+                <IndigoAction href="#quote" className="rh-button" effect="oil" shader>Discuss Your Loan <ArrowRight size={19} aria-hidden="true" /></IndigoAction>
+                <IndigoAction href="#services" className="rh-button" effect="radar">Explore loan options</IndigoAction>
               </div>
             </div>
             <figure className="rh-advisor">
@@ -173,7 +176,7 @@ export default function Home() {
               <p className="rh-section-intro">Talk with Ellis about your purchase, refinance, or HELOC options.</p>
             </div>
             <div className="rh-contact-panel">
-              <a href={contact.phoneHref} className="rh-button rh-button-gold"><Phone size={20} aria-hidden="true" /> Call {contact.phone}</a>
+              <IndigoAction href={contact.phoneHref} className="rh-button" effect="mercury"><Phone size={20} aria-hidden="true" /> Call {contact.phone}</IndigoAction>
               <a href={contact.emailHref} className="rh-button rh-button-outline"><Mail size={20} aria-hidden="true" /> Email Ellis</a>
               <p>Calling is the preferred way to get in touch. Please do not send loan documents, Social Security numbers, or other sensitive information by ordinary email.</p>
             </div>

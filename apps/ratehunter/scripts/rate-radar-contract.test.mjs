@@ -33,3 +33,8 @@ test("local radar GLB is under budget, self-contained, named 16-second clip, fou
  const png=readFileSync(new URL("../public/visual/ratehunter-scenario-scan.webp",import.meta.url));
  assert.equal(png.toString("ascii",8,12),"WEBP");assert.ok(png.length<150000);
 });
+
+test("radar CTA uses the shared native-link indigo style without another shader",()=>{
+ assert.match(scene,/<IndigoAction href="\/programs" className="rh-button" effect="radar">View loan programs<\/IndigoAction>/);
+ assert.match(file("../src/components/IndigoAction.tsx"),/<a \{\.\.\.props\}/);
+});
