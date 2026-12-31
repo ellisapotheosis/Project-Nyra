@@ -38,3 +38,12 @@ test("radar CTA uses the shared native-link indigo style without another shader"
  assert.match(scene,/<IndigoAction href="\/programs" className="rh-button" effect="radar">View loan programs<\/IndigoAction>/);
  assert.match(file("../src/components/IndigoAction.tsx"),/<a \{\.\.\.props\}/);
 });
+
+test("forced colors use static art and release the renderer instead of loading 3D",()=>{
+ assert.match(scene,/forced-colors: active/);
+ assert.match(scene,/const permitted=!reduced\.matches&&!forced\.matches/);
+ assert.match(scene,/setMotion\(permitted\);setEligible\(permitted\)/);
+ assert.match(scene,/if\(!permitted\)setEnabled\(false\)/);
+ assert.match(scene,/forced\.addEventListener\("change",update\)/);
+ assert.equal((scene.match(/forced\.removeEventListener\("change",update\)/g)||[]).length,2);
+});

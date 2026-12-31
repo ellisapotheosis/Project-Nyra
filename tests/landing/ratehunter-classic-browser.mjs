@@ -44,8 +44,21 @@ try {
   assert.ok(ready, "Standalone RateHunter fixture did not become ready");
   browser = await chromium.launch(process.env.NYRA_SMOKE_CHROMIUM ? { executablePath: process.env.NYRA_SMOKE_CHROMIUM } : {});
   for (const width of [320, 390, 1440]) {
-    for (const javaScriptEnabled of [false, true]) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", javaScriptEnabled });
+    for (const { javaScriptEnabled, reducedMotion, forcedColors, mode } of [
+      { javaScriptEnabled: false, reducedMotion: "reduce", mode: "no-JS" },
+      { javaScriptEnabled: true, reducedMotion: "reduce", mode: "reduced" },
+      { javaScriptEnabled: true, reducedMotion: "no-preference", forcedColors: "active", mode: "forced-colors" },
+      { javaScriptEnabled: true, reducedMotion: "no-preference", mode: "idle" },
+    ]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion, forcedColors, javaScriptEnabled, serviceWorkers: "block" });
+      if (javaScriptEnabled) await context.addInitScript(() => {
+        window.__nyraCanvasContextRequests = [];
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+          window.__nyraCanvasContextRequests.push(kind);
+          return getContext.call(this, kind, ...args);
+        };
+      });
       try {
         const page = await context.newPage();
         const errors = [];
@@ -54,9 +67,38 @@ try {
         const localAsset = request => request.url().startsWith(origin + "/_next/static/") && (request.resourceType() === "stylesheet" || (javaScriptEnabled && request.resourceType() === "script"));
         page.on("requestfailed", request => { if (localAsset(request)) failedAssets.push(request.url()); });
         page.on("response", response => { if (localAsset(response.request()) && response.status() >= 400) failedAssets.push(response.url()); });
-        await context.route("**/*", route => route.request().url().startsWith(origin + "/") ? route.continue() : route.abort());
+        const remoteRequests = [];
+        const glbRequests = [];
+        page.on("request", request => { if (new URL(request.url()).pathname.endsWith(".glb")) glbRequests.push(request.url()); });
+        await context.route("**/*", route => {
+          if (route.request().url().startsWith(origin + "/")) return route.continue();
+          remoteRequests.push(new URL(route.request().url()).hostname);
+          return route.abort();
+        });
         await page.goto(origin + "/", { waitUntil: "networkidle" });
-        await expect(page.locator("canvas")).toHaveCount(0);
+        // Exactly one inert SSR canvas is allowed: the decorative, hover-only
+        // primary action. No arbitrary canvas, hidden radar, or unlicensed hero.
+        const oilLink = page.locator('a[data-prism="oil"]');
+        const placeholder = oilLink.locator('canvas[aria-hidden="true"]');
+        const assertInactiveGraphics = async () => {
+          await expect(page.locator("canvas")).toHaveCount(1);
+          await expect(placeholder).toHaveCount(1);
+          await expect(placeholder).toHaveAttribute("data-ready", "false");
+          assert.equal(await placeholder.evaluate(el => Number(getComputedStyle(el).opacity)), 0, "Inactive shader rendered");
+          if (mode !== "idle") assert.equal(await placeholder.evaluate(el => getComputedStyle(el).display), "none");
+          await expect(page.locator(".rh-radar canvas, .rh-unicorn-hero canvas")).toHaveCount(0);
+          await expect(page.locator(".rh-unicorn-hero")).toHaveAttribute("data-ready", "false");
+          await expect(oilLink).toHaveAttribute("href", "#quote");
+          assert.deepEqual(glbRequests, [], "Inactive radar loaded its GLB");
+          if (javaScriptEnabled) assert.deepEqual(await page.evaluate(() => window.__nyraCanvasContextRequests), [], "Inactive graphics requested a canvas context");
+          assert.deepEqual(remoteRequests, [], "Unexpected external scene or asset request");
+        };
+        await assertInactiveGraphics();
+        if (mode === "reduced" || mode === "forced-colors") {
+          await oilLink.hover();
+          await delay(250);
+          await assertInactiveGraphics();
+        }
         await expect(page.locator(".nyra-dot-grid")).toHaveCount(0);
         await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
         const logo = page.locator(".rh-footer-brand img");
@@ -110,11 +152,18 @@ try {
         await expect(page.getByRole("heading", { name: "Mortgage Solutions" })).toBeVisible();
         assert.deepEqual(errors, [], "Unexpected browser errors");
         assert.deepEqual(failedAssets, [], "Failed same-origin script or stylesheet");
+        assert.deepEqual(remoteRequests, [], "Unexpected external asset request");
+        if (mode !== "idle") {
+          await page.locator(".rh-radar-viewport").evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          await delay(500);
+          await assertInactiveGraphics();
+          await expect(page.locator(".rh-radar img")).toBeVisible();
+        }
         if (process.env.NYRA_SMOKE_SCREENSHOTS) {
           await page.goto(origin + "/", { waitUntil: "networkidle" });
-          await page.screenshot({ path: resolve(process.env.NYRA_SMOKE_SCREENSHOTS, "ratehunter-" + width + "-" + (javaScriptEnabled ? "js" : "static") + ".png"), fullPage: true });
+          await page.screenshot({ path: resolve(process.env.NYRA_SMOKE_SCREENSHOTS, "ratehunter-" + width + "-" + mode + ".png"), fullPage: true });
         }
-        console.log("RateHunter classic " + width + "px, JS " + (javaScriptEnabled ? "on" : "off") + ": trust copy, visible contact, keyboard and layout passed");
+        console.log("RateHunter classic " + width + "px, " + mode + ": trust copy, inactive graphics, visible contact, keyboard and layout passed");
       } finally { await context.close(); }
     }
   }

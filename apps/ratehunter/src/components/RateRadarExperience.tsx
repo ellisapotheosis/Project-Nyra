@@ -46,13 +46,15 @@ export function RateRadarExperience() {
     if(!section.current)return;
     setHydrated(true);
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+    const forced=window.matchMedia("(forced-colors: active)");
     const desktop=window.matchMedia("(min-width: 900px) and (pointer: fine)");
     const update=()=>{
-      setMotion(!reduced.matches);setEligible(!reduced.matches);
-      if(reduced.matches)setEnabled(false);
+      const permitted=!reduced.matches&&!forced.matches;
+      setMotion(permitted);setEligible(permitted);
+      if(!permitted)setEnabled(false);
       else if(desktop.matches&&!manuallyChosen.current)setEnabled(true);
     };
-    update();reduced.addEventListener("change",update);desktop.addEventListener("change",update);
+    update();reduced.addEventListener("change",update);forced.addEventListener("change",update);desktop.addEventListener("change",update);
     let raf=0;let onScreen=false;
     const readScroll=()=>{
       raf=0;
@@ -64,21 +66,21 @@ export function RateRadarExperience() {
       if(chosen.current===null)requestDraw();
     };
     const enqueue=()=>{if(onScreen&&!raf&&!document.hidden)raf=requestAnimationFrame(readScroll);};
-    if(typeof IntersectionObserver==="undefined"){return()=>{reduced.removeEventListener("change",update);desktop.removeEventListener("change",update);};}
+    if(typeof IntersectionObserver==="undefined"){return()=>{reduced.removeEventListener("change",update);forced.removeEventListener("change",update);desktop.removeEventListener("change",update);};}
     const observer=new IntersectionObserver(([entry])=>{
       onScreen=entry.isIntersecting;visibleRef.current=onScreen;setVisible(onScreen);if(onScreen){setSeen(true);enqueue();requestDraw();}
     },{rootMargin:"80px 0px"});
     observer.observe(section.current);
     window.addEventListener("scroll",enqueue,{passive:true});window.addEventListener("resize",enqueue,{passive:true});
     document.addEventListener("visibilitychange",enqueue);
-    return()=>{observer.disconnect();cancelAnimationFrame(raf);reduced.removeEventListener("change",update);desktop.removeEventListener("change",update);window.removeEventListener("scroll",enqueue);window.removeEventListener("resize",enqueue);document.removeEventListener("visibilitychange",enqueue);};
+    return()=>{observer.disconnect();cancelAnimationFrame(raf);reduced.removeEventListener("change",update);forced.removeEventListener("change",update);desktop.removeEventListener("change",update);window.removeEventListener("scroll",enqueue);window.removeEventListener("resize",enqueue);document.removeEventListener("visibilitychange",enqueue);};
   },[requestDraw]);
   useEffect(()=>{
     chosen.current=selection;requestDraw();
   },[selection,requestDraw]);
 
   // Load the existing pinned renderer only for an eligible, in-view enhancement.
-  // No start gate on desktop; no network fetch in reduced-motion or no-JS mode.
+  // No start gate on desktop; no GLB fetch in reduced-motion, forced-colors or no-JS mode.
   useEffect(()=>{
     if(!eligible||!enabled||!seen||!frameHost.current)return;
     const host=frameHost.current;
