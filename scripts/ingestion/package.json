@@ -19,7 +19,7 @@
     "commander": "^11.1.0"
   },
   "devDependencies": {
-    "@types/node": "^20.11.0",
+    "@types/node": "^26.6.12",
     "typescript": "^5.3.3",
     "vitest": "^4.1.9",
     "tsx": "4.23.16"
