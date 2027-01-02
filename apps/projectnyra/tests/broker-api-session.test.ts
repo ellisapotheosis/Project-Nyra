@@ -288,7 +288,8 @@ describe("broker API read state freshness", () => {
       const fixtures = routeFixtures();
       const react = jest.requireActual<typeof import("react")>("react");
       const originalEffect = react.useEffect;
-      let nextExecution: React.EffectCallback | undefined;
+      // Only invocation is needed here; no React destructor type crosses the seam.
+      let nextExecution: (() => unknown) | undefined;
       // Deterministically delay only the caller's route-B passive execution.
       // The real hook cleanup and remaining React effects still run.
       const delayedEffect = jest.spyOn(react, "useEffect").mockImplementation((effect, deps) => {
