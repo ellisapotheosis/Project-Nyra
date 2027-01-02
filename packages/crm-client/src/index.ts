@@ -1,7 +1,21 @@
 import PQueue from 'p-queue'
 import { GraphQLClient, gql } from 'graphql-request'
 
-export type LeadInput = {
+// Caller-supplied claims are suppression signals only, never evidence that
+// a channel may be granted. Unqualified positive values are not persisted.
+type ProducerSuppressionClaims = {
+  status?: string
+  consentStatus?: 'UNKNOWN' | 'OPTED_IN' | 'OPTED_OUT' | 'DO_NOT_CONTACT' | 'DNC'
+  optedOut?: boolean
+  doNotContact?: boolean
+  consentSms?: boolean
+  consentEmail?: boolean
+  consentCall?: boolean
+  dncDate?: string | null
+  dncReason?: string | null
+}
+
+export type LeadInput = ProducerSuppressionClaims & {
   name: string
   email: string
   phone: string
@@ -41,7 +55,7 @@ export type TwentyCRMClientOptions = {
   operations?: Partial<TwentyOperations>
 }
 
-export type MortgageLeadInput = {
+export type MortgageLeadInput = ProducerSuppressionClaims & {
   personId?: string
   firstName?: string
   lastName?: string
@@ -449,11 +463,11 @@ export class TwentyCRMClient {
   }
 
   public async createContact(payload: LeadInput) {
-    return this.createMortgageLead(toMortgageLeadInput(payload))
+    return this.createMortgageLead(payload)
   }
 
   public async updateContact(id: string, payload: Record<string, unknown>) {
-    return this.updateMortgageLead(id, toMortgageLeadInput(payload))
+    return this.updateMortgageLead(id, payload)
   }
 
   public async searchContacts(options: LeadSearchOptions = {}) {
@@ -545,7 +559,7 @@ export class TwentyCRMClient {
 
   public async createMortgageLead(input: MortgageLeadInput) {
     const result = await this.request<{ createMortgageLead: any }>('createMortgageLead', {
-      data: toMortgageLeadInput(input)
+      data: toMortgageLeadInput(input, 'create')
     })
     return result.createMortgageLead
   }
@@ -558,7 +572,7 @@ export class TwentyCRMClient {
   public async updateMortgageLead(id: string, input: Record<string, unknown>) {
     const result = await this.request<{ updateMortgageLead: any }>('updateMortgageLead', {
       id,
-      data: toMortgageLeadInput(input)
+      data: toMortgageLeadInput(input, 'update')
     })
     return result.updateMortgageLead
   }
@@ -580,7 +594,7 @@ export class TwentyCRMClient {
   }
 }
 
-function toMortgageLeadInput(input: Record<string, unknown>): Record<string, unknown> {
+function toMortgageLeadInput(input: Record<string, unknown>, mode: 'create' | 'update'): Record<string, unknown> {
   const fullName = typeof input.name === 'string' ? input.name.trim() : ''
   const [firstFromName, ...lastParts] = fullName.split(/\s+/).filter(Boolean)
   const customFields = isRecord(input.customFields) ? input.customFields : {}
@@ -613,18 +627,54 @@ function toMortgageLeadInput(input: Record<string, unknown>): Record<string, unk
         ? { amountMicros: String(Math.round(loanAmount * 1_000_000)), currencyCode: 'USD' }
         : undefined,
     propertyState: stringOrUndefined(customFields.propertyState) ?? stringOrUndefined(input.propertyState),
-    status: 'DEFAULT',
-    optedOut: Boolean(customFields.doNotContact),
-    consentSms: customFields.consentStatus === 'OPTED_IN',
-    consentEmail: customFields.consentStatus === 'OPTED_IN',
-    consentCall: false,
-    rawPayload: {
-      ...customFields,
-      source: input.source,
-      campaignStatus: customFields.campaignStatus,
-      updatedFromCrmApiAt: new Date().toISOString()
+    ...(mode === 'create' ? {
+      status: 'DEFAULT',
+      // Existing raw intake metadata is not authoritative consent evidence.
+      rawPayload: {
+        ...customFields,
+        source: input.source,
+        campaignStatus: customFields.campaignStatus,
+        updatedFromCrmApiAt: new Date().toISOString()
+      }
+    } : {}),
+    // The unqualified producer cannot clear sticky suppression, reset status
+    // or replace existing intake/provenance metadata on unrelated updates.
+    ...conservativeConsentWrite(input, customFields, mode)
+  }
+}
+
+const consentChannels = ['consentSms', 'consentEmail', 'consentCall'] as const
+
+function conservativeConsentWrite(
+  input: Record<string, unknown>,
+  custom: Record<string, unknown>,
+  mode: 'create' | 'update'
+): Record<string, unknown> {
+  const sources = [input, custom]
+  // Only existing outgoing boolean fields are used. A DNC/status/date/reason
+  // claim is a negative signal, not authorization to write new enum values
+  // or provenance fields whose live Twenty schema has not been qualified.
+  const suppressed = sources.some(fields =>
+    ['optedOut', 'doNotContact'].some(key => Object.hasOwn(fields, key) && fields[key] !== undefined && fields[key] !== false) ||
+    fields.status === 'DNC' || fields.consentStatus === 'DNC' ||
+    fields.consentStatus === 'OPTED_OUT' || fields.consentStatus === 'DO_NOT_CONTACT' ||
+    fields.dncDate != null || fields.dncReason != null
+  )
+  const write: Record<string, unknown> = mode === 'create'
+    ? { optedOut: false, consentSms: false, consentEmail: false, consentCall: false }
+    : {}
+  if (suppressed) {
+    Object.assign(write, { optedOut: true, consentSms: false, consentEmail: false, consentCall: false })
+  } else {
+    // Explicit negative or malformed channel claims can only suppress that
+    // channel. Generic opt-in or caller-supplied affirmative claims never grant it.
+    for (const channel of consentChannels) {
+      if (sources.some(fields => Object.hasOwn(fields, channel) && fields[channel] !== undefined && fields[channel] !== true)) {
+        write[channel] = false
+      }
     }
   }
+  return write
 }
 
 function stringOrUndefined(value: unknown): string | undefined {

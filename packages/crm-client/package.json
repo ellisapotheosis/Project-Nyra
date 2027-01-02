@@ -13,7 +13,8 @@
   "scripts": {
     "build": "tsc --build",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "node --test tests/consent-producer.node.mjs"
   },
   "dependencies": {
     "graphql-request": "^6.1.0",
