@@ -4,6 +4,18 @@ This document describes the testing infrastructure and how to run tests for the 
 
 ## Test Suites
 
+### Offline metadata error contract (default, no API key)
+
+```bash
+npm test
+# Same deterministic synthetic suite:
+npm run test:metadata
+```
+
+The default test uses only fabricated Twenty responses, the installed MCP SDK's in-memory transport and injected mocks. It does not launch a server or use a real API key, and it checks the fixed failure envelope, safe typed not-found result, diagnostic allowlist and success paths. The CommonJS test harness is an intentional testing exception: it transpiles the exact TypeScript handlers with an injected require and the SDK's CommonJS entrypoints. Production service source remains TypeScript.
+
+The root full Vitest suite also discovers the scoped TypeScript wrapper for this contract. The explicit root smoke allowlist is separate and must be coordinated with its existing review before adding another entry.
+
 ### 1. Smoke Tests (No API Key Required)
 Quick validation tests that don't require a Twenty API connection:
 
@@ -17,14 +29,14 @@ Tests:
 - File structure integrity
 
 ### 2. Integration Tests (API Key Required)
-Full integration tests that interact with the Twenty API:
+Full integration tests that interact with the Twenty API and can create or update records. Run only against an explicitly approved disposable test workspace; never use a production API key or real customer records. The full suite runs the offline contract before these live checks:
 
 ```bash
 # Load environment variables first
 source .env
 
-# Run standard test suite
-npm test
+# Run the explicitly live integration suite (approved disposable test workspace only)
+npm run test:integration
 
 # Run comprehensive test suite with TAP output
 npm run test:full
@@ -83,10 +95,10 @@ The repository includes GitHub Actions workflows for automated testing:
 
 ### Prerequisites
 
-1. **For Basic Testing** - Create a `.env` file with your Twenty API credentials:
+1. **Only for explicitly approved live integration testing** - Prepare credentials for a disposable test workspace. The default offline metadata test does not require `.env`:
 ```env
 TWENTY_API_KEY=your_api_key_here
-TWENTY_BASE_URL=https://twenty.app.jezweb.com
+TWENTY_BASE_URL=https://your-approved-disposable-twenty.invalid
 ```
 
 2. **For OAuth Testing** - Additional OAuth configuration:
@@ -124,8 +136,11 @@ npm run build
 # Quick smoke test (no API needed)
 npm run test:smoke
 
-# Standard integration test
+# Offline metadata regression (default)
 npm test
+
+# Explicit live integration test (disposable test workspace only)
+npm run test:integration
 
 # Full test suite with detailed output
 npm run test:full
@@ -133,11 +148,11 @@ npm run test:full
 # OAuth test suite (requires OAuth setup)
 npm run test:oauth
 
-# Run specific test file
+# Explicit live test driver (approved disposable workspace only)
 node tests/run-tests.js
 
-# Run all test suites
-npm run test:smoke && npm test && npm run test:oauth
+# Do not chain live suites by default; use the offline regression and smoke checks.
+npm test && npm run test:smoke
 ```
 
 ### Test Sequence Recommendation
@@ -148,8 +163,8 @@ For comprehensive testing, run in this order:
 # 1. Smoke tests (quick validation)
 npm run test:smoke
 
-# 2. Integration tests (with Twenty API)
-npm test
+# 2. Explicitly approved integration tests (disposable Twenty workspace only)
+npm run test:integration
 
 # 3. OAuth tests (with OAuth configuration)
 npm run test:oauth
@@ -205,7 +220,7 @@ After running tests, you can:
 ### Common Issues
 
 1. **"TWENTY_API_KEY environment variable is required"**
-   - Solution: Run `source .env` before testing
+   - This applies only to the explicitly live integration suite. Use the default `npm test` for the offline metadata contract; do not load production credentials.
 
 2. **"Response timeout" errors**
    - The Twenty API might be slow or unavailable
@@ -219,7 +234,7 @@ After running tests, you can:
 For verbose output during tests:
 
 ```bash
-DEBUG=* npm test
+DEBUG=* npm run test:metadata
 ```
 
 ## Contributing

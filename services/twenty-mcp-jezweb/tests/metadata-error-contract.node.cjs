@@ -2,6 +2,9 @@
 // Offline regression: committed metadata tool handlers on real SDK in-memory
 // transport and injected fake Twenty responses. Never start a server/socket
 // or instantiate an actual GraphQL/network client.
+// Deliberate CommonJS test harness: transpile the exact TypeScript handlers
+// with an injected require and use the SDK CJS entrypoints, without a live
+// loader or new dependency. Application and service source remain TypeScript.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
@@ -9,8 +12,7 @@ const path = require("node:path");
 const { createRequire } = require("node:module");
 
 const service = path.resolve(__dirname, "..");
-const depsRoot = process.env.NYRA_FIXTURE_SERVICE_DEPS || service;
-const localRequire = createRequire(path.join(depsRoot, "package.json"));
+const localRequire = createRequire(path.join(service, "package.json"));
 const ts = localRequire("typescript");
 const zod = localRequire("zod");
 const { McpServer } = localRequire("@modelcontextprotocol/sdk/server/mcp.js");
@@ -22,6 +24,10 @@ const expected = {
   list_all_objects: "Error listing objects: Metadata request failed.",
   get_object_schema: "Error getting object schema: Metadata request failed.",
   get_field_metadata: "Error getting field metadata: Metadata request failed.",
+};
+const notFound = {
+  get_object_schema: "Error getting object schema: Metadata object not found.",
+  get_field_metadata: "Error getting field metadata: Metadata object not found.",
 };
 const method = {
   list_all_objects: "listAllObjects",
@@ -47,11 +53,21 @@ function compile(relative, dependencies, consoleSink = { log() {}, warn() {}, er
   );
   return mod.exports;
 }
-function registrations(client) {
+function clientModule(reply = async () => { throw new Error("Unexpected fixture GraphQL request"); }) {
+  class GraphQLClient {
+    async request(query, variables) { return reply(query, variables); }
+  }
+  return compile("client/twenty-client.ts", { "graphql-request": { GraphQLClient } });
+}
+function registrations(client, module = clientModule(), sinkFailure = false) {
   const sinks = [];
+  const capture = (...x) => {
+    if (sinkFailure) throw new Error("Fixture stderr sink unavailable");
+    sinks.push(x);
+  };
   const { registerMetadataTools } = compile("tools/metadata.ts", {
-    zod, "@modelcontextprotocol/sdk/server/mcp.js": { McpServer },
-  }, { log: (...x) => sinks.push(x), warn: (...x) => sinks.push(x), error: (...x) => sinks.push(x) });
+    zod, "@modelcontextprotocol/sdk/server/mcp.js": { McpServer }, "../client/twenty-client.js": module,
+  }, { log: capture, warn: capture, error: capture });
   const handlers = new Map();
   registerMetadataTools({
     tool(name, description, schema, handler) {
@@ -65,17 +81,21 @@ function failing(value, sync = false) {
   const fail = sync ? () => { throw value; } : async () => { throw value; };
   return Object.fromEntries(Object.values(method).map(name => [name, fail]));
 }
-function safeResult(result, name) {
+function safeResult(result, name, outcome = "request_failed") {
   // Check the boolean before matching unknown output; do not print raw canaries.
   assert.equal(result.isError, true, "Tool failure must be marked isError");
   assert.equal(result.content.length, 1);
   assert.equal(result.content[0].type, "text");
-  assert.equal(result.content[0].text === expected[name], true, "Fixed metadata failure text required");
+  assert.equal(result.content[0].text === (outcome === "object_not_found" ? notFound[name] : expected[name]), true, "Fixed metadata failure text required");
   assert.equal(JSON.stringify(result).includes(canary), false, "Synthetic canary escaped");
   assert.ok(CallToolResultSchema.safeParse(result).success, "Invalid MCP result envelope");
 }
-async function inMemory(clientImpl, action) {
-  const { registerMetadataTools, sinks } = registrations(clientImpl);
+function safeLog(sinks, name, outcome = "request_failed") {
+  assert.deepEqual(sinks, [["[twenty-mcp] metadata_tool_failure", { operation: name, outcome }]]);
+  assert.equal(JSON.stringify(sinks).includes(canary), false);
+}
+async function inMemory(clientImpl, action, module = clientModule()) {
+  const { registerMetadataTools, sinks } = registrations(clientImpl, module);
   const server = new McpServer({ name: "fixture-metadata-server", version: "0.0.0" });
   registerMetadataTools(server, clientImpl);
   const client = new Client({ name: "fixture-metadata-client", version: "0.0.0" });
@@ -96,7 +116,7 @@ for (const name of Object.keys(method)) {
     error.cause = { authorization: canary };
     const h = registrations(failing(error));
     safeResult(await h.handlers.get(name).handler(args[name]), name);
-    assert.equal(h.sinks.length, 0);
+    safeLog(h.sinks, name);
   });
   test(name + " masks non-Error without reading properties or coercion", async () => {
     let touched = 0;
@@ -105,7 +125,7 @@ for (const name of Object.keys(method)) {
     const result = await h.handlers.get(name).handler(args[name]);
     assert.equal(touched, 0);
     safeResult(result, name);
-    assert.equal(h.sinks.length, 0);
+    safeLog(h.sinks, name);
   });
   test(name + " never invokes hostile Error.message getter", async () => {
     let touched = 0;
@@ -115,7 +135,7 @@ for (const name of Object.keys(method)) {
     const result = await h.handlers.get(name).handler(args[name]);
     assert.equal(touched, 0, "Error getter must not be evaluated");
     safeResult(result, name);
-    assert.equal(h.sinks.length, 0);
+    safeLog(h.sinks, name);
   });
   test(name + " never inspects a thrown proxy prototype", async () => {
     let touched = 0;
@@ -124,16 +144,18 @@ for (const name of Object.keys(method)) {
     const result = await h.handlers.get(name).handler(args[name]);
     assert.equal(touched, 0);
     safeResult(result, name);
+    safeLog(h.sinks, name);
   });
   test(name + " malformed response fails with fixed envelope, not optimistic empty", async () => {
     const h = registrations(Object.fromEntries(Object.values(method).map(key => [key, async () => null])));
     safeResult(await h.handlers.get(name).handler(args[name]), name);
+    safeLog(h.sinks, name);
   });
   test(name + " SDK in-memory tools/call preserves isError and fixed text", async () => {
     await inMemory(failing(new Error(canary)), async (client, sinks) => {
       const result = await client.callTool({ name, arguments: args[name] });
       safeResult(result, name);
-      assert.equal(sinks.length, 0);
+      safeLog(sinks, name);
     });
   });
 }
@@ -181,6 +203,7 @@ test("successful grouped list preserves format, counts, system inclusion and fla
   assert.match(output, /Fixture Custom \(fixtureCustom\)/);
   assert.match(output, /Fixture System \(fixtureSystem\)/);
   assert.deepEqual(invocations, [["list", { includeCustom: true, includeSystem: true, activeOnly: true }]]);
+  assert.equal(h.sinks.length, 0);
 });
 test("successful flat list preserves format and suppresses system group by default", async () => {
   const { client } = successful(), h = registrations(client);
@@ -188,6 +211,7 @@ test("successful flat list preserves format and suppresses system group by defau
   assert.match(output, /Twenty CRM Objects \(2 total\)/);
   assert.match(output, /Fixture description/);
   assert.doesNotMatch(output, /fixtureSystem/);
+  assert.equal(h.sinks.length, 0);
 });
 test("successful schema keeps existing system-field filtering", async () => {
   const { client, invocations } = successful(), h = registrations(client);
@@ -199,6 +223,7 @@ test("successful schema keeps existing system-field filtering", async () => {
   const full = successText(await handler({ ...args.get_object_schema, includeSystemFields: true }));
   assert.match(full, /fixtureHidden/);
   assert.deepEqual(invocations, [["schema", "fixtureObject"], ["schema", "fixtureObject"]]);
+  assert.equal(h.sinks.length, 0);
 });
 test("successful fields preserve formatting, option forwarding and true empty", async () => {
   const { client, invocations } = successful(), h = registrations(client);
@@ -209,6 +234,7 @@ test("successful fields preserve formatting, option forwarding and true empty", 
   assert.match(output, /Fixture Field/);
   assert.deepEqual(invocations[0], ["fields", { ...args.get_field_metadata, fieldType: "TEXT" }]);
   assert.equal(successText(await handler({ ...args.get_field_metadata, objectName: "fixtureEmpty" })), "No fields found matching the specified criteria.");
+  assert.equal(h.sinks.length, 0);
 });
 test("SDK validation and default arguments still operate before client invocation", async () => {
   const { client: impl, invocations } = successful();
@@ -223,12 +249,51 @@ test("SDK validation and default arguments still operate before client invocatio
     assert.deepEqual(invocations, [["list", { includeCustom: true, includeSystem: false, activeOnly: true }]]);
   });
 });
-test("actual TwentyClient metadata not-found failure cannot echo requested selector", async () => {
-  class GraphQLClient {
-    async request() { return { objects: { edges: [] } }; }
-  }
-  const { TwentyClient } = compile("client/twenty-client.ts", { "graphql-request": { GraphQLClient } });
-  const client = new TwentyClient({ apiKey: "fixture-not-a-credential", baseUrl: "https://fixture.invalid" });
-  const h = registrations(client);
-  safeResult(await h.handlers.get("get_object_schema").handler({ objectName: canary }), "get_object_schema");
+for (const name of ["get_object_schema", "get_field_metadata"]) {
+  test(name + " actual empty object edge array yields safe not-found result", async () => {
+    const module = clientModule(async () => ({ objects: { edges: [] } }));
+    const client = new module.TwentyClient({ apiKey: "fixture-not-a-credential", baseUrl: "https://fixture.invalid" });
+    const h = registrations(client, module);
+    safeResult(await h.handlers.get(name).handler({ ...args[name], objectName: canary }), name, "object_not_found");
+    safeLog(h.sinks, name, "object_not_found");
+  });
+  test(name + " actual not-found survives MCP transport without selector leakage", async () => {
+    const module = clientModule(async () => ({ objects: { edges: [] } }));
+    const client = new module.TwentyClient({ apiKey: "fixture-not-a-credential", baseUrl: "https://fixture.invalid" });
+    await inMemory(client, async (mcp, sinks) => {
+      safeResult(await mcp.callTool({ name, arguments: { ...args[name], objectName: canary } }), name, "object_not_found");
+      safeLog(sinks, name, "object_not_found");
+    }, module);
+  });
+  test(name + " forged not-found name/code remains generic provider failure", async () => {
+    const error = Object.assign(new Error("Metadata object not found. " + canary), {
+      name: "MetadataObjectNotFoundError", code: "METADATA_OBJECT_NOT_FOUND",
+    });
+    const module = clientModule(async () => { throw error; });
+    const client = new module.TwentyClient({ apiKey: "fixture-not-a-credential", baseUrl: "https://fixture.invalid" });
+    const h = registrations(client, module);
+    safeResult(await h.handlers.get(name).handler(args[name]), name);
+    safeLog(h.sinks, name);
+  });
+  test(name + " malformed empty-like edges never become typed not-found", async () => {
+    for (const edges of ["", { length: 0 }, null]) {
+      const module = clientModule(async () => ({ objects: { edges } }));
+      const client = new module.TwentyClient({ apiKey: "fixture-not-a-credential", baseUrl: "https://fixture.invalid" });
+      const h = registrations(client, module);
+      safeResult(await h.handlers.get(name).handler(args[name]), name);
+      safeLog(h.sinks, name);
+    }
+  });
+}
+test("actual global empty metadata list remains a successful empty result", async () => {
+  const module = clientModule(async () => ({ fields: { edges: [] } }));
+  const client = new module.TwentyClient({ apiKey: "fixture-not-a-credential", baseUrl: "https://fixture.invalid" });
+  const h = registrations(client, module);
+  assert.equal(successText(await h.handlers.get("get_field_metadata").handler({ activeOnly: true })),
+    "No fields found matching the specified criteria.");
+  assert.equal(h.sinks.length, 0);
+});
+test("failed diagnostic sink cannot change fixed tool failure or expose thrown value", async () => {
+  const h = registrations(failing(new Error(canary)), clientModule(), true);
+  safeResult(await h.handlers.get("get_object_schema").handler(args.get_object_schema), "get_object_schema");
 });

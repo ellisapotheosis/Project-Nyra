@@ -1,6 +1,35 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { TwentyClient } from '../client/twenty-client.js';
+import { isMetadataObjectNotFound, type TwentyClient } from '../client/twenty-client.js';
+
+const failurePrefixes = {
+  list_all_objects: 'Error listing objects',
+  get_object_schema: 'Error getting object schema',
+  get_field_metadata: 'Error getting field metadata',
+} as const;
+
+type MetadataOperation = keyof typeof failurePrefixes;
+type MetadataFailureOutcome = 'request_failed' | 'object_not_found';
+
+function metadataFailure(operation: MetadataOperation, outcome: MetadataFailureOutcome = 'request_failed') {
+  // Fixed operation/outcome only, on stderr (stdout is reserved for MCP).
+  // Never include selectors, provider status/body, credentials, or the error.
+  try {
+    console.error('[twenty-mcp] metadata_tool_failure', { operation, outcome });
+  } catch {
+    // A diagnostic sink failure must not change the safe tool response.
+  }
+  const message = outcome === 'object_not_found'
+    ? 'Metadata object not found.'
+    : 'Metadata request failed.';
+  return {
+    isError: true,
+    content: [{
+      type: 'text' as const,
+      text: failurePrefixes[operation] + ': ' + message,
+    }],
+  };
+}
 
 export function registerMetadataTools(server: McpServer, client: TwentyClient) {
   server.tool(
@@ -85,14 +114,7 @@ export function registerMetadataTools(server: McpServer, client: TwentyClient) {
           };
         }
       } catch {
-        // Provider failures can contain credentials or request data. Never inspect them.
-        return {
-          isError: true,
-          content: [{
-            type: 'text' as const,
-            text: 'Error listing objects: Metadata request failed.'
-          }]
-        };
+        return metadataFailure('list_all_objects');
       }
     }
   );
@@ -149,15 +171,9 @@ ${fieldList}
             text: content
           }]
         };
-      } catch {
-        // Provider failures can contain credentials or request data. Never inspect them.
-        return {
-          isError: true,
-          content: [{
-            type: 'text' as const,
-            text: 'Error getting object schema: Metadata request failed.'
-          }]
-        };
+      } catch (error) {
+        // Only a locally branded absence is distinguishable. Never inspect a provider error.
+        return metadataFailure('get_object_schema', isMetadataObjectNotFound(error) ? 'object_not_found' : 'request_failed');
       }
     }
   );
@@ -245,15 +261,9 @@ ${fieldList}
             text: content
           }]
         };
-      } catch {
-        // Provider failures can contain credentials or request data. Never inspect them.
-        return {
-          isError: true,
-          content: [{
-            type: 'text' as const,
-            text: 'Error getting field metadata: Metadata request failed.'
-          }]
-        };
+      } catch (error) {
+        // Only a locally branded absence is distinguishable. Never inspect a provider error.
+        return metadataFailure('get_field_metadata', isMetadataObjectNotFound(error) ? 'object_not_found' : 'request_failed');
       }
     }
   );
