@@ -37,4 +37,16 @@ export const logger = winston.createLogger({
   ]
 });
 
+// Winston re-emits asynchronous transport errors on the shared logger. A
+// single listener prevents an unhandled error event while reporting degraded
+// telemetry once per process/module instance. Never send the transport error
+// object or message through a failing logger or to the fallback reporter.
+let transportErrorReported = false;
+logger.on('error', () => {
+  if (transportErrorReported) return;
+  transportErrorReported = true;
+  try { console.error('[twentycrm] logger_transport_error'); }
+  catch { /* Best-effort fixed degradation notice; do not recurse. */ }
+});
+
 export default logger;

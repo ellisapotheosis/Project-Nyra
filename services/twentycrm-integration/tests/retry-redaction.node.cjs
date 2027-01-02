@@ -6,8 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 // Intentional CommonJS test boundary: compile the real TypeScript import graph
-// with the installed TS7 CLI, then replace only the compiled logger module.
-// Neither the actual logger, dotenv configuration nor any external service runs.
+// with the installed TS7 CLI. Retry tests replace the compiled logger; separate
+// Winston tests load it with only in-memory transports and fabricated config.
+// No actual file/console transport, dotenv or external service executes.
 const root = path.resolve(__dirname, '..');
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'nyra-twenty-retry-'));
 const loggerPath = path.join(output, 'utils', 'logger.util.js');
@@ -17,6 +18,21 @@ const warnings = [];
 let logFailure = false;
 let retry;
 let isRetryableError;
+
+// Compiler diagnostics are useful without exposing raw output, local paths,
+// source snippets or the exception stack. The stdout/stderr buffers are bounded
+// at spawn; only canonical TypeScript codes and finite process categories leave
+// this helper. Document the explicit local command for further investigation.
+function compilerFailureSummary(result) {
+  const status = Number.isInteger(result.status) && result.status >= 0 && result.status <= 255
+    ? String(result.status) : 'unavailable';
+  const signal = ['SIGTERM', 'SIGKILL', 'SIGINT'].includes(result.signal) ? result.signal : 'none_or_other';
+  const spawnCode = ['ENOENT', 'EACCES', 'ETIMEDOUT', 'ENOBUFS'].includes(result.error?.code)
+    ? result.error.code : 'none_or_other';
+  const output = [result.stdout, result.stderr].filter(value => typeof value === 'string').join('\n').slice(0, 512 * 1024);
+  const codes = [...new Set(Array.from(output.matchAll(/\bTS\d{4,5}(?=:)/g), match => match[0]))].sort().slice(0, 12);
+  return `strict scoped TypeScript compilation failed (exit=${status}; signal=${signal}; spawn=${spawnCode}; diagnostics=${codes.join(',') || 'none'})`;
+}
 
 before(() => {
   const compiler = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin', 'tsc');
@@ -31,8 +47,10 @@ before(() => {
     env: { PATH: path.dirname(process.execPath), NODE_ENV: 'test' },
     timeout: 30_000, maxBuffer: 512 * 1024, encoding: 'utf8',
   });
-  assert.equal(compiled.status, 0, 'strict scoped TypeScript compilation failed');
+  assert.equal(compiled.status, 0, compilerFailureSummary(compiled));
   assert.ok(fs.existsSync(loggerPath) && fs.existsSync(retryPath));
+  // Resolve the installed Winston package from the temporary compiled tree.
+  fs.symlinkSync(path.join(root, 'node_modules'), path.join(output, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   require.cache[loggerPath] = {
     id: loggerPath, filename: loggerPath, loaded: true,
     exports: { logger: { warn(...args) {
@@ -135,13 +153,22 @@ test('fractional or nonfinite delay metadata stays absent', async () => {
   ]);
 });
 
-test('exponential backoff uses unchanged attempt and delay values', async () => {
+test('exponential backoff uses unchanged attempt, requested waits and delay values', async t => {
   let attempts = 0;
-  assert.equal(await retry(async () => {
-    if (++attempts < 3) throw new Error(canary);
-    return 'ok';
-  }, { maxAttempts: 3, delayMs: 1, backoffMultiplier: 2 }), 'ok');
+  const waits = [];
+  const originalSetTimeout = globalThis.setTimeout;
+  const tracedTimer = t.mock.method(globalThis, 'setTimeout', (callback, delay, ...args) => {
+    waits.push(delay);
+    return originalSetTimeout(callback, delay, ...args);
+  });
+  try {
+    assert.equal(await retry(async () => {
+      if (++attempts < 3) throw new Error(canary);
+      return 'ok';
+    }, { maxAttempts: 3, delayMs: 1, backoffMultiplier: 2 }), 'ok');
+  } finally { tracedTimer.mock.restore(); }
   assert.equal(attempts, 3);
+  assert.deepEqual(waits, [1, 2]);
   assert.deepEqual(warnings, [
     ['twentycrm_retry_scheduled', { attempt: 1, maxAttempts: 3, delayMs: 1 }],
     ['twentycrm_retry_scheduled', { attempt: 2, maxAttempts: 3, delayMs: 2 }],
@@ -175,4 +202,104 @@ test('retryable status and code classification remains unchanged', () => {
   for (const status of [408, 429, 500, 502, 503, 504]) assert.equal(isRetryableError({ response: { status } }), true);
   for (const code of ['ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND']) assert.equal(isRetryableError({ code }), true);
   for (const value of [null, {}, { response: { status: 400 } }, { code: 'OTHER' }]) assert.equal(isRetryableError(value), false);
+});
+
+// The retry contract above intentionally stubs the entire logger. Separately,
+// exercise the real Winston transport-to-logger error event path using only
+// in-memory TransportStream subclasses and a fabricated config.
+function loadInMemoryLogger() {
+  const winstonPath = require.resolve('winston');
+  const actualWinston = require(winstonPath);
+  const TransportStream = require(require.resolve('winston-transport', { paths: [path.dirname(winstonPath)] }));
+  const winstonModule = require.cache[winstonPath];
+  const savedWinston = winstonModule.exports;
+  const savedLogger = require.cache[loggerPath];
+  const savedConfig = require.cache[configPath];
+  const transports = [];
+  class InMemoryTransport extends TransportStream {
+    constructor(opts) { super(opts); this.logCalls = 0; transports.push(this); }
+    log(_info, callback) { this.logCalls++; callback(); }
+  }
+  const inertWinston = Object.create(actualWinston);
+  Object.defineProperty(inertWinston, 'transports', {
+    value: { Console: InMemoryTransport, File: InMemoryTransport },
+  });
+  try {
+    winstonModule.exports = inertWinston;
+    require.cache[configPath] = {
+      id: configPath, filename: configPath, loaded: true,
+      exports: { logging: { level: 'warn' } },
+    };
+    delete require.cache[loggerPath];
+    const { logger } = require(loggerPath);
+    assert.equal(transports.length, 3);
+    assert.equal(logger.transports.length, 3);
+    return { logger, transports };
+  } finally {
+    winstonModule.exports = savedWinston;
+    if (savedLogger) require.cache[loggerPath] = savedLogger;
+    else delete require.cache[loggerPath];
+    if (savedConfig) require.cache[configPath] = savedConfig;
+    else delete require.cache[configPath];
+  }
+}
+
+function deferredTransportError(transport, error) {
+  return new Promise(resolve => setImmediate(() => {
+    try { transport.emit('error', error); resolve(undefined); }
+    catch (thrown) { resolve(thrown); }
+  }));
+}
+
+test('actual Winston asynchronously emitted transport errors report one fixed degradation event', async t => {
+  const reported = [];
+  const reporter = t.mock.method(console, 'error', (...args) => reported.push(args));
+  const { logger, transports } = loadInMemoryLogger();
+  try {
+    const failure = new Error(canary, { cause: { body: canary } });
+    failure.headers = { authorization: canary };
+    for (const transport of [transports[0], transports[1], transports[0]]) {
+      assert.equal(await deferredTransportError(transport, failure), undefined);
+    }
+    assert.deepEqual(reported, [['[twentycrm] logger_transport_error']]);
+    assert.equal(JSON.stringify(reported).includes(canary), false);
+    assert.equal(logger.listenerCount('error'), 1);
+    assert.deepEqual(transports.map(transport => transport.logCalls), [0, 0, 0]);
+  } finally {
+    logger.close();
+    reporter.mock.restore();
+  }
+});
+
+test('actual Winston transport error reporting failure remains best effort', async t => {
+  const reported = [];
+  const reporter = t.mock.method(console, 'error', (...args) => {
+    reported.push(args);
+    throw new Error('synthetic reporter failure');
+  });
+  const { logger, transports } = loadInMemoryLogger();
+  try {
+    assert.equal(await deferredTransportError(transports[0], new Error(canary)), undefined);
+    assert.equal(await deferredTransportError(transports[1], new Error(canary)), undefined);
+    assert.deepEqual(reported, [['[twentycrm] logger_transport_error']]);
+    assert.deepEqual(transports.map(transport => transport.logCalls), [0, 0, 0]);
+  } finally {
+    logger.close();
+    reporter.mock.restore();
+  }
+});
+
+test('compiler failure summary exposes only bounded diagnostic codes and process categories', () => {
+  const summary = compilerFailureSummary({
+    status: 2, signal: null, error: { code: 'ENOENT', stack: canary },
+    stdout: `/private/${canary}.ts(1,1): error TS2322: ${canary}\nerror TS2322: repeated`,
+    stderr: `error TS5112: ${canary}`,
+  });
+  assert.equal(summary, 'strict scoped TypeScript compilation failed (exit=2; signal=none_or_other; spawn=ENOENT; diagnostics=TS2322,TS5112)');
+  assert.equal(summary.includes(canary), false);
+  const unknown = compilerFailureSummary({ status: null, signal: canary, error: { code: canary }, stdout: canary, stderr: '' });
+  assert.equal(unknown, 'strict scoped TypeScript compilation failed (exit=unavailable; signal=none_or_other; spawn=none_or_other; diagnostics=none)');
+  const many = compilerFailureSummary({ status: 2, stdout: Array.from({ length: 20 }, (_, index) => `error TS${1000 + index}: ${canary}`).join('\n'), stderr: '' });
+  assert.equal(many.match(/TS\d{4,5}/g).length, 12);
+  assert.equal(many.includes(canary), false);
 });

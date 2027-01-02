@@ -52,7 +52,7 @@ function logRetryScheduled(attempt: number, maxAttempts: number, delayMs: number
   if (Number.isSafeInteger(maxAttempts) && maxAttempts >= 1 && maxAttempts <= 1_000) metadata.maxAttempts = maxAttempts;
   if (Number.isSafeInteger(delayMs) && delayMs >= 0 && delayMs <= 86_400_000) metadata.delayMs = delayMs;
   try { logger.warn('twentycrm_retry_scheduled', metadata); }
-  catch { /* Best-effort logging must not alter retry completion. */ }
+  catch { /* A synchronous logging failure must not alter retry completion. */ }
 }
 
 /**
