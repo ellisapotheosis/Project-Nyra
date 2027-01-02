@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "test": "jest",
+    "test": "node --experimental-vm-modules --test tests/deny-by-default.node.mjs",
+    "test:jest": "jest",
     "lint": "eslint . --no-config-lookup",
     "health": "curl -f http://localhost:3022/health || exit 1"
   },

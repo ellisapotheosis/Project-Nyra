@@ -1,6 +1,8 @@
 # TwentyCRM Integration for Nyra
 
-> **Production-ready TwentyCRM integration with Nexus Router and MCP Server support**
+> **Historical TwentyCRM integration and consolidation reference (not a current deployment runbook).**
+>
+> The legacy HTTP bridge `services/twenty-crm-mcp-server/index.js` and its `container_index.js` mirror are dormant, default-deny source implementations. The optional independent Twenty stack does not include this bridge. Do not start or configure it for data access; its former MCP data tools are unavailable. See [the offline boundary contract](../../../../../services/twenty-crm-mcp-server/TESTING.md).
 
 ## 🎯 Overview
 
@@ -8,7 +10,7 @@ This package provides a complete TwentyCRM integration for the Nyra mortgage pla
 - **Docker-based deployment** with production and development configurations
 - **Nexus Router integration** for seamless API routing
 - **Custom Nyra database schema** for mortgage-specific data
-- **MCP Server support** for Claude integration
+- **Historical MCP server examples** (legacy bridge data tools are unavailable; see the boundary contract)
 - **Automated setup and management** via Makefile commands
 
 ## 🚀 Quick Start
@@ -71,9 +73,9 @@ make twenty-crm-health     # Comprehensive health check
 # Data Management
 make twenty-crm-reset      # Reset all data (DESTRUCTIVE)
 
-# MCP Server
-make twenty-mcp-up         # Start MCP server (port 3022)
-make twenty-mcp-down       # Stop MCP server
+# Historical MCP Server commands (reference only; do not run to enable data access)
+# make twenty-mcp-up       # Former start command (port 3022)
+# make twenty-mcp-down     # Former stop command
 ```
 
 ### NPM Scripts (in apps/twenty-crm/)
@@ -102,7 +104,7 @@ npm run restore          # Restore from backup
 | **twenty-db** | 5433/5434 | PostgreSQL database |
 | **twenty-redis** | 6380/6381 | Redis cache |
 | **twenty-worker** | N/A | Background job processor |
-| **twenty-mcp-server** | 3022 | MCP server for Claude integration |
+| **twenty-mcp-server** | 3022 (historical) | Dormant legacy HTTP bridge; no data access |
 
 ### Network Architecture
 
@@ -112,7 +114,7 @@ graph TB
     A --> C[Admin Dashboard :3008]
     B --> D[PostgreSQL :5433]
     B --> E[Redis :6380]
-    B --> F[MCP Server :3022]
+    B -. historical only .-> F[Dormant bridge :3022]
     C --> A
     G[External APIs] --> A
 ```
@@ -229,7 +231,8 @@ make twenty-crm-health
 
 # Individual service checks
 curl http://localhost:3020/health
-curl http://localhost:3022/health
+# Historical port only: if separately running, exact GET /health is process liveness,
+# not CRM or MCP readiness. Do not start the bridge for this check.
 ```
 
 ### Monitoring
@@ -364,10 +367,12 @@ const leads = await twentyClient.request(`
 `)
 ```
 
-### MCP Server Integration
+### MCP Server Integration (historical example; not runnable)
+
+The former `get_lead_details` call below is retained for reference only. The legacy bridge denies all data requests with HTTP 503 and supplies no data tool or credential-based bypass. Exact `GET /mcp/capabilities` returns HTTP 503 with empty resources and tools; exact `GET /health` returns HTTP 200 with `status: alive` and `readiness: unavailable` only. Do not supply CRM credentials, connect an agent, or enable this bridge from these instructions. A separately reviewed caller, tenant and tool authorization boundary is required before data access can be reconsidered. This does not attest to any active deployment or any other MCP implementation.
 
 ```typescript
-// Claude MCP integration
+// Historical Claude MCP integration (do not execute)
 import { MCPClient } from '@anthropic/mcp-client'
 
 const mcpClient = new MCPClient({
@@ -422,14 +427,14 @@ All mortgage-related activities are logged:
 
 ## ✅ **TwentyCRM Integration & Consolidation Complete**
 
-Your TwentyCRM integration is now ready for production use with complete consolidation of all TwentyCRM materials:
+The historical consolidation recorded the following components. It is not evidence of current production readiness or deployment:
 
 ### **Core Features ✅**
 - ✅ **Production & Development environments** with Docker configurations
 - ✅ **Nexus Router integration** for seamless API routing
 - ✅ **Custom mortgage database schema** with Nyra-specific tables
 - ✅ **Automated setup and management** via Makefile and scripts
-- ✅ **Multiple MCP Server implementations** for Claude integration
+- **Historical MCP implementations** (the legacy HTTP bridge is dormant; no data tools qualified here)
 - ✅ **Comprehensive monitoring and health checks**
 
 ### **Consolidated Components ✅**
@@ -477,7 +482,7 @@ apps/twenty-crm/
 1. **Setup**: Run `make twenty-crm-setup` to initialize
 2. **Development**: Use examples in `/examples/` for integration
 3. **Configuration**: Reference `/documentation/` for detailed guides
-4. **MCP Integration**: Choose from multiple server implementations in `/mcp-servers/`
+4. **MCP Integration**: Keep the legacy HTTP bridge dormant pending separately reviewed authorization and transport qualification.
 5. **Production**: Use configurations in `/services/` for deployment
 
 **Total Consolidation**: 40+ files from 5+ different directories now organized in a single, coherent structure.
