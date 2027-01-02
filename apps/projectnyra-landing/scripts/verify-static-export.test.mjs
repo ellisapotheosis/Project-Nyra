@@ -39,6 +39,8 @@ test("rejects symlinks inside the output directory", (t) => {
 function spatialFixture(t) {
   const root = fixture(t);
   mkdirSync(join(root, "3d"));
+  writeFileSync(join(root,"sitemap.xml"),"<urlset><url><loc>https://projectnyra.com/</loc></url><url><loc>https://projectnyra.com/3d/</loc></url></urlset>");
+  writeFileSync(join(root,"robots.txt"),"User-Agent: *\nAllow: /\nSitemap: https://projectnyra.com/sitemap.xml\n");
   mkdirSync(join(root, "cinematic","canon"),{recursive:true});
   mkdirSync(join(root, "_next", "static", "css"));
   writeFileSync(join(root, "_next", "static", "css", "app.css"), ".px-5{padding:1rem}.py-20{padding-block:5rem}.text-3xl{font-size:2rem}");
@@ -92,3 +94,15 @@ test("data attributes and quoted attribute text cannot masquerade as real image 
   }
 });
 
+
+test("sitemap cannot advertise the duplicate cinematic alias",(t)=>{
+ const root=spatialFixture(t);
+ writeFileSync(join(root,"sitemap.xml"),"<urlset><url><loc>https://projectnyra.com/cinematic/</loc></url></urlset>");
+ assert.throws(()=>verifyExport(root,{spatial:true}),/sitemap/i);
+});
+
+test("robots must allow the canonical compatibility metadata to be discovered",(t)=>{
+ const root=spatialFixture(t);
+ writeFileSync(join(root,"robots.txt"),"User-Agent: *\nDisallow: /\nSitemap: https://projectnyra.com/sitemap.xml\n");
+ assert.throws(()=>verifyExport(root,{spatial:true}),/sitemap|robots/i);
+});
