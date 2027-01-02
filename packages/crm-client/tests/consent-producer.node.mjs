@@ -1,8 +1,60 @@
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, test } from 'node:test'
+import { after, afterEach, before, beforeEach, test } from 'node:test'
+import { createRequire } from 'node:module'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { GraphQLClient } from 'graphql-request'
-import { TwentyCRMClient } from '../src/index.ts'
-import { MortgageLeadDefinition } from '../../twenty-custom-objects/src/MortgageLead.ts'
+
+// Compile in a disposable directory instead of importing TS directly. Node20
+// supports the emitted JavaScript and the pinned compiler without a TS loader.
+const require = createRequire(import.meta.url)
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const output = fs.mkdtempSync(path.join(os.tmpdir(), 'nyra-crm-producer-'))
+const compiler = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin', 'tsc')
+let TwentyCRMClient
+let MortgageLeadDefinition
+let preflightOutbound
+
+function compile(args) {
+  const result = spawnSync(process.execPath, [compiler, ...args], {
+    cwd: root, env: { PATH: path.dirname(process.execPath), NODE_ENV: 'test' },
+    encoding: 'utf8', timeout: 30_000, maxBuffer: 512 * 1024,
+  })
+  const codes = [...new Set([result.stdout, result.stderr].filter(value => typeof value === 'string')
+    .join('\n').match(/\bTS\d{4,5}(?=:)/g) || [])].slice(0, 12)
+  assert.equal(result.status, 0, `scoped TypeScript compilation failed (diagnostics: ${codes.join(',') || 'none'})`)
+}
+
+before(async () => {
+  fs.writeFileSync(path.join(output, 'package.json'), '{"type":"module"}\n')
+  fs.symlinkSync(path.join(root, 'node_modules'), path.join(output, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+  compile(['--project', 'tsconfig.json', '--outDir', path.join(output, 'client'),
+    '--tsBuildInfoFile', path.join(output, 'client.tsbuildinfo'), '--noEmitOnError'])
+  const common = ['--ignoreConfig', '--target', 'ES2022', '--module', 'ESNext', '--moduleResolution', 'bundler']
+  compile([...common, '--strict', '--skipLibCheck', '--outDir', path.join(output, 'schema'),
+    '--rootDir', '../twenty-custom-objects/src', '../twenty-custom-objects/src/MortgageLead.ts'])
+  // The dormant preflight module has a pre-existing missing domain export
+  // contract and no caller. Emit its actual body without type qualification;
+  // replace only its unresolved import in the temporary JS with an inert seam.
+  compile([...common, '--noCheck', '--outDir', path.join(output, 'consumer'),
+    '--rootDir', '../../services/compliance-service/src', '../../services/compliance-service/src/index.ts'])
+  const consumer = path.join(output, 'consumer', 'index.js')
+  const emitted = fs.readFileSync(consumer, 'utf8')
+  assert.equal(emitted.split('"@nyra/domain-models"').length, 2)
+  fs.writeFileSync(consumer, emitted.replace('"@nyra/domain-models"', '"./domain-seam.mjs"'))
+  fs.writeFileSync(path.join(output, 'consumer', 'domain-seam.mjs'), [
+    'export function isStopRequest() { throw new Error("inbound not exercised"); }',
+    'export function isUnsubscribeRequest() { throw new Error("inbound not exercised"); }',
+    'export function isWithinQuietHours() { return true; }',
+  ].join('\n'))
+  ;({ TwentyCRMClient } = await import(pathToFileURL(path.join(output, 'client', 'index.js')).href))
+  ;({ MortgageLeadDefinition } = await import(pathToFileURL(path.join(output, 'schema', 'MortgageLead.js')).href))
+  ;({ preflightOutbound } = await import(pathToFileURL(consumer).href))
+})
+after(() => fs.rmSync(output, { recursive: true, force: true }))
 
 // Actual CRM client, actual GraphQL client constructor and PQueue. Replace
 // the GraphQL request method before instantiation; never perform a transport.
@@ -185,4 +237,80 @@ test('legacy update wrapper retains explicit DNC suppression and contact mapping
   assertSuppressed(data)
   assertNoUpdateFields(data, ['optedOut', ...channels])
   assert.equal(data.email?.primaryEmail, synthetic.email)
+})
+
+test('public producer input types admit direct suppression claims without a cast', () => {
+  const typeContract = path.join(output, 'producer-input-contract.ts')
+  fs.writeFileSync(typeContract, [
+    'import type { MortgageLeadInput, LeadInput } from "./client/index.js";',
+    'const direct: MortgageLeadInput = { optedOut: true, doNotContact: true, status: "DNC", consentStatus: "OPTED_OUT", consentSms: false, consentEmail: false, consentCall: false, dncDate: null, dncReason: "fixture" };',
+    'const legacy: LeadInput = { name: "Fixture", email: "fixture@example.invalid", phone: "fixture", ...direct };',
+    'void direct; void legacy;',
+  ].join('\n'))
+  compile(['--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--target', 'ES2022',
+    '--module', 'ESNext', '--moduleResolution', 'bundler', typeContract])
+})
+
+const outboundChannels = ['SMS', 'EMAIL', 'GMAIL', 'CALL', 'VOICEMAIL']
+const positiveClaims = { consentSms: 'OPTED_IN', consentEmail: 'OPTED_IN', consentVoice: 'OPTED_IN', consentCall: 'OPTED_IN' }
+function fixtureLead(fields = {}) {
+  return { firstName: 'Fixture', lastName: 'Lead', email: 'fixture@example.invalid', phone: '+15550123456',
+    source: 'fixture', stage: 'NEW', consentStatus: 'OPTED_IN', doNotContact: false, ...fields }
+}
+function preflight(lead, channel, options = {}) {
+  return preflightOutbound({ lead, channel, now: new Date('2026-01-01T12:00:00.000Z'), ...options })
+}
+function assertDenied(result, reason) {
+  assert.equal(result.allowed, false)
+  assert.equal(result.reason, reason)
+}
+
+test('actual producer false flags cannot pass dormant outbound preflight on any borrower channel', async () => {
+  const written = await create({ customFields: { consentStatus: 'OPTED_IN' } })
+  const lead = fixtureLead({ ...written, email: synthetic.email, phone: synthetic.phone, consentStatus: 'OPTED_IN' })
+  for (const channel of outboundChannels) assertDenied(preflight(lead, channel), 'MISSING_CONSENT')
+})
+
+for (const claim of [undefined, null, false, true, 0, 'UNKNOWN', 'yes']) {
+  test(`noncanonical channel consent ${String(claim)} cannot allow outbound preflight`, () => {
+    const lead = fixtureLead({ consentSms: claim, consentEmail: claim, consentCall: claim, consentVoice: claim })
+    for (const channel of outboundChannels) assertDenied(preflight(lead, channel), 'MISSING_CONSENT')
+  })
+}
+test('generic absent or unknown consent cannot be overridden by positive per-channel strings', () => {
+  for (const consentStatus of [undefined, 'UNKNOWN', true, 'yes']) {
+    for (const channel of outboundChannels) assertDenied(preflight(fixtureLead({ ...positiveClaims, consentStatus }), channel), 'MISSING_CONSENT')
+  }
+})
+test('explicit tracked voice false overrides affirmative legacy voice claim', () => {
+  const lead = fixtureLead({ ...positiveClaims, consentCall: false })
+  for (const channel of ['CALL', 'VOICEMAIL']) assertDenied(preflight(lead, channel), 'MISSING_CONSENT')
+})
+test('opted-out channel and top-level statuses remain denied', () => {
+  for (const channel of outboundChannels) {
+    assertDenied(preflight(fixtureLead({ consentSms: 'OPTED_OUT', consentEmail: 'OPTED_OUT', consentCall: 'OPTED_OUT', consentVoice: 'OPTED_OUT' }), channel), 'OPTED_OUT')
+    assertDenied(preflight(fixtureLead({ ...positiveClaims, optedOut: true }), channel), 'OPTED_OUT')
+    assertDenied(preflight(fixtureLead({ ...positiveClaims, consentStatus: 'OPTED_OUT' }), channel), 'OPTED_OUT')
+  }
+})
+test('DNC and suppression evidence override affirmative strings', () => {
+  for (const fields of [{ doNotContact: true }, { consentStatus: 'DO_NOT_CONTACT' }, { stage: 'DO_NOT_CONTACT' },
+    { status: 'DNC' }, { dncDate: 'fixture' }, { dncReason: 'fixture' }]) {
+    for (const channel of outboundChannels) assertDenied(preflight(fixtureLead({ ...positiveClaims, ...fields }), channel), 'DO_NOT_CONTACT')
+  }
+})
+test('explicit canonical positive strings remain approval-required planning, never send authorization', () => {
+  for (const channel of outboundChannels) assertDenied(preflight(fixtureLead(positiveClaims), channel), 'REQUIRES_APPROVAL')
+})
+test('unsupported internal or webhook channels do not acquire outbound authorization', () => {
+  for (const channel of ['INTERNAL_NOTE', 'WEBHOOK']) assertDenied(preflight(fixtureLead(positiveClaims), channel), 'PROVIDER_POLICY_BLOCK')
+})
+test('missing destination and quiet-hours checks remain restrictive under planning-only preflight', () => {
+  assertDenied(preflight(fixtureLead({ ...positiveClaims, phone: undefined }), 'SMS'), 'MISSING_DESTINATION')
+  assertDenied(preflight(fixtureLead({ ...positiveClaims, email: undefined }), 'GMAIL'), 'MISSING_DESTINATION')
+  const quietHoursPolicy = { timezone: 'UTC', startHour: 20, endHour: 8, allowTransactional: false }
+  // Inert domain seam reports quiet hours, exercising the consumer's branch,
+  // not claiming the orphaned domain helper is wired or timezone-qualified.
+  assertDenied(preflight(fixtureLead(positiveClaims), 'SMS', { quietHoursPolicy, transactional: true }), 'QUIET_HOURS')
+  assertDenied(preflight(fixtureLead(positiveClaims), 'SMS', { quietHoursPolicy: { ...quietHoursPolicy, allowTransactional: true }, transactional: true }), 'REQUIRES_APPROVAL')
 })

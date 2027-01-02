@@ -45,23 +45,51 @@ export function preflightOutbound(
 ): ComplianceDecision {
   const { lead, channel, now, quietHoursPolicy, transactional = false } = input;
 
-  // 1. Check Do Not Contact
-  if (lead.doNotContact || lead.consentStatus === "DO_NOT_CONTACT") {
+  // The domain Lead type does not carry a qualified current channel-consent
+  // projection. Treat legacy/CRM field observations only as untrusted claims.
+  const fields = lead as Lead & {
+    optedOut?: unknown;
+    status?: unknown;
+    dncDate?: unknown;
+    dncReason?: unknown;
+    consentSms?: unknown;
+    consentEmail?: unknown;
+    consentCall?: unknown;
+    consentVoice?: unknown;
+  };
+
+  if (lead.doNotContact || lead.stage === "DO_NOT_CONTACT" ||
+      lead.consentStatus === "DO_NOT_CONTACT" || fields.status === "DNC" ||
+      fields.dncDate != null || fields.dncReason != null) {
     return decision(false, "DO_NOT_CONTACT", channel, now);
   }
-
-  // 2. Check Consent
-  const channelConsent =
-    channel === "EMAIL" || channel === "GMAIL"
-      ? (lead as any).consentEmail
-      : channel === "SMS"
-        ? (lead as any).consentSms
-        : channel === "CALL" || channel === "VOICEMAIL"
-          ? (lead as any).consentVoice
-          : lead.consentStatus;
-
-  if (lead.consentStatus === "OPTED_OUT" || channelConsent === "OPTED_OUT") {
+  if (lead.consentStatus === "OPTED_OUT" ||
+      (fields.optedOut !== undefined && fields.optedOut !== false)) {
     return decision(false, "OPTED_OUT", channel, now);
+  }
+
+  if (channel !== "SMS" && channel !== "EMAIL" && channel !== "GMAIL" &&
+      channel !== "CALL" && channel !== "VOICEMAIL") {
+    return decision(false, "PROVIDER_POLICY_BLOCK", channel, now);
+  }
+
+  const channelClaims = channel === "EMAIL" || channel === "GMAIL"
+    ? [fields.consentEmail]
+    : channel === "SMS"
+      ? [fields.consentSms]
+      : [fields.consentCall, fields.consentVoice].filter(value => value !== undefined);
+
+  if (channelClaims.some(value => value === "DO_NOT_CONTACT")) {
+    return decision(false, "DO_NOT_CONTACT", channel, now);
+  }
+  if (channelClaims.some(value => value === "OPTED_OUT")) {
+    return decision(false, "OPTED_OUT", channel, now);
+  }
+  // Booleans (including true), missing/unknown values and conflicting legacy
+  // versus tracked channel fields cannot satisfy current authoritative consent.
+  if (lead.consentStatus !== "OPTED_IN" || channelClaims.length === 0 ||
+      !channelClaims.every(value => value === "OPTED_IN")) {
+    return decision(false, "MISSING_CONSENT", channel, now);
   }
 
   // 3. Check Destination Presence
@@ -86,18 +114,9 @@ export function preflightOutbound(
     }
   }
 
-  // 5. Check Missing Consent
-  if (
-    channelConsent === "UNKNOWN" &&
-    (channel === "SMS" ||
-      channel === "EMAIL" ||
-      channel === "CALL" ||
-      channel === "VOICEMAIL")
-  ) {
-    return decision(false, "MISSING_CONSENT", channel, now);
-  }
-
-  return decision(true, "ALLOWED", channel, now);
+  // Exact affirmative strings are planning inputs only. No authenticated
+  // tenant/current-consent/approval binding is qualified in this dormant path.
+  return decision(false, "REQUIRES_APPROVAL", channel, now);
 }
 
 export function classifyInboundCompliance(input: InboundComplianceInput) {

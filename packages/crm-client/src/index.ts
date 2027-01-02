@@ -1,7 +1,21 @@
 import PQueue from 'p-queue'
 import { GraphQLClient, gql } from 'graphql-request'
 
-export type LeadInput = {
+// Caller-supplied claims are suppression signals only, never evidence that
+// a channel may be granted. Unqualified positive values are not persisted.
+type ProducerSuppressionClaims = {
+  status?: string
+  consentStatus?: 'UNKNOWN' | 'OPTED_IN' | 'OPTED_OUT' | 'DO_NOT_CONTACT' | 'DNC'
+  optedOut?: boolean
+  doNotContact?: boolean
+  consentSms?: boolean
+  consentEmail?: boolean
+  consentCall?: boolean
+  dncDate?: string | null
+  dncReason?: string | null
+}
+
+export type LeadInput = ProducerSuppressionClaims & {
   name: string
   email: string
   phone: string
@@ -41,7 +55,7 @@ export type TwentyCRMClientOptions = {
   operations?: Partial<TwentyOperations>
 }
 
-export type MortgageLeadInput = {
+export type MortgageLeadInput = ProducerSuppressionClaims & {
   personId?: string
   firstName?: string
   lastName?: string
