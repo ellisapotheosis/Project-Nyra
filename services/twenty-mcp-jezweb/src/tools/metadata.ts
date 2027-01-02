@@ -84,11 +84,13 @@ export function registerMetadataTools(server: McpServer, client: TwentyClient) {
             }]
           };
         }
-      } catch (error) {
+      } catch {
+        // Provider failures can contain credentials or request data. Never inspect them.
         return {
+          isError: true,
           content: [{
             type: 'text' as const,
-            text: `Error listing objects: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: 'Error listing objects: Metadata request failed.'
           }]
         };
       }
@@ -147,11 +149,13 @@ ${fieldList}
             text: content
           }]
         };
-      } catch (error) {
+      } catch {
+        // Provider failures can contain credentials or request data. Never inspect them.
         return {
+          isError: true,
           content: [{
             type: 'text' as const,
-            text: `Error getting object schema: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: 'Error getting object schema: Metadata request failed.'
           }]
         };
       }
@@ -241,11 +245,13 @@ ${fieldList}
             text: content
           }]
         };
-      } catch (error) {
+      } catch {
+        // Provider failures can contain credentials or request data. Never inspect them.
         return {
+          isError: true,
           content: [{
             type: 'text' as const,
-            text: `Error getting field metadata: ${error instanceof Error ? error.message : 'Unknown error'}`
+            text: 'Error getting field metadata: Metadata request failed.'
           }]
         };
       }
