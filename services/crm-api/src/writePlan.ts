@@ -18,7 +18,52 @@ export type CrmWritePlanResult = {
   auditEvents: AuditLedgerContract[];
 };
 
+/**
+ * Future adapter contract only. A caller must obtain this scope independently
+ * of the write plan from an authenticated authority; its shape is not proof
+ * of authority. No tracked TwentyCRMClient implements the scoped methods.
+ */
+export type CrmWritePlanScope = Readonly<{
+  tenantId: string;
+  ownerId: string;
+  source: string;
+  externalId: string;
+  dedupeKey: string;
+}>;
+
+export type ScopedLeadLookup = Readonly<{
+  scope: CrmWritePlanScope;
+  expectedRecordId?: string;
+  limit: 2;
+}>;
+
+export type ScopedLeadMatch = {
+  scope: CrmWritePlanScope;
+  revision: string;
+  record: Record<string, unknown>;
+};
+
+export type ScopedLeadLookupResult = {
+  status: "complete";
+  scope: CrmWritePlanScope;
+  matches: ScopedLeadMatch[];
+};
+
+export type ScopedLeadUpdate = Readonly<{
+  scope: CrmWritePlanScope;
+  recordId: string;
+  expectedRevision: string;
+  payload: Record<string, unknown>;
+}>;
+
+export type ScopedLeadUpdateReceipt = ScopedLeadMatch & {
+  status: "committed";
+  previousRevision: string;
+};
+
 export interface CrmWritePlanClient {
+  // Historical generic methods are retained for interface compatibility, but
+  // none is qualified for this executor's source/tenant identity contract.
   createContact(
     input: Record<string, unknown>
   ): Promise<Record<string, unknown>>;
@@ -34,80 +79,26 @@ export interface CrmWritePlanClient {
   enrollCampaign(input: Record<string, unknown>): Promise<unknown>;
   logCommunication(input: Record<string, unknown>): Promise<unknown>;
   createQuote(input: Record<string, unknown>): Promise<unknown>;
+
+  // A future independently reviewed implementation must enforce exact scope
+  // on a complete bounded lookup, and the same identity + revision atomically
+  // on update, with independently verified durable reconciliation/audit. Merely
+  // implementing these signatures does not establish that.
+  lookupScopedContacts?(lookup: ScopedLeadLookup): Promise<ScopedLeadLookupResult>;
+  updateScopedContact?(update: ScopedLeadUpdate): Promise<ScopedLeadUpdateReceipt>;
 }
 
 export interface AuditSink {
   log(event: AuditLedgerContract): Promise<void>;
 }
 
-export async function executeCrmWritePlan(
-  plan: CrmWritePlan,
-  client: CrmWritePlanClient,
-  auditSink: AuditSink
-): Promise<CrmWritePlanResult> {
-  const lead = await upsertLeadFromPlan(plan.lead, client);
-  const campaignEnrollment = plan.campaignEnrollment
-    ? await optionalCrmWrite(() =>
-        client.enrollCampaign({
-          ...plan.campaignEnrollment,
-          leadId: lead.id,
-        })
-      )
-    : undefined;
-  const communications = [];
-  const quotes = [];
-
-  for (const communication of plan.communicationLogs) {
-    const result = await optionalCrmWrite(() =>
-      client.logCommunication({
-        ...communication,
-        leadId: lead.id,
-      })
-    );
-    if (result !== undefined) communications.push(result);
+export class CrmMutationOutcomeUnknownError extends Error {
+  readonly code = "CRM_MUTATION_OUTCOME_UNKNOWN";
+  readonly retryable = false;
+  constructor() {
+    super("CRM mutation may have committed; reconcile its scoped receipt before any retry");
+    this.name = "CrmMutationOutcomeUnknownError";
   }
-
-  for (const quote of plan.quotes) {
-    const result = await optionalCrmWrite(() =>
-      client.createQuote({
-        ...quote,
-        leadId: lead.id,
-      })
-    );
-    if (result !== undefined) quotes.push(result);
-  }
-
-  for (const event of plan.auditEvents) {
-    await auditSink.log({
-      ...event,
-      entityId: shouldUsePersistedLeadId(event.entityId, plan.lead.id)
-        ? lead.id
-        : event.entityId,
-    });
-  }
-
-  return {
-    lead,
-    campaignEnrollment,
-    communications,
-    quotes,
-    auditEvents: plan.auditEvents,
-  };
-}
-
-async function optionalCrmWrite<T>(write: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return await write();
-  } catch {
-    return undefined;
-  }
-}
-
-function shouldUsePersistedLeadId(
-  eventEntityId: string,
-  plannedLeadId: string | undefined
-): boolean {
-  return eventEntityId === plannedLeadId || eventEntityId === "pending";
 }
 
 // These are opaque contract identifiers, not tenant authorization. Do not
@@ -117,173 +108,156 @@ function isOpaqueIdentifier(value: unknown): value is string {
     value.trim() === value && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 }
 
-function requireOptionalIdentifier(value: unknown): void {
-  if (value !== undefined && !isOpaqueIdentifier(value)) {
-    throw new Error("CRM write plan has an invalid identity field");
-  }
-}
-
 function recordFields(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : undefined;
 }
 
-function requireRecordId(record: unknown): string {
-  const id = recordFields(record)?.id;
-  if (!isOpaqueIdentifier(id)) {
-    throw new Error("CRM write plan received an invalid record ID");
+function snapshotScope(
+  scope: CrmWritePlanScope | undefined,
+  lead: TwentyLeadContract
+): CrmWritePlanScope {
+  if (!scope || !isOpaqueIdentifier(scope.tenantId) ||
+      !isOpaqueIdentifier(scope.ownerId) || !isOpaqueIdentifier(scope.source) ||
+      !isOpaqueIdentifier(scope.externalId) || !isOpaqueIdentifier(scope.dedupeKey) ||
+      lead.source !== scope.source || lead.externalId !== scope.externalId ||
+      lead.customFields?.dedupeKey !== scope.dedupeKey ||
+      (lead.id !== undefined && !isOpaqueIdentifier(lead.id)) ||
+      (lead.customFields?.externalId !== undefined &&
+        lead.customFields.externalId !== scope.externalId)) {
+    throw new Error("CRM write plan source/tenant scope is unqualified or conflicting");
   }
-  return id;
+  return Object.freeze({
+    tenantId: scope.tenantId,
+    ownerId: scope.ownerId,
+    source: scope.source,
+    externalId: scope.externalId,
+    dedupeKey: scope.dedupeKey,
+  });
 }
 
-function requireMatchingIdentity(
-  lead: TwentyLeadContract,
-  record: Record<string, unknown>,
-  expectedId?: string
-): string {
-  const id = requireRecordId(record);
-  const fields = recordFields(record.customFields);
-  if (
-    (expectedId !== undefined && id !== expectedId) ||
-    (lead.source !== undefined && record.source !== lead.source) ||
-    (lead.externalId !== undefined && fields?.externalId !== lead.externalId) ||
-    (lead.customFields?.dedupeKey !== undefined &&
-      fields?.dedupeKey !== lead.customFields.dedupeKey)
-  ) {
+function sameScope(value: unknown, scope: CrmWritePlanScope): boolean {
+  const actual = recordFields(value);
+  return actual?.tenantId === scope.tenantId && actual.ownerId === scope.ownerId &&
+    actual.source === scope.source && actual.externalId === scope.externalId &&
+    actual.dedupeKey === scope.dedupeKey;
+}
+
+function matchIdentity(
+  value: unknown,
+  scope: CrmWritePlanScope,
+  expectedRecordId?: string
+): ScopedLeadMatch {
+  const candidate = recordFields(value);
+  const record = recordFields(candidate?.record);
+  const fields = recordFields(record?.customFields);
+  const id = record?.id;
+  if (!sameScope(candidate?.scope, scope) || !isOpaqueIdentifier(candidate?.revision) ||
+      !isOpaqueIdentifier(id) || (expectedRecordId !== undefined && id !== expectedRecordId) ||
+      record?.source !== scope.source || fields?.externalId !== scope.externalId ||
+      fields?.dedupeKey !== scope.dedupeKey) {
     throw new Error("CRM write plan record identity conflict");
   }
-  return id;
+  // Check then snapshot the opaque revision and correlated record ID before
+  // another await. Do not trust the legacy record shape or rawPayload.
+  return { scope, revision: candidate.revision, record: record! };
 }
 
-async function upsertLeadFromPlan(
-  lead: TwentyLeadContract,
-  client: CrmWritePlanClient
-): Promise<CrmPlanLeadResult> {
-  const dedupeKey = lead.customFields?.dedupeKey;
-  requireOptionalIdentifier(lead.id);
-  requireOptionalIdentifier(lead.source);
-  requireOptionalIdentifier(lead.externalId);
-  requireOptionalIdentifier(dedupeKey);
-  if (lead.customFields?.externalId !== undefined &&
-      lead.customFields.externalId !== lead.externalId) {
-    throw new Error("CRM write plan has conflicting source identity");
+function updatePayload(plan: CrmWritePlan): Record<string, unknown> {
+  const lead = plan.lead;
+  const fields = recordFields(lead.customFields);
+  // The sole supported fixture operation is a contact detail update. There
+  // is no qualified consent writer, dependent tool or scoped audit sink.
+  if (plan.campaignEnrollment !== undefined ||
+      !Array.isArray(plan.communicationLogs) || plan.communicationLogs.length !== 0 ||
+      !Array.isArray(plan.quotes) || plan.quotes.length !== 0 ||
+      !Array.isArray(plan.auditEvents) || plan.auditEvents.length !== 0 ||
+      lead.consentStatus !== undefined || lead.doNotContact !== undefined ||
+      lead.stage !== undefined ||
+      !fields ||
+      Object.keys(fields).some(key => key !== "dedupeKey" && key !== "externalId")) {
+    throw new Error("CRM write plan includes unqualified dependent or protected writes");
   }
-
-  let existing: Record<string, unknown> | undefined;
-  if (lead.id !== undefined) {
-    existing = await client.getContact(lead.id);
-    if (!existing) {
-      // An explicit target that disappeared must not become a create or a
-      // fuzzy match of another record.
-      throw new Error("CRM write plan target not found");
-    }
-  } else if (dedupeKey !== undefined) {
-    // A contact similarity key alone is not a source event or record identity.
-    // Both source and external ID must be independently supplied for matching.
-    if (lead.source === undefined || lead.externalId === undefined) {
-      throw new Error("CRM write plan source identity is required for dedupe");
-    }
-    existing = await findExistingLead(client, lead, dedupeKey);
+  if (typeof lead.firstName !== "string" || typeof lead.lastName !== "string" ||
+      (lead.email !== undefined && typeof lead.email !== "string") ||
+      (lead.phone !== undefined && typeof lead.phone !== "string")) {
+    throw new Error("CRM write plan contact details are invalid");
   }
-
-  const payload = toTwentyLeadPayload(lead);
-
-  if (existing) {
-    const existingId = requireMatchingIdentity(lead, existing, lead.id);
-    const mergedPayload = mergeConsentData(payload, existing);
-    const record = await client.updateContact(existingId, mergedPayload);
-    // The mutation may already have taken effect. Do not associate any
-    // dependent writes with an uncorrelated response or retry automatically.
-    requireMatchingIdentity(lead, record, existingId);
-    return { id: existingId, source: lead.id !== undefined ? "updated" : "matched", record };
+  const name = `${lead.firstName} ${lead.lastName}`.trim();
+  if (!name || name.length > 256 || /[\u0000-\u001f\u007f-\u009f]/u.test(name) ||
+      (lead.email !== undefined && (lead.email.length > 254 || /[\u0000-\u001f\u007f-\u009f]/u.test(lead.email))) ||
+      (lead.phone !== undefined && (lead.phone.length > 64 || /[\u0000-\u001f\u007f-\u009f]/u.test(lead.phone)))) {
+    throw new Error("CRM write plan contact details are invalid");
   }
-
-  const record = await client.createContact(payload);
-  // A valid ID alone is not a complete receipt when source identity was supplied.
-  const id = requireMatchingIdentity(lead, record);
-  return { id, source: "created", record };
-}
-
-function mergeConsentData(
-  payload: Record<string, unknown>,
-  existing: Record<string, unknown>
-): Record<string, unknown> {
-  const existingCustomFields =
-    (existing.customFields as Record<string, unknown>) ?? {};
-  const payloadCustomFields =
-    (payload.customFields as Record<string, unknown>) ?? {};
-
-  // DNC is sticky if already true
-  const existingDnc = Boolean(existingCustomFields.doNotContact);
-  const plannedDnc = Boolean(payloadCustomFields.doNotContact);
-
-  // Consent strength: DNC > OPTED_OUT > OPTED_IN > UNKNOWN
-  const strength: Record<string, number> = {
-    DO_NOT_CONTACT: 4,
-    OPTED_OUT: 3,
-    OPTED_IN: 2,
-    UNKNOWN: 1,
-  };
-
-  const existingConsent = String(
-    existingCustomFields.consentStatus ?? "UNKNOWN"
-  );
-  const plannedConsent = String(payloadCustomFields.consentStatus ?? "UNKNOWN");
-
-  const finalDnc = existingDnc || plannedDnc;
-  const finalConsent =
-    (strength[plannedConsent] ?? 0) > (strength[existingConsent] ?? 0)
-      ? plannedConsent
-      : existingConsent;
-
+  // Do not rewrite source identity, arbitrary custom fields, stage or consent.
   return {
-    ...payload,
-    customFields: {
-      ...payloadCustomFields,
-      doNotContact: finalDnc,
-      consentStatus: finalConsent,
-    },
+    name,
+    ...(lead.email !== undefined ? { email: lead.email } : {}),
+    ...(lead.phone !== undefined ? { phone: lead.phone } : {}),
   };
 }
 
-async function findExistingLead(
+export async function executeCrmWritePlan(
+  plan: CrmWritePlan,
   client: CrmWritePlanClient,
-  lead: TwentyLeadContract,
-  dedupeKey: string
-) {
-  const matches = await client.searchContacts({
-    filter: {
-      customFields: { dedupeKey },
-      email: lead.email,
-      phone: lead.phone,
-    },
-    limit: 2,
-  });
-
-  if (!Array.isArray(matches) || matches.length > 1) {
-    throw new Error("CRM write plan dedupe response is ambiguous");
+  _auditSink: AuditSink,
+  verifiedScope?: CrmWritePlanScope
+): Promise<CrmWritePlanResult> {
+  // No live caller or qualified scoped adapter exists. The older generic
+  // TwentyCRMClient silently returns [] for filtered searches and cannot be
+  // used as a source identity lookup or inferred tenant authority.
+  const scope = snapshotScope(verifiedScope, plan.lead);
+  const lookup = client.lookupScopedContacts;
+  const update = client.updateScopedContact;
+  if (typeof lookup !== "function" || typeof update !== "function") {
+    throw new Error("CRM write plan scoped adapter unavailable");
   }
-  if (matches.length === 0) return undefined;
-  const match = recordFields(matches[0]);
-  if (!match) throw new Error("CRM write plan dedupe response is invalid");
-  return match;
-}
-
-function toTwentyLeadPayload(
-  lead: TwentyLeadContract
-): Record<string, unknown> {
-  return {
-    name: `${lead.firstName} ${lead.lastName}`.trim(),
-    email: lead.email,
-    phone: lead.phone,
-    source: lead.source,
-    customFields: {
-      ...(lead.customFields ?? {}),
-      externalId: lead.externalId,
-      stage: lead.stage,
-      consentStatus: lead.consentStatus,
-      doNotContact: lead.doNotContact,
-    },
-  };
+  const payload = updatePayload(plan);
+  const expectedRecordId = plan.lead.id;
+  let response: ScopedLeadLookupResult;
+  try {
+    response = await lookup.call(client, { scope, expectedRecordId, limit: 2 });
+  } catch {
+    throw new Error("CRM write plan scoped lookup unavailable");
+  }
+  if (response?.status !== "complete" || !sameScope(response.scope, scope) ||
+      !Array.isArray(response.matches) || response.matches.length !== 1) {
+    // Absence or ambiguity is not permission to create. No durable uniqueness
+    // or source/tenant-bound create contract exists in this repository.
+    throw new Error("CRM write plan source match unavailable or ambiguous; creation disabled");
+  }
+  const matched = matchIdentity(response.matches[0], scope, expectedRecordId);
+  const recordId = matched.record.id;
+  if (!isOpaqueIdentifier(recordId)) {
+    throw new Error("CRM write plan record identity conflict");
+  }
+  // An issued mutation is conservatively unknown on any error or uncorrelated
+  // receipt. Neither a transport error nor a partial result proves no commit.
+  try {
+    const receipt = await update.call(client, {
+      scope, recordId, expectedRevision: matched.revision, payload,
+    });
+    if (receipt?.status !== "committed" || receipt.previousRevision !== matched.revision) {
+      throw new Error("CRM write plan conditional receipt conflict");
+    }
+    const committed = matchIdentity(receipt, scope, recordId);
+    if (committed.revision === matched.revision) {
+      throw new Error("CRM write plan revision did not advance");
+    }
+    return {
+      // Return only the confirmed identity, not the adapter's raw customer payload.
+      lead: {
+        id: recordId,
+        source: expectedRecordId !== undefined ? "updated" : "matched",
+        record: { id: recordId, source: scope.source,
+          customFields: { externalId: scope.externalId, dedupeKey: scope.dedupeKey } },
+      },
+      communications: [],
+      quotes: [],
+      auditEvents: [],
+    };
+  } catch {
+    throw new CrmMutationOutcomeUnknownError();
+  }
 }

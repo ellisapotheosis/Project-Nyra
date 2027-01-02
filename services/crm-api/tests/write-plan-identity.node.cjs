@@ -1,5 +1,6 @@
-// Deliberately offline: execute the actual transpiled dormant write-plan
-// adapter against in-memory mock receipts. No API client, network, or real data.
+// Actual dormant write-plan source, isolated transpile + VM. The scoped
+// methods below are fabricated contract doubles, not a Twenty adapter or proof
+// of actual tenant authorization/CAS. No network, real records, or providers.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -16,173 +17,254 @@ const exportsFixture = {};
 vm.runInNewContext(compiled.outputText, { exports: exportsFixture });
 const { executeCrmWritePlan } = exportsFixture;
 
-const identity = {
-  source: "fixture-source-A",
-  externalId: "fixture-event-17",
-  customFields: { dedupeKey: "fixture-dedupe-9" },
-};
-function plan(lead = {}) {
+const scopeA = Object.freeze({
+  tenantId: "fixture-tenant-A", ownerId: "fixture-owner-A",
+  source: "fixture-source", externalId: "fixture-event-17", dedupeKey: "fixture-key-9",
+});
+const scopeB = Object.freeze({...scopeA, tenantId: "fixture-tenant-B", ownerId: "fixture-owner-B"});
+const recordId = "fixture-record-9";
+function plan(lead = {}, extra = {}) {
   return {
-    lead: { firstName: "Synthetic", lastName: "Fixture", email: "lead@example.invalid",
-      consentStatus: "OPTED_IN", doNotContact: false, ...lead },
-    campaignEnrollment: { campaignId: "fixture-campaign" },
-    communicationLogs: [{ kind: "mock-planning-only" }],
-    quotes: [{ quoteId: "fixture-quote" }],
-    auditEvents: [{ entityType: "lead", entityId: "pending", action: "fixture-only" }],
+    lead: { firstName: "Synthetic", lastName: "Fixture",
+      email: "lead@example.invalid", phone: "555-0100",
+      source: scopeA.source, externalId: scopeA.externalId,
+      customFields: { dedupeKey: scopeA.dedupeKey }, ...lead },
+    communicationLogs: [], quotes: [], auditEvents: [], ...extra,
   };
 }
-function record(id = "fixture-record-9", overrides = {}) {
-  return { id, source: identity.source,
-    customFields: { externalId: identity.externalId,
-      dedupeKey: identity.customFields.dedupeKey, consentStatus: "OPTED_IN", doNotContact: false },
-    ...overrides };
+function record(id = recordId, overrides = {}) {
+  return { id, source: scopeA.source,
+    customFields: {externalId:scopeA.externalId, dedupeKey:scopeA.dedupeKey}, ...overrides };
+}
+function match(overrides = {}) {
+  return { scope: {...scopeA}, revision: "fixture-revision-1", record: record(), ...overrides };
+}
+function lookupResult(matches = [match()], overrides = {}) {
+  return {status: "complete", scope: {...scopeA}, matches, ...overrides};
+}
+function receipt(overrides = {}) {
+  return { ...match({revision:"fixture-revision-2"}), status:"committed",
+    previousRevision:"fixture-revision-1", ...overrides };
 }
 function fixture(options = {}) {
   const calls = [];
-  const observed = (name, ...args) => calls.push([name, ...args]);
+  const mark = (name, ...args) => calls.push([name, ...args]);
   const client = {
-    async getContact(id) { observed("get", id); return options.get; },
-    async searchContacts(query) {
-      observed("search", query);
-      if (!Object.hasOwn(options, "search")) return [];
-      // A real adapter may enforce its requested limit. Make the fixture do
-      // so, to ensure limit:1 cannot mask the second matching result.
-      return Array.isArray(options.search) ? options.search.slice(0, query.limit) : options.search;
-    },
-    async createContact(input) {
-      observed("create", input);
-      return Object.hasOwn(options, "created") ? options.created : record("fixture-created-1");
-    },
-    async updateContact(id, input) {
-      observed("update", id, input);
-      return Object.hasOwn(options, "updated") ? options.updated : record(id);
-    },
-    async enrollCampaign(input) { observed("enroll", input); return {}; },
-    async logCommunication(input) { observed("log", input); return {}; },
-    async createQuote(input) { observed("quote", input); return {}; },
+    async getContact(id) {mark("legacy-get", id); return record();},
+    async searchContacts(filter) {mark("legacy-search", filter); return [];},
+    async createContact(input) {mark("legacy-create", input); return record();},
+    async updateContact(id, input) {mark("legacy-update", id, input); return record(id);},
+    async enrollCampaign(input) {mark("legacy-enroll", input); return {};},
+    async logCommunication(input) {mark("legacy-log", input); return {};},
+    async createQuote(input) {mark("legacy-quote", input); return {};},
   };
-  const audit = { async log(event) { observed("audit", event); } };
-  return { calls, run: p => executeCrmWritePlan(p, client, audit) };
-}
-function names(h) { return h.calls.map(x => x[0]); }
-function assertAssociated(h, id) {
-  for (const [name, input] of h.calls) {
-    if (["enroll", "log", "quote"].includes(name)) assert.equal(input.leadId, id);
-    if (name === "audit") assert.equal(input.entityId, id);
+  if (!options.unqualified) {
+    client.lookupScopedContacts = async request => {
+      mark("lookup", request);
+      if (options.lookupError) throw options.lookupError;
+      if (typeof options.lookup === "function") return options.lookup(request);
+      return Object.hasOwn(options, "lookup") ? options.lookup : lookupResult();
+    };
+    client.updateScopedContact = async request => {
+      mark("update", request);
+      if (options.updateError) throw options.updateError;
+      return Object.hasOwn(options, "update") ? options.update : receipt();
+    };
   }
+  const audit = {async log(input) {mark("legacy-audit", input);}};
+  return {calls, client, run: (p, s) => executeCrmWritePlan(p, client, audit, s)};
 }
+function names(h) {return h.calls.map(x=>x[0]);}
+function isUnknown(error) {
+  return error?.code === "CRM_MUTATION_OUTCOME_UNKNOWN" && error.retryable === false &&
+    error.name === "CrmMutationOutcomeUnknownError" &&
+    /may have committed/.test(error.message) && !error.message.includes("fixture-secret-canary");
+}
+function noLegacy(h) {assert.equal(names(h).some(n=>n.startsWith("legacy-")), false);}
 
-test("exact explicit target and correlated receipt preserve associated mock writes", async () => {
-  const h = fixture({ get: record() });
-  const result = await h.run(plan({ ...identity, id: "fixture-record-9" }));
-  assert.equal(result.lead.id, "fixture-record-9");
-  assert.equal(result.lead.source, "updated");
-  assert.deepEqual(names(h), ["get", "update", "enroll", "log", "quote", "audit"]);
-  assertAssociated(h, result.lead.id);
+test("qualified synthetic exact target requests scoped lookup and conditional update only", async()=>{
+  const h=fixture();
+  const result=await h.run(plan({id:recordId}),scopeA);
+  assert.equal(result.lead.id,recordId);
+  assert.equal(result.lead.source,"updated");
+  assert.deepEqual(names(h),["lookup","update"]);
+  const lookup=h.calls[0][1], update=h.calls[1][1];
+  assert.equal(lookup.expectedRecordId,recordId);
+  assert.equal(lookup.limit,2);
+  assert.deepEqual(Object.keys(lookup).sort(),["expectedRecordId","limit","scope"]);
+  assert.equal(lookup.scope.tenantId,scopeA.tenantId);
+  assert.equal(lookup.scope.ownerId,scopeA.ownerId);
+  assert.equal(update.recordId,recordId);
+  assert.equal(update.expectedRevision,"fixture-revision-1");
+  assert.deepEqual(Object.keys(update.payload).sort(),["email","name","phone"]);
+  assert.deepEqual(Array.from(result.communications),[]);
+  assert.deepEqual(Array.from(result.quotes),[]);
+  assert.deepEqual(Array.from(result.auditEvents),[]);
 });
-test("an exact source-scoped dedupe match preserves correlated ID", async () => {
-  const h = fixture({ search: [record()] });
-  const result = await h.run(plan(identity));
-  assert.equal(result.lead.source, "matched");
-  assert.equal(result.lead.id, "fixture-record-9");
-  assert.equal(h.calls[0][1].limit, 2);
-  assert.deepEqual(names(h), ["search", "update", "enroll", "log", "quote", "audit"]);
-  assertAssociated(h, result.lead.id);
+test("source-key match depends on tenant/owner/source/event, not contact details",async()=>{
+  const h=fixture();
+  const result=await h.run(plan({email:"changed@example.invalid",phone:"555-0111"}),scopeA);
+  assert.equal(result.lead.source,"matched");
+  assert.equal(result.lead.id,recordId);
+  const request=h.calls[0][1];
+  assert.deepEqual(names(h),["lookup","update"]);
+  assert.equal(request.expectedRecordId,undefined);
+  assert.equal(request.scope.externalId,scopeA.externalId);
+  assert.equal(request.scope.dedupeKey,scopeA.dedupeKey);
+  assert.equal(request.scope.source,scopeA.source);
+  assert.equal("email" in request,false);assert.equal("phone" in request,false);
+  assert.equal(h.calls[1][1].payload.email,"changed@example.invalid");
+  assert.equal(h.calls[1][1].payload.phone,"555-0111");
 });
-test("no match permits existing create path but does not prove durable idempotency", async () => {
-  const h = fixture({ search: [] });
-  const result = await h.run(plan(identity));
-  assert.equal(result.lead.source, "created");
-  assert.equal(result.lead.id, "fixture-created-1");
-  assert.deepEqual(names(h), ["search", "create", "enroll", "log", "quote", "audit"]);
-  assertAssociated(h, result.lead.id);
+for(const [label,p,s] of [
+  ["no independent scope",plan({id:recordId}),undefined],
+  ["forged plan tenant cannot replace scope",plan({id:recordId,tenantId:scopeA.tenantId}),undefined],
+  ["no source on ordinary create",plan({source:undefined,externalId:undefined,customFields:undefined}),scopeA],
+  ["no tenant",plan(),{...scopeA,tenantId:""}],
+  ["no owner",plan(),{...scopeA,ownerId:undefined}],
+  ["different plan source",plan({source:"fixture-other-source"}),scopeA],
+  ["different plan external event",plan({externalId:"fixture-other-event"}),scopeA],
+  ["different dedupe key",plan({customFields:{dedupeKey:"fixture-other-key"}}),scopeA],
+  ["forged custom external ID",plan({customFields:{dedupeKey:scopeA.dedupeKey,externalId:"fixture-other"}}),scopeA],
+  ["invalid explicit ID",plan({id:" "}),scopeA],
+  ["numeric explicit ID",plan({id:3}),scopeA],
+  ["control ID",plan({id:"fixture\n9"}),scopeA],
+  ["oversize ID",plan({id:"x".repeat(257)}),scopeA],
+])test("unqualified input denied before any adapter call: "+label,async()=>{
+  const h=fixture();
+  await assert.rejects(h.run(p,s),/scope is unqualified or conflicting/);
+  assert.deepEqual(names(h),[]);
 });
-test("ordinary create without dedupe retains existing contract", async () => {
-  const h = fixture();
-  const result = await h.run(plan());
-  assert.equal(result.lead.id, "fixture-created-1");
-  assert.deepEqual(names(h), ["create", "enroll", "log", "quote", "audit"]);
+test("legacy Twenty-like client without scoped methods is denied before lookup, even with matching source",async()=>{
+  const h=fixture({unqualified:true});
+  await assert.rejects(h.run(plan({id:recordId}),scopeA),/scoped adapter unavailable/);
+  assert.deepEqual(names(h),[]);
 });
-test("explicit ID absent cannot fall back to source search or create", async () => {
-  const h = fixture({ search: [record("fixture-unrelated")] });
-  await assert.rejects(h.run(plan({ ...identity, id: "fixture-missing" })), /target not found/);
-  assert.deepEqual(names(h), ["get"]);
+for(const missing of ["lookupScopedContacts","updateScopedContact"])test("partial scoped adapter denied: "+missing,async()=>{
+  const h=fixture();delete h.client[missing];
+  await assert.rejects(h.run(plan(),scopeA),/scoped adapter unavailable/);
+  assert.deepEqual(names(h),[]);
 });
-test("unknown explicit ID without dedupe cannot become a create", async () => {
-  const h = fixture();
-  await assert.rejects(h.run(plan({ id: "fixture-missing" })), /target not found/);
-  assert.deepEqual(names(h), ["get"]);
+for(const [label,p] of [
+  ["enrollment",plan({}, {campaignEnrollment:{campaignId:"fixture"}})],
+  ["communications",plan({}, {communicationLogs:[{kind:"fixture"}]})],
+  ["quote",plan({}, {quotes:[{quoteId:"fixture"}]})],
+  ["audit",plan({}, {auditEvents:[{entityType:"lead",entityId:"pending",action:"fixture"}]})],
+  ["affirmative consent",plan({consentStatus:"OPTED_IN"})],
+  ["negative consent",plan({doNotContact:true})],
+  ["false DNC",plan({doNotContact:false})],
+  ["stage",plan({stage:"fixture-stage"})],
+  ["arbitrary custom field",plan({customFields:{dedupeKey:scopeA.dedupeKey,consentEmail:true}})],
+  ["rawPayload injection",plan({customFields:{dedupeKey:scopeA.dedupeKey,rawPayload:{}}})],
+  ["tenant from customFields",plan({customFields:{dedupeKey:scopeA.dedupeKey,tenantId:scopeB.tenantId}})],
+])test("unqualified side effect denied before lookup: "+label,async()=>{
+  const h=fixture();
+  await assert.rejects(h.run(p,scopeA),/unqualified dependent or protected writes/);
+  assert.deepEqual(names(h),[]);
 });
-for (const [label, get] of [
-  ["different ID", record("fixture-other")],
-  ["missing ID", { source: identity.source, customFields: record().customFields }],
-  ["numeric ID", record(42)],
-  ["blank ID", record(" ")],
-  ["source mismatch", record("fixture-record-9", { source: "fixture-source-B" })],
-  ["external ID mismatch", record("fixture-record-9", { customFields: { ...record().customFields, externalId: "fixture-other-event" } })],
-  ["dedupe key mismatch", record("fixture-record-9", { customFields: { ...record().customFields, dedupeKey: "fixture-other-key" } })],
-]) test("explicit record conflict denied before mutation: " + label, async () => {
-  const h = fixture({ get });
-  await assert.rejects(h.run(plan({ ...identity, id: "fixture-record-9" })), /record ID|identity conflict/);
-  assert.deepEqual(names(h), ["get"]);
+for(const [label,result] of [
+  ["no match",lookupResult([])],
+  ["two matches",lookupResult([match(),match({record:record("fixture-record-10")})])],
+  ["duplicate ID despite source match",lookupResult([match(),match()])],
+  ["incomplete lookup",lookupResult([match()],{status:"partial"})],
+  ["scope mismatch",lookupResult([match()],{scope:scopeB})],
+  ["malformed matches",lookupResult(null)],
+  ["unavailable",undefined],
+])test("unqualified lookup never becomes create: "+label,async()=>{
+  const h=fixture({lookup:result});
+  await assert.rejects(h.run(plan(),scopeA),/source match unavailable or ambiguous/);
+  assert.deepEqual(names(h),["lookup"]);
 });
-for (const [label, search] of [
-  ["two results including same source key", [record(), record("fixture-record-10")]],
-  ["second duplicate identical ID", [record(), record()]],
-  ["foreign source", [record("fixture-record-9", { source: "fixture-source-B" })]],
-  ["missing source", [record("fixture-record-9", { source: undefined })]],
-  ["foreign event", [record("fixture-record-9", { customFields: { ...record().customFields, externalId: "fixture-other-event" } })]],
-  ["missing event", [record("fixture-record-9", { customFields: { dedupeKey: identity.customFields.dedupeKey } })]],
-  ["wrong dedupe key", [record("fixture-record-9", { customFields: { ...record().customFields, dedupeKey: "other" } })]],
-  ["missing record", [null]],
-  ["malformed nonarray", { 0: record(), length: 1 }],
-]) test("dedupe response conflict denied before mutation: " + label, async () => {
-  const h = fixture({ search });
-  await assert.rejects(h.run(plan(identity)), /record ID|identity conflict|dedupe response/);
-  assert.deepEqual(names(h), ["search"]);
+test("missing explicit target also cannot create",async()=>{
+  const h=fixture({lookup:lookupResult([])});
+  await assert.rejects(h.run(plan({id:recordId}),scopeA),/creation disabled/);
+  assert.deepEqual(names(h),["lookup"]);
 });
-for (const [label, lead] of [
-  ["no source", { externalId: identity.externalId, customFields: identity.customFields }],
-  ["no event", { source: identity.source, customFields: identity.customFields }],
-  ["bad explicit ID", { id: " " }],
-  ["numeric explicit ID", { id: 4 }],
-  ["control explicit ID", { id: "fixture\n9" }],
-  ["oversized explicit ID", { id: "x".repeat(257) }],
-  ["empty dedupe key", { ...identity, customFields: { dedupeKey: "" } }],
-  ["malformed event ID", { ...identity, externalId: " " }],
-  ["malformed source ID", { ...identity, source: 5 }],
-  ["conflicting custom external ID", { ...identity, customFields: { ...identity.customFields, externalId: "fixture-other" } }],
-]) test("invalid input identity denied before lookup: " + label, async () => {
-  const h = fixture();
-  await assert.rejects(h.run(plan(lead)), /identity field|source identity/);
-  assert.deepEqual(names(h), []);
+test("20 concurrent source-key misses produce zero create/update calls",async()=>{
+  const h=fixture({lookup:lookupResult([])});
+  const results=await Promise.allSettled(Array.from({length:20},()=>h.run(plan(),scopeA)));
+  assert.equal(results.every(r=>r.status==="rejected"),true);
+  assert.equal(names(h).filter(x=>x==="lookup").length,20);
+  assert.equal(names(h).filter(x=>x==="update"||x==="legacy-create").length,0);
+  noLegacy(h);
 });
-for (const [label, updated] of [
-  ["foreign returned ID", record("fixture-other")],
-  ["missing returned ID", {}],
-  ["numeric returned ID", { id: 3 }],
-  ["blank returned ID", { id: " " }],
-  ["same ID but source fields absent", { id: "fixture-record-9" }],
-  ["same ID but foreign source", record("fixture-record-9", { source: "fixture-source-B" })],
-]) test("uncorrelated update receipt stops subsequent associations: " + label, async () => {
-  const h = fixture({ get: record(), updated });
-  await assert.rejects(h.run(plan({ ...identity, id: "fixture-record-9" })), /record ID|identity conflict/);
-  assert.deepEqual(names(h), ["get", "update"]);
+for(const [label,candidate] of [
+  ["foreign row scope",match({scope:scopeB})],
+  ["wrong owner",match({scope:{...scopeA,ownerId:scopeB.ownerId}})],
+  ["missing revision",match({revision:undefined})],
+  ["invalid revision",match({revision:" "})],
+  ["missing record ID",match({record:{}})],
+  ["numeric record ID",match({record:record(42)})],
+  ["different exact record ID",match({record:record("fixture-other")})],
+  ["foreign record source",match({record:record(recordId,{source:"fixture-other"})})],
+  ["legacy rawPayload-only source",match({record:{id:recordId,source:"DEFAULT",rawPayload:{source:scopeA.source,externalId:scopeA.externalId,dedupeKey:scopeA.dedupeKey}}})],
+  ["foreign record event",match({record:record(recordId,{customFields:{externalId:"fixture-other",dedupeKey:scopeA.dedupeKey}})})],
+  ["foreign record dedupe",match({record:record(recordId,{customFields:{externalId:scopeA.externalId,dedupeKey:"fixture-other"}})})],
+])test("lookup identity mismatch denied before update: "+label,async()=>{
+  const h=fixture({lookup:lookupResult([candidate])});
+  await assert.rejects(h.run(plan({id:recordId}),scopeA),/record identity conflict/);
+  assert.deepEqual(names(h),["lookup"]);
 });
-for (const [label, created] of [
-  ["missing created ID", {}], ["numeric created ID", { id: 3 }], ["blank created ID", { id: " " }],
-]) test("invalid create receipt stops subsequent associations: " + label, async () => {
-  const h = fixture({ created });
-  await assert.rejects(h.run(plan()), /record ID|did not return an id/);
-  assert.deepEqual(names(h), ["create"]);
+test("tenant B using same opaque IDs cannot update A's returned record",async()=>{
+  const h=fixture({lookup:lookupResult([match()],{scope:scopeB})});
+  await assert.rejects(h.run(plan({id:recordId}),scopeB),/record identity conflict/);
+  assert.deepEqual(names(h),["lookup"]);
+  assert.equal(h.calls[0][1].scope.tenantId,scopeB.tenantId);
+});
+test("lookup provider error is pre-mutation and fixed without raw diagnostics",async()=>{
+  const h=fixture({lookupError:Error("fixture-secret-canary")});
+  await assert.rejects(h.run(plan(),scopeA),e=>e.message==="CRM write plan scoped lookup unavailable" && !isUnknown(e));
+  assert.deepEqual(names(h),["lookup"]);
+});
+for(const [label,result] of [
+  ["empty receipt",undefined],
+  ["not committed",receipt({status:"pending"})],
+  ["wrong previous revision",receipt({previousRevision:"fixture-older"})],
+  ["unchanged revision",receipt({revision:"fixture-revision-1"})],
+  ["foreign tenant scope",receipt({scope:scopeB})],
+  ["foreign owner",receipt({scope:{...scopeA,ownerId:scopeB.ownerId}})],
+  ["wrong record ID",receipt({record:record("fixture-other")})],
+  ["missing record ID",receipt({record:{}})],
+  ["legacy rawPayload only",receipt({record:{id:recordId,source:"DEFAULT",rawPayload:{source:scopeA.source,externalId:scopeA.externalId,dedupeKey:scopeA.dedupeKey}}})],
+  ["wrong event ID",receipt({record:record(recordId,{customFields:{externalId:"fixture-other",dedupeKey:scopeA.dedupeKey}})})],
+])test("issued update receipt uncertainty requires reconciliation: "+label,async()=>{
+  const h=fixture({update:result});
+  await assert.rejects(h.run(plan({id:recordId}),scopeA),isUnknown);
+  assert.deepEqual(names(h),["lookup","update"]);
+});
+test("issued update transport rejection is unknown and is not automatically replayed",async()=>{
+  const h=fixture({updateError:Error("fixture-secret-canary")});
+  await assert.rejects(h.run(plan({id:recordId}),scopeA),isUnknown);
+  assert.deepEqual(names(h),["lookup","update"]);
+});
+test("scope and payload snapshot are not changed by a mutable plan during lookup",async()=>{
+  let release;
+  const deferred=new Promise(resolve=>{release=resolve;});
+  const h=fixture({lookup:()=>deferred});
+  const p=plan({id:recordId});
+  const mutableScope={...scopeA};
+  const pending=h.run(p,mutableScope);
+  await Promise.resolve();
+  p.lead.id="fixture-other";p.lead.email="different@example.invalid";
+  mutableScope.tenantId=scopeB.tenantId;
+  release(lookupResult());
+  const result=await pending;
+  assert.equal(result.lead.id,recordId);
+  const update=h.calls[1][1];
+  assert.equal(update.scope.tenantId,scopeA.tenantId);
+  assert.equal(update.recordId,recordId);
+  assert.equal(update.payload.email,"lead@example.invalid");
+  assert.deepEqual(names(h),["lookup","update"]);
 });
 
-for (const [label, created] of [
-  ["ID only receipt", { id: "fixture-created-1" }],
-  ["wrong source", record("fixture-created-1", { source: "fixture-source-B" })],
-  ["wrong event", record("fixture-created-1", { customFields: { ...record().customFields, externalId: "other" } })],
-]) test("source-scoped create receipt must correlate before associations: " + label, async () => {
-  const h = fixture({ search: [], created });
-  await assert.rejects(h.run(plan(identity)), /record ID|identity conflict/);
-  assert.deepEqual(names(h), ["search", "create"]);
+test("successful receipt returns only correlated identity, never arbitrary record payload",async()=>{
+  const h=fixture({update:receipt({record:record(recordId,{
+    email:"fixture@example.invalid",rawPayload:{internal:"fixture-secret-canary"},
+    customFields:{externalId:scopeA.externalId,dedupeKey:scopeA.dedupeKey,unqualified:"fixture-secret-canary"}
+  })})});
+  const result=await h.run(plan({id:recordId}),scopeA);
+  assert.deepEqual(Object.keys(result.lead.record).sort(),["customFields","id","source"]);
+  assert.deepEqual(Object.keys(result.lead.record.customFields).sort(),["dedupeKey","externalId"]);
+  assert.equal(JSON.stringify(result).includes("fixture-secret-canary"),false);
+  assert.deepEqual(names(h),["lookup","update"]);
 });
