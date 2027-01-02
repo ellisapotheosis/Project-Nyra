@@ -110,28 +110,98 @@ function shouldUsePersistedLeadId(
   return eventEntityId === plannedLeadId || eventEntityId === "pending";
 }
 
+// These are opaque contract identifiers, not tenant authorization. Do not
+// normalize or coerce them into another record's identifier.
+function isOpaqueIdentifier(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 256 &&
+    value.trim() === value && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
+}
+
+function requireOptionalIdentifier(value: unknown): void {
+  if (value !== undefined && !isOpaqueIdentifier(value)) {
+    throw new Error("CRM write plan has an invalid identity field");
+  }
+}
+
+function recordFields(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+function requireRecordId(record: unknown): string {
+  const id = recordFields(record)?.id;
+  if (!isOpaqueIdentifier(id)) {
+    throw new Error("CRM write plan received an invalid record ID");
+  }
+  return id;
+}
+
+function requireMatchingIdentity(
+  lead: TwentyLeadContract,
+  record: Record<string, unknown>,
+  expectedId?: string
+): string {
+  const id = requireRecordId(record);
+  const fields = recordFields(record.customFields);
+  if (
+    (expectedId !== undefined && id !== expectedId) ||
+    (lead.source !== undefined && record.source !== lead.source) ||
+    (lead.externalId !== undefined && fields?.externalId !== lead.externalId) ||
+    (lead.customFields?.dedupeKey !== undefined &&
+      fields?.dedupeKey !== lead.customFields.dedupeKey)
+  ) {
+    throw new Error("CRM write plan record identity conflict");
+  }
+  return id;
+}
+
 async function upsertLeadFromPlan(
   lead: TwentyLeadContract,
   client: CrmWritePlanClient
 ): Promise<CrmPlanLeadResult> {
   const dedupeKey = lead.customFields?.dedupeKey;
-  let existing = lead.id ? await client.getContact(lead.id) : undefined;
+  requireOptionalIdentifier(lead.id);
+  requireOptionalIdentifier(lead.source);
+  requireOptionalIdentifier(lead.externalId);
+  requireOptionalIdentifier(dedupeKey);
+  if (lead.customFields?.externalId !== undefined &&
+      lead.customFields.externalId !== lead.externalId) {
+    throw new Error("CRM write plan has conflicting source identity");
+  }
 
-  if (!existing && dedupeKey) {
+  let existing: Record<string, unknown> | undefined;
+  if (lead.id !== undefined) {
+    existing = await client.getContact(lead.id);
+    if (!existing) {
+      // An explicit target that disappeared must not become a create or a
+      // fuzzy match of another record.
+      throw new Error("CRM write plan target not found");
+    }
+  } else if (dedupeKey !== undefined) {
+    // A contact similarity key alone is not a source event or record identity.
+    // Both source and external ID must be independently supplied for matching.
+    if (lead.source === undefined || lead.externalId === undefined) {
+      throw new Error("CRM write plan source identity is required for dedupe");
+    }
     existing = await findExistingLead(client, lead, dedupeKey);
   }
 
   const payload = toTwentyLeadPayload(lead);
 
   if (existing) {
-    const existingId = String(existing.id);
+    const existingId = requireMatchingIdentity(lead, existing, lead.id);
     const mergedPayload = mergeConsentData(payload, existing);
     const record = await client.updateContact(existingId, mergedPayload);
-    return { id: existingId, source: lead.id ? "updated" : "matched", record };
+    // The mutation may already have taken effect. Do not associate any
+    // dependent writes with an uncorrelated response or retry automatically.
+    requireMatchingIdentity(lead, record, existingId);
+    return { id: existingId, source: lead.id !== undefined ? "updated" : "matched", record };
   }
 
   const record = await client.createContact(payload);
-  const id = getCreatedId(record);
+  // A valid ID alone is not a complete receipt when source identity was supplied.
+  const id = requireMatchingIdentity(lead, record);
   return { id, source: "created", record };
 }
 
@@ -188,10 +258,16 @@ async function findExistingLead(
       email: lead.email,
       phone: lead.phone,
     },
-    limit: 1,
+    limit: 2,
   });
 
-  return matches[0];
+  if (!Array.isArray(matches) || matches.length > 1) {
+    throw new Error("CRM write plan dedupe response is ambiguous");
+  }
+  if (matches.length === 0) return undefined;
+  const match = recordFields(matches[0]);
+  if (!match) throw new Error("CRM write plan dedupe response is invalid");
+  return match;
 }
 
 function toTwentyLeadPayload(
@@ -210,14 +286,4 @@ function toTwentyLeadPayload(
       doNotContact: lead.doNotContact,
     },
   };
-}
-
-function getCreatedId(record: Record<string, unknown>): string {
-  const id = record.id;
-
-  if (typeof id !== "string" || id.length === 0) {
-    throw new Error("CRM lead create did not return an id");
-  }
-
-  return id;
 }
