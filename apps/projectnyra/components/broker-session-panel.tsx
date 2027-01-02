@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { brokerBrowserConfiguration, getBrokerBrowserClient } from "@/lib/broker-browser-session";
+import { BrokerSessionOperations } from "@/lib/broker-session-operation";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,29 +12,28 @@ export function BrokerSessionPanel() {
   const [ready,setReady]=useState(false);
   const [signedIn,setSignedIn]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [blocked,setBlocked]=useState(false);
   const [notice,setNotice]=useState("");
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
-  // Observed SDK auth events supersede pending UI operation results. This
-  // tracks display freshness only, never broker authorization or token validity.
-  const mounted=useRef(false);
-  const authVersion=useRef(0);
-  const operation=useRef<symbol|null>(null);
+  const [operations]=useState(()=>new BrokerSessionOperations());
 
   useEffect(()=>{
     let subscribed=true;
-    mounted.current=true;
+    operations.mount();
     let unsubscribe:(()=>void)|undefined;
     if(brokerBrowserConfiguration()) {
       void getBrokerBrowserClient().then(client=>{
         if(!subscribed||!client)return;
         const {data}=client.auth.onAuthStateChange((event,session)=>{
           if(!subscribed)return;
-          authVersion.current++;
-          setSignedIn(Boolean(session));
-          setNotice(event==="SIGNED_OUT"&&!session?"Signed out of this tab.":"");
-          if(!session)setPassword("");
-          if(event==="SIGNED_OUT"&&!session)setEmail("");
+          const next=operations.observe(event,session);
+          if(!next)return;
+          setSignedIn(next.signedIn);
+          if(next.notice!==undefined)setNotice(next.notice);
+          if(next.clearPassword)setPassword("");
+          if(next.clearEmail)setEmail("");
+          setBusy(next.busy);setBlocked(next.blocked);
         });
         unsubscribe=()=>data.subscription.unsubscribe();
         setReady(true);
@@ -43,64 +43,54 @@ export function BrokerSessionPanel() {
     }
     return ()=>{
       subscribed=false;
-      mounted.current=false;
-      authVersion.current++;
-      operation.current=null;
+      operations.unmount();
       unsubscribe?.();
     };
-  },[]);
-
-  function beginOperation() {
-    if(!mounted.current||operation.current!==null)return null;
-    const id=Symbol();
-    const version=authVersion.current;
-    operation.current=id;
-    setBusy(true);setNotice("");
-    return {
-      current:()=>mounted.current&&operation.current===id&&authVersion.current===version,
-      finish:()=>{
-        if(!mounted.current||operation.current!==id)return;
-        operation.current=null;
-        setPassword("");setBusy(false);
-      },
-    };
-  }
+  },[operations]);
 
   async function signIn(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!ready||!email.trim()||!password)return;
-    const pending=beginOperation();
-    if(!pending)return;
+    const id=operations.begin();
+    if(!id)return;
+    setBusy(true);setNotice("");
     try {
       const client=await getBrokerBrowserClient();
-      if(!pending.current())return;
+      if(!operations.current(id))return;
       if(!client)throw Error("unavailable");
+      if(!operations.issue(id))return;
       const {data,error}=await client.auth.signInWithPassword({email:email.trim(),password});
-      if(!pending.current())return;
+      if(!operations.current(id))return;
       if(error||!data.session)throw Error("not signed in");
+      if(!operations.result(id,data.session))throw Error("not signed in");
       setSignedIn(true);
       setNotice("Session established in this tab. The server still checks owner access on every qualified lead-list request.");
     } catch {
-      if(pending.current())setNotice("Sign-in was not confirmed. Verify the existing account and authorized Auth configuration.");
+      if(operations.current(id))setNotice("Sign-in was not confirmed. Verify the existing account and authorized Auth configuration.");
     } finally {
-      pending.finish();
+      if(operations.finish(id)){setPassword("");setBusy(false);setBlocked(false);}
     }
   }
   async function signOut() {
-    const pending=beginOperation();
-    if(!pending)return;
+    const id=operations.begin();
+    if(!id)return;
+    setBusy(true);setNotice("");
     try {
       const client=await getBrokerBrowserClient();
-      if(!pending.current())return;
+      if(!operations.current(id))return;
       if(!client)throw Error("unavailable");
+      if(!operations.issue(id))return;
       const {error}=await client.auth.signOut({scope:"local"});
-      if(!pending.current())return;
+      if(!operations.current(id))return;
       if(error)throw Error("sign-out");
+      if(!operations.result(id,null))return;
       setSignedIn(false);setEmail("");
       setNotice("Signed out of this tab.");
     } catch {
-      if(pending.current())setNotice("Sign-out was not confirmed. Reload or close this tab to discard the memory-only session.");
-    } finally {pending.finish();}
+      if(operations.current(id))setNotice("Sign-out was not confirmed. Reload or close this tab to discard the memory-only session.");
+    } finally {
+      if(operations.finish(id)){setPassword("");setBusy(false);setBlocked(false);}
+    }
   }
   return (
     <Card aria-labelledby="broker-session-title" className="border-primary/25">
@@ -129,10 +119,11 @@ export function BrokerSessionPanel() {
             <Input id="broker-email" type="email" autoComplete="username" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/>
             <label className="block text-sm font-medium" htmlFor="broker-password">Password</label>
             <Input id="broker-password" type="password" autoComplete="current-password" maxLength={1024} required value={password} onChange={e=>setPassword(e.target.value)} disabled={busy}/>
-            <Button type="submit" disabled={busy||!email.trim()||!password}>{busy?"Signing in…":"Sign in"}</Button>
+            <Button type="submit" disabled={busy||!email.trim()||!password}>{blocked?"Request pending…":busy?"Signing in…":"Sign in"}</Button>
           </form>
         )}
         {notice&&<p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+        {blocked&&<p role="status" className="text-sm text-muted-foreground">An earlier authentication request is still pending. Reload or close this memory-only tab before retrying if it does not finish.</p>}
       </CardContent>
     </Card>
   );
