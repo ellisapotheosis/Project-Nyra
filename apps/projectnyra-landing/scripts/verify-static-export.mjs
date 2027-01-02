@@ -37,6 +37,11 @@ export function verifyExport(root, { spatial = false } = {}) {
   if (!/<a\b[^>]*\bhref=["']\/["']/i.test(spatialHtml)) {
     throw new Error("Missing return link to the cinematic landing");
   }
+  const sitemap=readFileSync(join(root,"sitemap.xml"),"utf8"),robots=readFileSync(join(root,"robots.txt"),"utf8");
+  const listings=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([,url])=>url);
+  if(JSON.stringify(listings)!==JSON.stringify(["https://projectnyra.com/","https://projectnyra.com/3d/"])||
+    !/Sitemap:\s*https:\/\/projectnyra\.com\/sitemap\.xml/i.test(robots)||
+    /^Disallow:\s*\/\s*$/mi.test(robots))throw new Error("Unexpected public sitemap or robots coverage");
   const portraits=["nyra-identity.webp","nyra-operational.webp","nyra-eye.webp","nyra-turnaround.webp"];
   for (let index = 1; index <= portraits.length; index++) {
     const file = join("cinematic","canon",portraits[index-1]);
@@ -68,4 +73,3 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   verifyExport(resolve(output), { spatial: args.includes("--spatial") });
   console.log("Verified a static Pages export without a Worker or Functions");
 }
-

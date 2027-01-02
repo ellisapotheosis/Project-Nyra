@@ -24,6 +24,8 @@ test("shader starts only while hovered, visible and eligible, and disposes resou
  assert.match(code,/powerPreference:"low-power"/);
  assert.match(code,/Math.min\(window.devicePixelRatio\|\|1,1.25\)/);
  assert.match(code,/cancelAnimationFrame/);
+ assert.match(code,/function flash[\s\S]*?forced-colors: active/);
+ assert.match(code,/if\(!canRun\(\)\|\|!gl\|\|!program\)\{halt\(\);return;\}/);
  assert.match(code,/webglcontextlost/);
  assert.match(code,/deleteProgram/);
  assert.match(code,/WEBGL_lose_context/);

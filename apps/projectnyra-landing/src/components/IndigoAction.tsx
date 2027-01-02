@@ -49,7 +49,7 @@ export function IndigoAction({effect="oil",shader=false,className="",children,on
     hand.current=[Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width))),Math.max(0,Math.min(1,(rect.bottom-event.clientY)/Math.max(1,rect.height)))];
   };
   function flash(x:number,y:number) {
-    if(!anchor.current||!pulse.current||typeof pulse.current.animate!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    if(!anchor.current||!pulse.current||typeof pulse.current.animate!=="function"||(window.matchMedia("(prefers-reduced-motion: reduce)").matches||window.matchMedia("(forced-colors: active)").matches))return;
     anchor.current.style.setProperty("--prism-x",`${x*100}%`);anchor.current.style.setProperty("--prism-y",`${(1-y)*100}%`);
     pressed.current=performance.now();
     pulse.current.getAnimations?.().forEach(a=>a.cancel());
@@ -79,7 +79,7 @@ export function IndigoAction({effect="oil",shader=false,className="",children,on
     };
     const canRun=()=>hover&&visible&&!document.hidden&&!reduced.matches&&fine.matches&&!forced.matches&&!failed;
     const draw=(now:number)=>{
-      raf=0;if(!canRun()||!gl||!program)return;
+      raf=0;if(!canRun()||!gl||!program){halt();return;}
       const rect=el.getBoundingClientRect();const ratio=Math.min(window.devicePixelRatio||1,1.25);
       const width=Math.max(1,Math.round(rect.width*ratio)),height=Math.max(1,Math.round(rect.height*ratio));
       if(cv.width!==width||cv.height!==height){cv.width=width;cv.height=height;gl.viewport(0,0,width,height);}
