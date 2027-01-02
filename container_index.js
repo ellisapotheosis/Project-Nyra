@@ -46,22 +46,27 @@ const twentyClient = new GraphQLClient(
 
 // Middleware
 app.use(helmet())
-app.use(cors({
-  origin: process.env.CORS_ALLOWED_ORIGINS?.split(',') || ['http://localhost:3008'],
-  credentials: true
-}))
-app.use(express.json())
 
-// Logging middleware
+// These legacy handlers use a service-wide CRM credential without a verified
+// inbound caller/tenant identity, revocation or tool authorization boundary.
+// Keep all data paths dormant. Match only the exact raw GET targets, not
+// Express's case-insensitive/trailing-slash/decoded route aliases or queries.
 app.use((req, res, next) => {
-  logger.info(`${req.method} ${req.path}`, { ip: req.ip, userAgent: req.get('User-Agent') })
-  next()
+  res.set('Cache-Control', 'private, no-store')
+  if (req.method === 'GET' && (req.originalUrl === '/health' || req.originalUrl === '/mcp/capabilities')) {
+    return next()
+  }
+  return res.status(503).json({
+    success: false,
+    error: 'Twenty CRM MCP data access is not qualified'
+  })
 })
 
-// Health check endpoint
+// Process liveness only; this does not claim CRM or MCP readiness.
 app.get('/health', (req, res) => {
   res.json({
-    status: 'healthy',
+    status: 'alive',
+    readiness: 'unavailable',
     timestamp: new Date().toISOString(),
     service: 'twenty-crm-mcp-server',
     version: '1.0.0',
@@ -69,62 +74,26 @@ app.get('/health', (req, res) => {
   })
 })
 
-// MCP Protocol endpoints
+// Data-plane readiness/discovery is unavailable until separately qualified.
 app.get('/mcp/capabilities', (req, res) => {
-  res.json({
-    capabilities: {
-      resources: {
-        "twenty://leads": {
-          description: "TwentyCRM leads with mortgage data",
-          methods: ["GET", "POST", "PUT"]
-        },
-        "twenty://quotes": {
-          description: "Mortgage quotes and rate locks",
-          methods: ["GET", "POST"]
-        },
-        "twenty://contacts": {
-          description: "Contact management",
-          methods: ["GET", "POST", "PUT"]
-        }
-      },
-      tools: {
-        "get_lead_details": {
-          description: "Retrieve detailed lead information including mortgage data",
-          parameters: {
-            type: "object",
-            properties: {
-              leadId: { type: "string", description: "Lead ID" }
-            },
-            required: ["leadId"]
-          }
-        },
-        "create_quote": {
-          description: "Create a new mortgage quote",
-          parameters: {
-            type: "object",
-            properties: {
-              leadId: { type: "string", description: "Lead ID" },
-              loanAmount: { type: "number", description: "Loan amount" },
-              interestRate: { type: "number", description: "Interest rate" },
-              loanTermYears: { type: "number", description: "Loan term in years" }
-            },
-            required: ["leadId", "loanAmount", "interestRate"]
-          }
-        },
-        "search_leads": {
-          description: "Search leads by criteria",
-          parameters: {
-            type: "object",
-            properties: {
-              query: { type: "string", description: "Search query" },
-              grade: { type: "string", enum: ["A", "B", "C", "D"], description: "Lead grade" },
-              status: { type: "string", description: "Lead status" }
-            }
-          }
-        }
-      }
-    }
+  res.status(503).json({
+    status: 'unavailable',
+    capabilities: { resources: {}, tools: {} }
   })
+})
+
+// Retain historical middleware and data handlers for future reviewed work.
+// The exact-target gate above denies all paths before CORS, body parsing,
+// request logging or any data handler; the two static paths already responded.
+app.use(cors({
+  origin: process.env.CORS_ALLOWED_ORIGINS?.split(',') || ['http://localhost:3008'],
+  credentials: true
+}))
+app.use(express.json())
+
+app.use((req, res, next) => {
+  logger.info(`${req.method} ${req.path}`, { ip: req.ip, userAgent: req.get('User-Agent') })
+  next()
 })
 
 // Get lead details
