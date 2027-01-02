@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { brokerBrowserConfiguration, getBrokerBrowserClient } from "@/lib/broker-browser-session";
@@ -14,52 +14,93 @@ export function BrokerSessionPanel() {
   const [notice,setNotice]=useState("");
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
+  // Observed SDK auth events supersede pending UI operation results. This
+  // tracks display freshness only, never broker authorization or token validity.
+  const mounted=useRef(false);
+  const authVersion=useRef(0);
+  const operation=useRef<symbol|null>(null);
+
   useEffect(()=>{
-    let mounted=true;
+    let subscribed=true;
+    mounted.current=true;
     let unsubscribe:(()=>void)|undefined;
     if(brokerBrowserConfiguration()) {
       void getBrokerBrowserClient().then(client=>{
-        if(!mounted)return;
-        setReady(Boolean(client));
-        if(client) {
-          const {data}=client.auth.onAuthStateChange((_event,session)=>{if(mounted)setSignedIn(Boolean(session));});
-          unsubscribe=()=>data.subscription.unsubscribe();
-        }
+        if(!subscribed||!client)return;
+        const {data}=client.auth.onAuthStateChange((event,session)=>{
+          if(!subscribed)return;
+          authVersion.current++;
+          setSignedIn(Boolean(session));
+          setNotice(event==="SIGNED_OUT"&&!session?"Signed out of this tab.":"");
+          if(!session)setPassword("");
+          if(event==="SIGNED_OUT"&&!session)setEmail("");
+        });
+        unsubscribe=()=>data.subscription.unsubscribe();
+        setReady(true);
+      }).catch(()=>{
+        if(subscribed)setReady(false);
       });
     }
-    return ()=>{mounted=false;unsubscribe?.();};
+    return ()=>{
+      subscribed=false;
+      mounted.current=false;
+      authVersion.current++;
+      operation.current=null;
+      unsubscribe?.();
+    };
   },[]);
+
+  function beginOperation() {
+    if(!mounted.current||operation.current!==null)return null;
+    const id=Symbol();
+    const version=authVersion.current;
+    operation.current=id;
+    setBusy(true);setNotice("");
+    return {
+      current:()=>mounted.current&&operation.current===id&&authVersion.current===version,
+      finish:()=>{
+        if(!mounted.current||operation.current!==id)return;
+        operation.current=null;
+        setPassword("");setBusy(false);
+      },
+    };
+  }
 
   async function signIn(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(!ready||busy||!email.trim()||!password)return;
-    setBusy(true);setNotice("");
+    if(!ready||!email.trim()||!password)return;
+    const pending=beginOperation();
+    if(!pending)return;
     try {
       const client=await getBrokerBrowserClient();
+      if(!pending.current())return;
       if(!client)throw Error("unavailable");
       const {data,error}=await client.auth.signInWithPassword({email:email.trim(),password});
+      if(!pending.current())return;
       if(error||!data.session)throw Error("not signed in");
       setSignedIn(true);
       setNotice("Session established in this tab. The server still checks owner access on every qualified lead-list request.");
     } catch {
-      setNotice("Sign-in was not confirmed. Verify the existing account and authorized Auth configuration.");
+      if(pending.current())setNotice("Sign-in was not confirmed. Verify the existing account and authorized Auth configuration.");
     } finally {
-      setPassword("");setBusy(false);
+      pending.finish();
     }
   }
   async function signOut() {
-    if(busy)return;
-    setBusy(true);setNotice("");
+    const pending=beginOperation();
+    if(!pending)return;
     try {
       const client=await getBrokerBrowserClient();
+      if(!pending.current())return;
       if(!client)throw Error("unavailable");
       const {error}=await client.auth.signOut({scope:"local"});
+      if(!pending.current())return;
       if(error)throw Error("sign-out");
-      setSignedIn(false);setEmail("");setPassword("");
+      setSignedIn(false);setEmail("");
       setNotice("Signed out of this tab.");
     } catch {
-      setNotice("Sign-out was not confirmed. Reload or close this tab to discard the memory-only session.");
-    } finally {setBusy(false);}
+      if(pending.current())setNotice("Sign-out was not confirmed. Reload or close this tab to discard the memory-only session.");
+    } finally {pending.finish();}
   }
   return (
     <Card aria-labelledby="broker-session-title" className="border-primary/25">
