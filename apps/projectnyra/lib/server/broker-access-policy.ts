@@ -99,11 +99,31 @@ export async function fetchPrivateCrmRead(access: Owner, path: string, fetcher: 
     // unexpected results stay unavailable, never silently become demo records.
     if (!Array.isArray(body) || body.length > 1000 || body.some(item => !item || typeof item !== "object" || Array.isArray(item)))
       return { ok: false, status: 503 };
+    const seenIds = new Set<string>();
     const clean = body.map((row) => {
       const item = row as Record<string, unknown>;
-      if (typeof item.id !== "string" || !item.id || item.id.length > 128) return null;
+      // IDs are opaque; do not trim, transform or synthesize identity. The
+      // list cannot safely represent two rows with the same identity.
+      if (
+        typeof item.id !== "string" || item.id.length > 128 ||
+        !/^[A-Za-z0-9]/.test(item.id) || /[^A-Za-z0-9._:-]/.test(item.id) ||
+        seenIds.has(item.id)
+      ) return null;
+      seenIds.add(item.id);
       function field(value: unknown, max = 256) {
-        return typeof value === "string" && value.length <= max ? value : undefined;
+        // Reject control/line-break and bidi override characters rather than
+        // turning malformed provider data into apparently valid display text.
+        if (typeof value !== "string" || value.length > max || /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/.test(value)) return undefined;
+        return value.trim() || undefined;
+      }
+      function emailField(value: unknown) {
+        const text = field(value);
+        return text && /^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/.test(text) ? text : undefined;
+      }
+      function phoneField(value: unknown) {
+        const text = field(value, 64);
+        const digits = text?.replace(/\D/g, "") ?? "";
+        return text && /^\+?[\d(). -]+$/.test(text) && digits.length >= 7 && digits.length <= 15 ? text : undefined;
       }
       function object(value: unknown) {
         return value && typeof value === "object" && !Array.isArray(value)
@@ -119,13 +139,15 @@ export async function fetchPrivateCrmRead(access: Owner, path: string, fetcher: 
         id: item.id,
         firstName: field(item.firstName),
         lastName: field(item.lastName),
-        email: field(object(item.email).primaryEmail),
-        phone: field(object(item.phone).primaryPhoneNumber),
+        email: emailField(object(item.email).primaryEmail),
+        phone: phoneField(object(item.phone).primaryPhoneNumber),
         loanPurpose: field(item.loanPurpose),
         loanAmount: amount.currencyCode === "USD" && Number.isSafeInteger(micros) && micros >= 0
           ? micros / 1_000_000 : undefined,
         propertyState: field(item.propertyState, 32),
         source: field(item.source),
+        // Status is an inert CRM label, not a consent or verified loan stage.
+        // Do not infer a provider enum from local demo values.
         status: field(item.status),
       };
     });
