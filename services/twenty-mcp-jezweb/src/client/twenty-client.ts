@@ -42,6 +42,22 @@ import {
   BulkRelationshipUpdate,
 } from "../types/relationships.js";
 
+// Brand only the locally created, fixed-message absence error. WeakSet
+// membership is identity-only and never reads or coerces a provider error.
+const metadataObjectNotFoundErrors = new WeakSet<object>();
+
+class MetadataObjectNotFoundError extends Error {
+  constructor() {
+    super("Metadata object not found.");
+    this.name = "MetadataObjectNotFoundError";
+    metadataObjectNotFoundErrors.add(this);
+  }
+}
+
+export function isMetadataObjectNotFound(error: unknown): boolean {
+  return typeof error === "object" && error !== null && metadataObjectNotFoundErrors.has(error);
+}
+
 export class TwentyClient {
   private client: GraphQLClient;
   private baseUrl: string;
@@ -964,8 +980,11 @@ export class TwentyClient {
       };
     };
 
+    if (!Array.isArray(result.objects.edges)) {
+      throw new Error("Invalid metadata response.");
+    }
     if (result.objects.edges.length === 0) {
-      throw new Error(`Object not found: ${objectNameOrId}`);
+      throw new MetadataObjectNotFoundError();
     }
 
     const objectNode = result.objects.edges[0].node;
@@ -1085,10 +1104,11 @@ export class TwentyClient {
     let fields: FieldMetadata[];
 
     if (options.objectId || options.objectName) {
+      if (!Array.isArray(result.objects.edges)) {
+        throw new Error("Invalid metadata response.");
+      }
       if (result.objects.edges.length === 0) {
-        throw new Error(
-          `Object not found: ${options.objectId || options.objectName}`
-        );
+        throw new MetadataObjectNotFoundError();
       }
       fields = result.objects.edges[0].node.fields.edges.map(
         (edge: any) => edge.node
