@@ -34,15 +34,25 @@ export async function retry<T>(
       }
 
       const delay = delayMs * Math.pow(backoffMultiplier, attempt - 1);
-      logger.warn(`Retry attempt ${attempt}/${maxAttempts} failed. Retrying in ${delay}ms...`, {
-        error: error instanceof Error ? error.message : String(error)
-      });
+      logRetryScheduled(attempt, maxAttempts, delay);
 
       await sleep(delay);
     }
   }
 
   throw lastError;
+}
+
+// Retry diagnostics are fixed event metadata, never provider error content.
+// Bounds apply to logging only: retry decisions, delays and terminal errors
+// retain the existing caller-controlled behavior.
+function logRetryScheduled(attempt: number, maxAttempts: number, delayMs: number): void {
+  const metadata: Record<string, number> = {};
+  if (Number.isSafeInteger(attempt) && attempt >= 1 && attempt <= 1_000) metadata.attempt = attempt;
+  if (Number.isSafeInteger(maxAttempts) && maxAttempts >= 1 && maxAttempts <= 1_000) metadata.maxAttempts = maxAttempts;
+  if (Number.isSafeInteger(delayMs) && delayMs >= 0 && delayMs <= 86_400_000) metadata.delayMs = delayMs;
+  try { logger.warn('twentycrm_retry_scheduled', metadata); }
+  catch { /* A synchronous logging failure must not alter retry completion. */ }
 }
 
 /**
