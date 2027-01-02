@@ -33,7 +33,13 @@ import { Timeline } from "@/components/leads/timeline";
 
 export default function LeadProfilePage() {
   const { id } = useParams<{ id: string }>();
+  // A lead ID owns both read hooks and local profile UI. Remount on identity
+  // changes before rendering the new route, rather than waiting for its effect
+  // to start and clear an older lead's data.
+  return <LeadProfile key={id} id={id} />;
+}
 
+function LeadProfile({ id }: { id: string }) {
   const leadApi = useApi(() => crmApi.getLead(id));
   const conversationApi = useApi(() => crmApi.getLeadConversation(id));
 
